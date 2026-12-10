@@ -15,7 +15,8 @@ Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SD
 ## Code layout
 
 - `src/app/` routes only (Expo Router). Access rules live in `src/app/_layout.tsx` with `Stack.Protected`.
-- `src/lib/session.tsx` holds onboarding, user and Pro state. Sign-in and purchases are PREVIEW STUBS until Firebase and RevenueCat are connected; keep the visible "Preview build" notes until then.
+- `src/lib/auth/` is the sign-in service: `index.web.ts` uses the Firebase JS SDK (project `ezmorph-a56a4`); `index.ts` (iOS/Android) is a PREVIEW STUB until the native Firebase config files are added. Apple sign-in is off on web until the Apple Developer account exists.
+- `src/lib/session.tsx` holds onboarding, user and Pro state. Pro access is a PREVIEW STUB until RevenueCat is connected; keep the visible "Preview build" notes until each part is real.
 - `src/features/editor/` holds the Skia canvas (`EditorCanvas.tsx`) and color looks (`looks.ts`). The same canvas must render both the preview and the export.
 - `src/constants/theme.ts` holds brand tokens. Dark theme only. Use tokens, not literal colors, in new UI.
 

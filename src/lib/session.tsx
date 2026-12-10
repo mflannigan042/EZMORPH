@@ -1,56 +1,66 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+
+import { auth, type AuthUser } from '@/lib/auth';
+import { readLocal, writeLocal } from '@/lib/storage';
 
 /**
  * App-wide session state: onboarding, signed-in user and Pro access.
  *
- * PREVIEW ONLY: Firebase Authentication and RevenueCat are not connected yet.
- * `signIn` and `startTrial` below only flip local state so the screens can be
- * built and tested. They will be replaced by:
- *   - signIn      -> Firebase Auth (Apple, Google, email link, phone code)
- *   - startTrial  -> RevenueCat purchase of the Monthly plan with its 3-day trial
- *   - isPro       -> RevenueCat `pro` entitlement, checked on launch and on change
+ * - `user` comes from the platform auth service (Firebase on web; preview
+ *   mode on iOS and Android until their Firebase config files are added).
+ * - `isPro` is PREVIEW ONLY: RevenueCat is not connected yet, so `startTrial`
+ *   just flips local state. It will read the RevenueCat `pro` entitlement.
  */
-export type SignInMethod = 'apple' | 'google' | 'email' | 'phone';
-
-export type User = { id: string; displayName: string; method: SignInMethod };
-
 type Session = {
+  ready: boolean;
   hasOnboarded: boolean;
-  user: User | null;
+  user: AuthUser | null;
   isPro: boolean;
   completeOnboarding: () => void;
-  signIn: (method: SignInMethod) => Promise<void>;
   startTrial: () => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 };
+
+const ONBOARDED_KEY = 'ezmorph.onboarded';
 
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: PropsWithChildren) {
-  const [hasOnboarded, setHasOnboarded] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [hasOnboarded, setHasOnboarded] = useState(() => readLocal(ONBOARDED_KEY) === '1');
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [isPro, setIsPro] = useState(false);
+
+  useEffect(
+    () =>
+      auth.subscribe((next) => {
+        setUser(next);
+        if (!next) setIsPro(false);
+        setReady(true);
+      }),
+    [],
+  );
 
   const value = useMemo<Session>(
     () => ({
+      ready,
       hasOnboarded,
       user,
       isPro,
-      completeOnboarding: () => setHasOnboarded(true),
-      signIn: async (method) => {
-        // TODO(firebase): replace with the real provider sign-in flow.
-        setUser({ id: `preview-${method}`, displayName: 'Preview user', method });
+      completeOnboarding: () => {
+        writeLocal(ONBOARDED_KEY, '1');
+        setHasOnboarded(true);
       },
       startTrial: async () => {
         // TODO(revenuecat): purchase the Monthly package and read the `pro` entitlement.
         setIsPro(true);
       },
-      signOut: () => {
-        setUser(null);
+      signOut: async () => {
+        await auth.signOut();
         setIsPro(false);
       },
     }),
-    [hasOnboarded, user, isPro],
+    [ready, hasOnboarded, user, isPro],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

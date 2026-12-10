@@ -30,20 +30,24 @@ const navTheme = {
  * guest mode on any platform.
  */
 function AppStack() {
-  const { hasOnboarded, user, isPro } = useSession();
+  const { ready, hasOnboarded, user, isPro } = useSession();
   const signedIn = user !== null;
 
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  // Keep the splash screen up until we know whether someone is signed in.
+  if (!ready) return null;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.ink } }}>
       <Stack.Screen name="index" />
-      <Stack.Protected guard={!hasOnboarded}>
+      <Stack.Protected guard={!hasOnboarded && !signedIn}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={hasOnboarded && !signedIn}>
+      {/* Not gated on onboarding: an email sign-in link must open here on a fresh device. */}
+      <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !isPro}>
