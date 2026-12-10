@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "EZMorph",
+    "slug": "ezmorph",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "ezmorph",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0C1318",
+    "ios": {
+      "bundleIdentifier": "com.ezmorph.app",
+      "supportsTablet": false,
+      "icon": "./assets/images/icon.png",
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.ezmorph.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0C1318",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "EZMorph",
+      "themeColor": "#0C1318",
+      "backgroundColor": "#0C1318"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0C1318",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EZMorph opens the photos you choose so you can resize and edit them.",
+          "cameraPermission": "EZMorph uses the camera so you can take a photo to edit.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
