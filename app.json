@@ -62,7 +62,18 @@
           }
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "EZMorph opens the photos you choose so you can resize and edit them.",
+          "savePhotosPermission": "EZMorph saves your finished photos to your library.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

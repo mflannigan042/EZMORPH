@@ -1,20 +1,46 @@
 import Slider from '@react-native-community/slider';
-import { useImage } from '@shopify/react-native-skia';
+import { ImageFormat, drawAsImage, useImage, useTypeface } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip, Label, Wordmark } from '@/components/ui';
 import { BORDER_COLORS, SIZE_PRESETS, type SizePreset } from '@/constants/presets';
-import { Colors, Spacing } from '@/constants/theme';
-import { EditorCanvas, type Background, type FitMode } from '@/features/editor/EditorCanvas';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+import {
+  EditorCanvas,
+  EditorScene,
+  type Background,
+  type Caption,
+  type EditState,
+  type FitMode,
+} from '@/features/editor/EditorCanvas';
+import { CAPTION_COLORS, CAPTION_FONTS } from '@/features/editor/fonts';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
+import { saveAndShare } from '@/features/editor/saveImage';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
 
-type Tab = 'size' | 'border' | 'filter' | 'ai';
+type Tab = 'size' | 'border' | 'filter' | 'text' | 'ai';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'size', label: 'Size' },
+  { id: 'border', label: 'Border' },
+  { id: 'filter', label: 'Filter' },
+  { id: 'text', label: 'Text' },
+  { id: 'ai', label: 'AI' },
+];
+
+const NO_CAPTION: Caption = {
+  text: '',
+  fontId: 'lexend',
+  size: 7,
+  color: '#FFFFFF',
+  outline: false,
+  shadow: true,
+  position: 'bottom',
+};
 
 export default function Editor() {
   const router = useRouter();
@@ -32,9 +58,45 @@ export default function Editor() {
   const [shadow, setShadow] = useState(true);
   const [look, setLook] = useState('original');
   const [adj, setAdj] = useState<Adjustments>(NO_ADJUSTMENTS);
+  const [caption, setCaption] = useState<Caption>(NO_CAPTION);
   const [box, setBox] = useState({ w: 0, h: 0 });
+  const [exporting, setExporting] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  // One hook per bundled font (the list is fixed, so hook order never changes).
+  const typefaces = {
+    lexend: useTypeface(CAPTION_FONTS[0].source),
+    bebas: useTypeface(CAPTION_FONTS[1].source),
+    playfair: useTypeface(CAPTION_FONTS[2].source),
+    pacifico: useTypeface(CAPTION_FONTS[3].source),
+  };
+  const typeface = typefaces[caption.fontId as keyof typeof typefaces] ?? null;
 
   const matrix = useMemo(() => buildMatrix(look, adj), [look, adj]);
+  const state: EditState = { fit, zoom, background, color, padding, radius, shadow, matrix, caption };
+  const updateCaption = (patch: Partial<Caption>) => setCaption((c) => ({ ...c, ...patch }));
+
+  /** Render the edit again at the preset's exact pixel size, then save and share it. */
+  const exportPhoto = async () => {
+    if (!image || exporting) return;
+    setExporting(true);
+    setStatus(null);
+    try {
+      const full = await drawAsImage(
+        <EditorScene image={image} width={preset.width} height={preset.height} state={state} typeface={typeface} />,
+        { width: preset.width, height: preset.height },
+      );
+      if (!full) throw new Error('Rendering failed');
+      const base64 = full.encodeToBase64(ImageFormat.JPEG, 92);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.jpg`);
+      setStatus(result.message);
+    } catch {
+      setStatus('Export didn’t work. Try again, or choose a smaller photo.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Fit the chosen output shape inside the space available for the preview.
   const ratio = preset.width / preset.height;
@@ -69,26 +131,19 @@ export default function Editor() {
 
       <View style={styles.stage} onLayout={onLayout}>
         <View style={[styles.frame, { width: pw, height: ph }]}>
-          <EditorCanvas
-            image={image}
-            width={pw}
-            height={ph}
-            state={{ fit, zoom, background, color, padding, radius, shadow, matrix }}
-          />
+          <EditorCanvas image={image} width={pw} height={ph} state={state} typeface={typeface} />
         </View>
       </View>
 
       <View style={styles.tabs} accessibilityRole="tablist">
-        {(['size', 'border', 'filter', 'ai'] as Tab[]).map((t) => (
+        {TABS.map((t) => (
           <Pressable
-            key={t}
+            key={t.id}
             accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t }}
-            onPress={() => setTab(t)}
-            style={[styles.tab, tab === t && styles.tabOn]}>
-            <Text style={[styles.tabText, tab === t && { color: Colors.cream }]}>
-              {t === 'ai' ? 'AI' : t[0].toUpperCase() + t.slice(1)}
-            </Text>
+            accessibilityState={{ selected: tab === t.id }}
+            onPress={() => setTab(t.id)}
+            style={[styles.tab, tab === t.id && styles.tabOn]}>
+            <Text style={[styles.tabText, tab === t.id && { color: Colors.cream }]}>{t.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -165,6 +220,57 @@ export default function Editor() {
           </>
         )}
 
+        {tab === 'text' && (
+          <>
+            <Label>Caption</Label>
+            <TextInput
+              accessibilityLabel="Caption text"
+              value={caption.text}
+              onChangeText={(text) => updateCaption({ text })}
+              placeholder="Add text to your photo"
+              placeholderTextColor={Colors.muted}
+              maxLength={60}
+              style={styles.input}
+            />
+            <Label style={styles.gapTop}>Font</Label>
+            <View style={styles.row}>
+              {CAPTION_FONTS.map((f) => (
+                <Chip key={f.id} label={f.name} selected={caption.fontId === f.id} onPress={() => updateCaption({ fontId: f.id })} />
+              ))}
+            </View>
+            <SliderRow label="Size" value={caption.size} min={3} max={16} unit="%" onChange={(size) => updateCaption({ size })} />
+            <Label style={styles.gapTop}>Color</Label>
+            <View style={styles.row}>
+              {CAPTION_COLORS.map((c) => (
+                <Pressable
+                  key={c}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Text color ${c}`}
+                  accessibilityState={{ selected: caption.color === c }}
+                  onPress={() => updateCaption({ color: c })}
+                  style={[styles.swatch, { backgroundColor: c }, caption.color === c && styles.swatchOn]}
+                />
+              ))}
+            </View>
+            <Label style={styles.gapTop}>Position</Label>
+            <View style={styles.row}>
+              {(['top', 'middle', 'bottom'] as const).map((p) => (
+                <Chip
+                  key={p}
+                  label={p[0].toUpperCase() + p.slice(1)}
+                  selected={caption.position === p}
+                  onPress={() => updateCaption({ position: p })}
+                />
+              ))}
+            </View>
+            <Label style={styles.gapTop}>Style</Label>
+            <View style={styles.row}>
+              <Chip label="Outline" selected={caption.outline} onPress={() => updateCaption({ outline: !caption.outline })} />
+              <Chip label="Shadow" selected={caption.shadow} onPress={() => updateCaption({ shadow: !caption.shadow })} />
+            </View>
+          </>
+        )}
+
         {tab === 'ai' && (
           <>
             <Label>AI tools</Label>
@@ -176,9 +282,20 @@ export default function Editor() {
         )}
       </ScrollView>
 
+      {status ? (
+        <Text style={styles.status} accessibilityLiveRegion="polite">
+          {status}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <Button label="Choose photo" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
-        <Button label="Export" disabled style={{ flex: 1 }} accessibilityHint="Export arrives in the next build step" />
+        <Button
+          label={exporting ? 'Exporting…' : 'Export'}
+          disabled={!image || exporting}
+          onPress={exportPhoto}
+          style={{ flex: 1 }}
+          accessibilityHint={`Saves a ${preset.width} by ${preset.height} JPG and opens sharing`}
+        />
       </View>
     </SafeAreaView>
   );
@@ -254,6 +371,23 @@ const styles = StyleSheet.create({
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   aiText: { color: Colors.muted, lineHeight: 21 },
+  input: {
+    minHeight: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.ink,
+    color: Colors.cream,
+    paddingHorizontal: Spacing.md,
+    fontSize: 16,
+  },
+  status: {
+    color: Colors.cream,
+    textAlign: 'center',
+    fontSize: 13,
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
   actions: {
     flexDirection: 'row',
     gap: Spacing.md,
