@@ -17,17 +17,21 @@ export type EmailLinkResult = 'signed-in' | 'need-email' | 'not-a-link';
 
 /**
  * One sign-in service per platform: `index.web.ts` uses the Firebase JS SDK,
- * `index.ts` (iOS and Android) runs in preview mode until the native Firebase
- * config files are added.
+ * `index.ts` (iOS and Android) uses React Native Firebase.
  */
 export interface AuthService {
   /** True while sign-in is simulated and no real account is created. */
   isPreview: boolean;
   /** Which sign-in methods this platform can offer right now. */
   supports: Record<SignInMethod, boolean>;
+  /** Web signs in with an emailed link; the phone apps use email and password. */
+  emailMode: 'link' | 'password';
   subscribe(listener: (user: AuthUser | null) => void): () => void;
   signInWithGoogle(): Promise<void>;
   signInWithApple(): Promise<void>;
+  /** Sign in with email and password, creating the account if it's new. */
+  signInWithEmailPassword(email: string, password: string): Promise<void>;
+  sendPasswordReset(email: string): Promise<void>;
   /** Email a one-tap sign-in link to `email`. */
   sendEmailLink(email: string): Promise<void>;
   /** Finish sign-in when the app was opened from an email link. */
@@ -65,6 +69,10 @@ export function authErrorMessage(error: unknown): string | null {
     case 'auth/invalid-action-code':
     case 'auth/expired-action-code':
       return 'This sign-in link has expired or was already used. Request a new one.';
+    case 'auth/wrong-password':
+      return 'That password doesn\u2019t match this email. Try again or reset your password.';
+    case 'auth/weak-password':
+      return 'Use a password with at least 6 characters.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a few minutes and try again.';
     case 'auth/operation-not-allowed':

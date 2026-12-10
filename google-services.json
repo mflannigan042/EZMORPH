@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "668785497274",
+    "project_id": "ezmorph-a56a4",
+    "storage_bucket": "ezmorph-a56a4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:668785497274:android:e793a5a6d5d982703f1e83",
+        "android_client_info": {
+          "package_name": "com.ezmorph.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "668785497274-n13montillpbd18mblsfnft1tp9085iq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBI2nmfGpcXyv6Hx1z0Ah3KKKUSwJPN0o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "668785497274-n13montillpbd18mblsfnft1tp9085iq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "668785497274-rdf3v80of6hc40f6v755558kkksiq2n3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "COM.EZMORPH.APP"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

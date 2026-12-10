@@ -5,7 +5,7 @@ import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { auth, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
 
-type Mode = 'choose' | 'email' | 'email-sent' | 'email-confirm' | 'phone' | 'phone-code';
+type Mode = 'choose' | 'email' | 'email-sent' | 'email-confirm' | 'reset-sent' | 'phone' | 'phone-code';
 
 const RECAPTCHA_ID = 'recaptcha-container';
 
@@ -18,6 +18,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [confirmation, setConfirmation] = useState<PhoneConfirmation | null>(null);
@@ -60,6 +61,28 @@ export default function SignIn() {
       setMode('email-sent');
     });
 
+  // The website signs in with an emailed link; the phone apps use a password.
+  const usePassword = auth.emailMode === 'password';
+
+  const checkedEmail = () => {
+    const address = email.trim();
+    if (!address.includes('@')) throw Object.assign(new Error('bad email'), { code: 'auth/invalid-email' });
+    return address;
+  };
+
+  const signInWithPassword = () =>
+    run(async () => {
+      const address = checkedEmail();
+      if (password.length < 6) throw Object.assign(new Error('weak password'), { code: 'auth/weak-password' });
+      await auth.signInWithEmailPassword(address, password);
+    });
+
+  const resetPassword = () =>
+    run(async () => {
+      await auth.sendPasswordReset(checkedEmail());
+      setMode('reset-sent');
+    });
+
   const confirmLink = () =>
     run(async () => {
       if (typeof window === 'undefined') return;
@@ -92,7 +115,11 @@ export default function SignIn() {
       <Wordmark />
       <View style={styles.head}>
         <Text style={styles.title}>{TITLES[mode]}</Text>
-        <Text style={styles.body}>{BODIES[mode]}</Text>
+        <Text style={styles.body}>
+          {mode === 'email' && usePassword
+            ? 'Sign in with your email and password. New here? The same step creates your account.'
+            : BODIES[mode]}
+        </Text>
       </View>
 
       {mode === 'choose' && (
@@ -119,12 +146,33 @@ export default function SignIn() {
             autoComplete="email"
             label="Email address"
           />
-          <Button
-            label={mode === 'email' ? 'Send sign-in link' : 'Sign in'}
-            disabled={busy}
-            onPress={mode === 'email' ? sendLink : confirmLink}
-          />
+          {usePassword && mode === 'email' ? (
+            <>
+              <Field
+                value={password}
+                onChangeText={setPassword}
+                placeholder="At least 6 characters"
+                secureTextEntry
+                autoComplete="password"
+                label="Password"
+              />
+              <Button label="Continue" disabled={busy} onPress={signInWithPassword} />
+              <Button label="Forgot password?" variant="ghost" disabled={busy} onPress={resetPassword} />
+            </>
+          ) : (
+            <Button
+              label={mode === 'email' ? 'Send sign-in link' : 'Sign in'}
+              disabled={busy}
+              onPress={mode === 'email' ? sendLink : confirmLink}
+            />
+          )}
           <Button label="Back" variant="ghost" onPress={() => setMode('choose')} />
+        </View>
+      )}
+
+      {mode === 'reset-sent' && (
+        <View style={styles.list}>
+          <Button label="Back to sign in" variant="secondary" onPress={() => setMode('email')} />
         </View>
       )}
 
@@ -189,6 +237,7 @@ const TITLES: Record<Mode, string> = {
   email: 'Continue with email',
   'email-sent': 'Check your email',
   'email-confirm': 'Confirm your email',
+  'reset-sent': 'Check your email',
   phone: 'Continue with phone',
   'phone-code': 'Enter your code',
 };
@@ -198,6 +247,7 @@ const BODIES: Record<Mode, string> = {
   email: 'We’ll email you a link that signs you in. No password needed.',
   'email-sent': 'We sent a sign-in link. Open it on this device to continue. It may take a minute to arrive.',
   'email-confirm': 'Enter the email address the sign-in link was sent to.',
+  'reset-sent': 'We sent a link to reset your password. Set a new one, then come back and sign in.',
   phone: 'We’ll text you a 6-digit code. Message and data rates may apply.',
   'phone-code': 'Enter the 6-digit code we just texted you.',
 };

@@ -9,8 +9,8 @@ EZMorph fits any photo to any social feed without cropping, then styles it with 
 ```bash
 npm install        # also copies Skia's web runtime into public/
 npm run web        # open in a browser
-npm run ios        # iPhone (needs a development build: Skia and the image picker use native code)
-npm run android    # Android
+npm run ios        # iPhone development build (needs a Mac with Xcode; or use EAS: eas build --profile development)
+npm run android    # Android development build
 ```
 
 ## Status
@@ -20,7 +20,7 @@ npm run android    # Android
 | Onboarding, sign-in, paywall, settings screens | Built; sign-in and payments run in preview mode |
 | Editor: sizes, no-crop fit, zoom, blur/color/gradient borders, corners, shadow, 9 looks, adjustments | Built |
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
-| Firebase sign-in on iPhone and Android | Next (needs corrected config files) |
+| Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
 | RevenueCat plans and trial | Next |
 | Export and share | Next |
 | Text captions | Next |
