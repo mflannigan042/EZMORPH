@@ -6,6 +6,7 @@ import {
   getAuth,
   isSignInWithEmailLink,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   sendSignInLinkToEmail,
   setPersistence,
   signInWithEmailLink,
@@ -65,6 +66,7 @@ let verifier: RecaptchaVerifier | null = null;
 
 export const auth: AuthService = {
   isPreview: false,
+  emailMode: 'link',
   // Apple needs a Services ID from an approved Apple Developer account.
   supports: { apple: false, google: true, email: true, phone: true },
 
@@ -80,6 +82,14 @@ export const auth: AuthService = {
 
   async signInWithApple() {
     throw Object.assign(new Error('Apple sign-in is not set up yet'), { code: 'auth/operation-not-allowed' });
+  },
+
+  async signInWithEmailPassword() {
+    throw Object.assign(new Error('The website signs in with email links'), { code: 'auth/operation-not-allowed' });
+  },
+
+  async sendPasswordReset(email) {
+    await sendPasswordResetEmail(firebaseAuth, email);
   },
 
   async sendEmailLink(email) {

@@ -1,49 +1,152 @@
+import {
+  GoogleAuthProvider,
+  OAuthProvider,
+  createUserWithEmailAndPassword,
+  getAuth,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPhoneNumber,
+  signOut as firebaseSignOut,
+  type User,
+} from '@react-native-firebase/auth';
+import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+import { Platform } from 'react-native';
+
 import type { AuthService, AuthUser, SignInMethod } from './types';
 
 export * from './types';
 
 /**
- * iOS and Android sign-in in PREVIEW MODE: no real account is created.
- * Replaced by @react-native-firebase/auth once the corrected
- * GoogleService-Info.plist and google-services.json (lowercase
- * com.ezmorph.app) are added to the project.
+ * iOS and Android sign-in through React Native Firebase (project ezmorph-a56a4).
+ * Config comes from GoogleService-Info.plist and google-services.json.
+ * Needs a development build: Expo Go can't load these native modules.
  */
-let current: AuthUser | null = null;
-const listeners = new Set<(user: AuthUser | null) => void>();
 
-function setUser(user: AuthUser | null) {
-  current = user;
-  listeners.forEach((l) => l(user));
+// The "Web client" OAuth ID from google-services.json (client_type 3). Google
+// issues the ID token for this client so Firebase can verify it.
+const GOOGLE_WEB_CLIENT_ID = '668785497274-n13montillpbd18mblsfnft1tp9085iq.apps.googleusercontent.com';
+
+GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+
+const firebaseAuth = getAuth();
+
+function methodOf(user: User): SignInMethod {
+  const provider = user.providerData[0]?.providerId ?? '';
+  if (provider === 'google.com') return 'google';
+  if (provider === 'apple.com') return 'apple';
+  if (provider === 'phone') return 'phone';
+  return 'email';
 }
 
-function preview(method: SignInMethod, extra: Partial<AuthUser> = {}) {
-  setUser({ id: `preview-${method}`, displayName: 'Preview user', email: null, phone: null, method, ...extra });
+function toAuthUser(user: User): AuthUser {
+  return {
+    id: user.uid,
+    displayName: user.displayName,
+    email: user.email,
+    phone: user.phoneNumber,
+    method: methodOf(user),
+  };
 }
+
+const cancelled = () => Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' });
 
 export const auth: AuthService = {
-  isPreview: true,
-  supports: { apple: true, google: true, email: true, phone: true },
+  isPreview: false,
+  emailMode: 'password',
+  // Sign in with Apple is offered on iPhone (Apple requires it there).
+  supports: { apple: Platform.OS === 'ios', google: true, email: true, phone: true },
+
   subscribe(listener) {
-    listeners.add(listener);
-    listener(current);
-    return () => listeners.delete(listener);
+    return onAuthStateChanged(firebaseAuth, (user) => listener(user ? toAuthUser(user) : null));
   },
+
   async signInWithGoogle() {
-    preview('google');
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const response = await GoogleSignin.signIn();
+    if (!isSuccessResponse(response)) throw cancelled();
+    const idToken = response.data.idToken;
+    if (!idToken) throw new Error('Google did not return an ID token');
+    await signInWithCredential(firebaseAuth, GoogleAuthProvider.credential(idToken));
   },
+
   async signInWithApple() {
-    preview('apple');
+    // Firebase checks that Apple signed a hash of this one-time value.
+    const rawNonce = Crypto.randomUUID();
+    const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+    let result: AppleAuthentication.AppleAuthenticationCredential;
+    try {
+      result = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce: hashedNonce,
+      });
+    } catch (e) {
+      if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === 'ERR_REQUEST_CANCELED') {
+        throw cancelled();
+      }
+      throw e;
+    }
+    if (!result.identityToken) throw new Error('Apple did not return an identity token');
+    const credential = new OAuthProvider('apple.com').credential({ idToken: result.identityToken, rawNonce });
+    await signInWithCredential(firebaseAuth, credential);
   },
-  async sendEmailLink(email) {
-    preview('email', { email });
+
+  async signInWithEmailPassword(email, password) {
+    try {
+      await signInWithEmailAndPassword(firebaseAuth, email, password);
+    } catch (e) {
+      const code = typeof e === 'object' && e && 'code' in e ? (e as { code: string }).code : '';
+      // No account yet: create one with this email and password.
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+        try {
+          await createUserWithEmailAndPassword(firebaseAuth, email, password);
+          return;
+        } catch (createError) {
+          const c = typeof createError === 'object' && createError && 'code' in createError
+            ? (createError as { code: string }).code
+            : '';
+          // The account exists, so the password was wrong.
+          if (c === 'auth/email-already-in-use') throw Object.assign(new Error('wrong password'), { code: 'auth/wrong-password' });
+          throw createError;
+        }
+      }
+      throw e;
+    }
   },
+
+  async sendPasswordReset(email) {
+    await sendPasswordResetEmail(firebaseAuth, email);
+  },
+
+  async sendEmailLink() {
+    throw Object.assign(new Error('Email links are web-only for now'), { code: 'auth/operation-not-allowed' });
+  },
+
   async completeEmailLink() {
     return 'not-a-link';
   },
-  async startPhoneSignIn(phone) {
-    return { confirm: async () => preview('phone', { phone }) };
+
+  async startPhoneSignIn(phoneE164) {
+    const confirmation = await signInWithPhoneNumber(firebaseAuth, phoneE164);
+    return {
+      confirm: async (code) => {
+        await confirmation.confirm(code);
+      },
+    };
   },
+
   async signOut() {
-    setUser(null);
+    try {
+      await GoogleSignin.signOut();
+    } catch {
+      // Not signed in with Google; nothing to clear.
+    }
+    await firebaseSignOut(firebaseAuth);
   },
 };
