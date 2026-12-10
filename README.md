@@ -19,7 +19,8 @@ npm run android    # Android
 | --- | --- |
 | Onboarding, sign-in, paywall, settings screens | Built; sign-in and payments run in preview mode |
 | Editor: sizes, no-crop fit, zoom, blur/color/gradient borders, corners, shadow, 9 looks, adjustments | Built |
-| Firebase sign-in (Apple, Google, email, phone) | Next |
+| Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
+| Firebase sign-in on iPhone and Android | Next (needs corrected config files) |
 | RevenueCat plans and trial | Next |
 | Export and share | Next |
 | Text captions | Next |

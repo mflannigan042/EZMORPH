@@ -18,7 +18,7 @@ export default function Settings() {
 
       <View style={styles.card}>
         <Label>Account</Label>
-        <Text style={styles.value}>{user?.displayName ?? 'Not signed in'}</Text>
+        <Text style={styles.value}>{user?.displayName ?? user?.email ?? user?.phone ?? 'Not signed in'}</Text>
         <Text style={styles.sub}>Signed in with {user?.method ?? '-'}</Text>
       </View>
 
@@ -31,7 +31,7 @@ export default function Settings() {
       <Button label="Sign out" variant="secondary" onPress={signOut} />
       <Button label="Delete account" variant="ghost" disabled />
       <PreviewNote>
-        Preview build: plan details, AI usage and account deletion connect to RevenueCat and Firebase in the next steps.
+        Preview build: plan details, AI usage and account deletion connect to RevenueCat and Firebase in later steps.
       </PreviewNote>
     </Screen>
   );
