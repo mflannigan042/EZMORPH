@@ -55,9 +55,13 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    - `STRIPE_SECRET_KEY`: paste the **test** secret key (Stripe Dashboard → Developers → API keys, starts with `sk_test_`).
    - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`).
    - Each prompt hides what you paste. Keys never go in the repo or in chat.
-4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: make sure the domain the web app runs on is listed. The default list covers `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`.
+4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: the web app's domains must be listed. Add `ezmorph.app` and `www.ezmorph.app` (the defaults already cover `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`).
 
-Checkout only sends people back to these web addresses: `http://localhost:8081`, `https://ezmorph-a56a4.web.app`, `https://ezmorph-a56a4.firebaseapp.com`. When the site gets its own domain, add it to `WEB_ORIGINS` (the deploy asks for it, or edit `functions/.env`).
+Checkout only sends people back to these web addresses: `https://ezmorph.app`, `https://www.ezmorph.app`, `https://ezmorph-a56a4.web.app`, `https://ezmorph-a56a4.firebaseapp.com` and `http://localhost:8081`. To add another, change `WEB_ORIGINS` (the deploy asks for it, or edit `functions/.env`).
+
+## Custom domain
+
+The site lives at **https://ezmorph.app** (registered at Namecheap; email for the domain runs on Zoho, so leave its MX, SPF and DKIM records alone). DNS: `A @ 199.36.158.100`, `A www 199.36.158.100`, plus the `TXT @` verification value the Firebase console shows under Hosting → Add custom domain. Add `www.ezmorph.app` as a second custom domain that redirects to `ezmorph.app`.
 
 ## Testing
 

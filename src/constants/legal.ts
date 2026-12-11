@@ -9,4 +9,4 @@ export const GOVERNING_STATE = 'Minnesota';
 export const LEGAL_UPDATED = 'December 10, 2026';
 
 /** Public web address of the app, used for links in the store listings. */
-export const SITE_URL = 'https://ezmorph-a56a4.web.app';
+export const SITE_URL = 'https://ezmorph.app';
