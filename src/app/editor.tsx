@@ -1,5 +1,5 @@
 import Slider from '@react-native-community/slider';
-import { ImageFormat, drawAsImage, useImage, useTypeface, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
+import { ImageFormat, drawAsImage, useFonts, useImage, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,13 +22,26 @@ import {
   EditorCanvas,
   EditorScene,
   SlideScene,
+  placeLayers,
   type Background,
-  type Caption,
   type EditState,
   type FitMode,
   type Rotation,
 } from '@/features/editor/EditorCanvas';
-import { CAPTION_COLORS, CAPTION_FONTS } from '@/features/editor/fonts';
+import { FONT_SOURCES, TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
+import {
+  EMOJI,
+  SHAPES,
+  clamp01,
+  hitTest,
+  layersFromSaved,
+  newEmoji,
+  newShape,
+  newText,
+  type Layer,
+  type TextLayer,
+  type TextShape,
+} from '@/features/editor/layers';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { useHistory } from '@/features/editor/useHistory';
@@ -37,25 +50,23 @@ import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
 
-type Tab = 'size' | 'crop' | 'border' | 'filter' | 'text' | 'ai';
+type Tab = 'size' | 'crop' | 'border' | 'filter' | 'text' | 'stickers' | 'ai';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'size', label: 'Size' },
   { id: 'crop', label: 'Crop' },
   { id: 'border', label: 'Border' },
   { id: 'filter', label: 'Filter' },
   { id: 'text', label: 'Text' },
+  { id: 'stickers', label: 'Stickers' },
   { id: 'ai', label: 'AI' },
 ];
 
-const NO_CAPTION: Caption = {
-  text: '',
-  fontId: 'lexend',
-  size: 7,
-  color: '#FFFFFF',
-  outline: false,
-  shadow: true,
-  position: 'bottom',
-};
+const TEXT_SHAPES: { id: TextShape; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'box', label: 'Box' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'pill', label: 'Pill' },
+];
 
 const CROPS: { id: string; label: string; ratio: number | null }[] = [
   { id: 'original', label: 'Original', ratio: null },
@@ -80,7 +91,8 @@ type Doc = {
   shadow: boolean;
   look: string;
   adj: Adjustments;
-  caption: Caption;
+  /** Text and stickers over the photo, bottom to top. */
+  layers: Layer[];
   rotation: Rotation;
   flipH: boolean;
   flipV: boolean;
@@ -104,7 +116,7 @@ const START: Doc = {
   shadow: true,
   look: 'original',
   adj: NO_ADJUSTMENTS,
-  caption: NO_CAPTION,
+  layers: [],
   rotation: 0,
   flipH: false,
   flipV: false,
@@ -123,8 +135,9 @@ const THUMB_PX = 360;
 /** Saved settings over today's defaults, so projects saved by older versions still open. */
 function restoreDoc(saved: unknown): Doc {
   if (!saved || typeof saved !== 'object') return START;
-  const s = saved as Partial<Doc>;
-  return { ...START, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, caption: { ...NO_CAPTION, ...s.caption } };
+  // Projects saved before text layers had a single `caption`; layersFromSaved turns it into a layer.
+  const { caption: _old, ...s } = saved as Partial<Doc> & { caption?: unknown };
+  return { ...START, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, layers: layersFromSaved(saved as never) };
 }
 
 /** A small JPG of the whole edit (all slides), as a data URI, for the Projects list. */
@@ -133,12 +146,12 @@ async function makeThumb(
   width: number,
   height: number,
   state: EditState,
-  typeface: SkTypeface | null,
+  fonts: SkTypefaceFontProvider | null,
 ): Promise<string | null> {
   const s = THUMB_PX / Math.max(width, height);
   const w = Math.max(1, Math.round(width * s));
   const h = Math.max(1, Math.round(height * s));
-  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={state} typeface={typeface} />, {
+  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={state} fonts={fonts} />, {
     width: w,
     height: h,
   });
@@ -169,15 +182,10 @@ export default function Editor() {
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
-  // One hook per bundled font (the list is fixed, so hook order never changes).
-  const typefaces = {
-    lexend: useTypeface(CAPTION_FONTS[0].source),
-    bebas: useTypeface(CAPTION_FONTS[1].source),
-    playfair: useTypeface(CAPTION_FONTS[2].source),
-    pacifico: useTypeface(CAPTION_FONTS[3].source),
-  };
-  const { caption, adj } = doc;
-  const typeface = typefaces[caption.fontId as keyof typeof typefaces] ?? null;
+  const fonts = useFonts(FONT_SOURCES);
+  const { adj, layers } = doc;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = layers.find((l) => l.id === selectedId) ?? null;
 
   const preset: SizePreset =
     doc.presetId === 'custom'
@@ -194,7 +202,7 @@ export default function Editor() {
     radius: doc.radius,
     shadow: doc.shadow,
     matrix,
-    caption,
+    layers,
     rotation: doc.rotation,
     flipH: doc.flipH,
     flipV: doc.flipV,
@@ -206,7 +214,21 @@ export default function Editor() {
   const slides = doc.slides;
   const fullW = preset.width * slides;
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
-  const updateCaption = (patch: Partial<Caption>, key = 'caption') => edit({ caption: { ...caption, ...patch } }, key);
+
+  // ---- Text and stickers ----
+  const updateLayer = (id: string, patch: Partial<TextLayer>, key: string) =>
+    edit({ layers: layers.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)) }, `${key}-${id}`);
+  const addLayer = (layer: Layer) => {
+    edit({ layers: [...layers, layer] }, `add-${layer.id}`);
+    setSelectedId(layer.id);
+  };
+  const deleteLayer = (id: string) => {
+    edit({ layers: layers.filter((l) => l.id !== id) }, `delete-${id}`);
+    setSelectedId(null);
+  };
+  /** Middle of whichever slide the layer is on. */
+  const centerLayer = (l: Layer) =>
+    updateLayer(l.id, { x: (Math.min(slides - 1, Math.floor(l.x * slides)) + 0.5) / slides, y: 0.5 }, 'center');
   const setAdj = (patch: Partial<Adjustments>, key: string) => edit({ adj: { ...adj, ...patch } }, key);
 
   /** Turns the photo as it looks now. With one flip on, the stored rotation runs the other way. */
@@ -247,7 +269,7 @@ export default function Editor() {
         const items: { base64: string; fileName: string }[] = [];
         for (let i = 0; i < slides; i++) {
           const slide = await drawAsImage(
-            <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} typeface={typeface} />,
+            <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} fonts={fonts} />,
             { width: preset.width, height: preset.height },
           );
           if (!slide) throw new Error('Rendering failed');
@@ -261,7 +283,7 @@ export default function Editor() {
         return;
       }
       const full = await drawAsImage(
-        <EditorScene image={image} width={preset.width} height={preset.height} state={state} typeface={typeface} />,
+        <EditorScene image={image} width={preset.width} height={preset.height} state={state} fonts={fonts} />,
         { width: preset.width, height: preset.height },
       );
       if (!full) throw new Error('Rendering failed');
@@ -279,6 +301,11 @@ export default function Editor() {
   const ratio = fullW / preset.height;
   const pw = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0;
   const ph = pw / ratio;
+
+  // Layer boxes at preview size, for selecting and dragging on the preview.
+  const boxes = placeLayers(layers, fonts, pw, ph, pw / slides).map((p) => p.box);
+  const selectedBox = selected ? (boxes[layers.indexOf(selected)] ?? null) : null;
+  const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -300,7 +327,7 @@ export default function Editor() {
     const run = () => {
       pendingSave.current = null;
       lastSaved.current = json;
-      makeThumb(image, fullW, preset.height, state, typeface)
+      makeThumb(image, fullW, preset.height, state, fonts)
         .catch(() => null)
         .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
         .catch(() => setStatus('Couldn’t save your changes on this device. Export to keep a copy.'));
@@ -310,7 +337,7 @@ export default function Editor() {
     return () => clearTimeout(timer);
     // `state`, `label` and `fullW` follow from `doc`; listing them would only re-run the same save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, projectId, doc, image, imageReady, typeface]);
+  }, [owner, projectId, doc, image, imageReady, fonts]);
 
   // Finish a waiting save when leaving the editor.
   useEffect(() => () => pendingSave.current?.(), []);
@@ -422,10 +449,33 @@ export default function Editor() {
 
       <View style={styles.stage} onLayout={onLayout}>
         <View style={[styles.frame, { width: pw, height: ph }]}>
-          <EditorCanvas image={image} width={pw} height={ph} state={state} typeface={typeface} />
+          <EditorCanvas image={image} width={pw} height={ph} state={state} fonts={fonts} selected={selectedBox} />
           {Array.from({ length: slides - 1 }, (_, i) => (
             <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
           ))}
+          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, touches pass through. */}
+          <View
+            style={StyleSheet.absoluteFill}
+            onStartShouldSetResponder={(e) => {
+              const { locationX: x, locationY: y } = e.nativeEvent;
+              const i = hitTest(boxes, x, y, 8);
+              if (i === null) return false;
+              const l = layers[i];
+              drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
+              setSelectedId(l.id);
+              setTab(l.kind === 'text' ? 'text' : 'stickers');
+              return true;
+            }}
+            onResponderTerminationRequest={() => false}
+            onResponderMove={(e) => {
+              const d = drag.current;
+              if (!d) return;
+              const { locationX: x, locationY: y } = e.nativeEvent;
+              updateLayer(d.id, { x: clamp01((x + d.dx) / pw), y: clamp01((y + d.dy) / ph) }, 'drag');
+            }}
+            onResponderRelease={() => (drag.current = null)}
+            onResponderTerminate={() => (drag.current = null)}
+          />
         </View>
       </View>
 
@@ -472,8 +522,8 @@ export default function Editor() {
             </ScrollView>
             {slides > 1 && (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. The caption
-                goes on the first slide.
+                Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. Drag text
+                and stickers onto any slide.
               </Text>
             )}
             {preset.id === 'custom' && (
@@ -633,52 +683,96 @@ export default function Editor() {
 
         {tab === 'text' && (
           <>
-            <Label>Caption</Label>
-            <TextInput
-              accessibilityLabel="Caption text"
-              value={caption.text}
-              onChangeText={(text) => updateCaption({ text }, 'caption-text')}
-              placeholder="Add text to your photo"
-              placeholderTextColor={Colors.muted}
-              maxLength={60}
-              style={styles.input}
-            />
-            <Label style={styles.gapTop}>Font</Label>
             <View style={styles.row}>
-              {CAPTION_FONTS.map((f) => (
-                <Chip key={f.id} label={f.name} selected={caption.fontId === f.id} onPress={() => updateCaption({ fontId: f.id })} />
-              ))}
+              {layers
+                .filter((l): l is TextLayer => l.kind === 'text')
+                .map((l) => (
+                  <Chip
+                    key={l.id}
+                    label={l.text.trim().slice(0, 14) || 'Empty text'}
+                    selected={l.id === selectedId}
+                    onPress={() => setSelectedId(l.id)}
+                  />
+                ))}
+              <Chip label="+ Add text" selected={false} onPress={() => addLayer(newText(slides, layers.length))} />
             </View>
-            <SliderRow label="Size" value={caption.size} min={3} max={16} unit="%" onChange={(size) => updateCaption({ size }, 'caption-size')} />
-            <Label style={styles.gapTop}>Color</Label>
+            {selected?.kind === 'text' ? (
+              <TextControls
+                layer={selected}
+                update={(patch, key = 'text') => updateLayer(selected.id, patch, key)}
+                onCenter={() => centerLayer(selected)}
+                onDelete={() => deleteLayer(selected.id)}
+              />
+            ) : (
+              <Text style={[styles.hint, styles.gapTop]}>
+                Add text, or press text on the photo to edit it. Drag it on the photo to move it.
+              </Text>
+            )}
+          </>
+        )}
+
+        {tab === 'stickers' && (
+          <>
+            <Label>Shapes</Label>
             <View style={styles.row}>
-              {CAPTION_COLORS.map((c) => (
+              {SHAPES.map((d) => (
                 <Pressable
-                  key={c}
+                  key={d.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Text color ${c}`}
-                  accessibilityState={{ selected: caption.color === c }}
-                  onPress={() => updateCaption({ color: c })}
-                  style={[styles.swatch, { backgroundColor: c }, caption.color === c && styles.swatchOn]}
-                />
+                  accessibilityLabel={`Add ${d.name}`}
+                  onPress={() => addLayer(newShape(d.id, slides, layers.length))}
+                  style={styles.stickerBtn}>
+                  <Text style={styles.stickerGlyph}>{d.glyph}</Text>
+                </Pressable>
               ))}
             </View>
-            <Label style={styles.gapTop}>Position</Label>
+            <Label style={styles.gapTop}>Emoji</Label>
             <View style={styles.row}>
-              {(['top', 'middle', 'bottom'] as const).map((p) => (
-                <Chip
-                  key={p}
-                  label={p[0].toUpperCase() + p.slice(1)}
-                  selected={caption.position === p}
-                  onPress={() => updateCaption({ position: p })}
-                />
+              {EMOJI.map((e) => (
+                <Pressable
+                  key={e}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${e} sticker`}
+                  onPress={() => addLayer(newEmoji(e, slides, layers.length))}
+                  style={styles.stickerBtn}>
+                  <Text style={styles.emojiGlyph}>{e}</Text>
+                </Pressable>
               ))}
             </View>
-            <Label style={styles.gapTop}>Style</Label>
-            <View style={styles.row}>
-              <Chip label="Outline" selected={caption.outline} onPress={() => updateCaption({ outline: !caption.outline })} />
-              <Chip label="Shadow" selected={caption.shadow} onPress={() => updateCaption({ shadow: !caption.shadow })} />
-            </View>
+            {selected && selected.kind !== 'text' ? (
+              <>
+                <Label style={styles.gapTop}>Selected sticker</Label>
+                <SliderRow
+                  label="Size"
+                  value={selected.size}
+                  min={4}
+                  max={100}
+                  unit="%"
+                  onChange={(size) => updateLayer(selected.id, { size }, 'size')}
+                />
+                <SliderRow
+                  label="Rotation"
+                  value={selected.rotation}
+                  min={-180}
+                  max={180}
+                  unit="°"
+                  onChange={(rotation) => updateLayer(selected.id, { rotation }, 'rotation')}
+                />
+                {selected.kind === 'shape' ? (
+                  <ColorRow
+                    label="Color"
+                    value={selected.color}
+                    onChange={(color) => updateLayer(selected.id, { color }, `color-${color}`)}
+                  />
+                ) : null}
+                <View style={[styles.row, styles.gapTop]}>
+                  <Chip label="Center" selected={false} onPress={() => centerLayer(selected)} />
+                  <Chip label="Delete" selected={false} onPress={() => deleteLayer(selected.id)} />
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo.</Text>
+            )}
           </>
         )}
 
@@ -740,6 +834,87 @@ function SizeInput({ label, value, onCommit }: { label: string; value: number; o
         style={[styles.input, styles.sizeInput]}
       />
     </View>
+  );
+}
+
+function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
+  return (
+    <>
+      <Label style={styles.gapTop}>{label}</Label>
+      <View style={styles.row}>
+        {TEXT_COLORS.map((c) => (
+          <Pressable
+            key={c}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} ${c}`}
+            accessibilityState={{ selected: value === c }}
+            onPress={() => onChange(c)}
+            style={[styles.swatch, { backgroundColor: c }, value === c && styles.swatchOn]}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+
+/** Controls for one text layer. */
+function TextControls({
+  layer,
+  update,
+  onCenter,
+  onDelete,
+}: {
+  layer: TextLayer;
+  update: (patch: Partial<TextLayer>, key?: string) => void;
+  onCenter: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <>
+      <TextInput
+        accessibilityLabel="Text"
+        value={layer.text}
+        onChangeText={(text) => update({ text }, 'text-typing')}
+        placeholder="Type your text"
+        placeholderTextColor={Colors.muted}
+        maxLength={200}
+        multiline
+        style={[styles.input, styles.gapTop, { paddingVertical: Spacing.sm }]}
+      />
+      <Label style={styles.gapTop}>Font</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {TEXT_FONTS.map((f) => (
+          <Chip key={f.id} label={f.name} selected={layer.fontId === f.id} onPress={() => update({ fontId: f.id }, `font-${f.id}`)} />
+        ))}
+      </ScrollView>
+      <SliderRow label="Size" value={layer.size} min={3} max={24} unit="%" onChange={(size) => update({ size }, 'size')} />
+      <ColorRow label="Color" value={layer.color} onChange={(color) => update({ color }, `color-${color}`)} />
+      <Label style={styles.gapTop}>Align</Label>
+      <View style={styles.row}>
+        {(['left', 'center', 'right'] as const).map((a) => (
+          <Chip key={a} label={a[0].toUpperCase() + a.slice(1)} selected={layer.align === a} onPress={() => update({ align: a }, `align-${a}`)} />
+        ))}
+      </View>
+      <Label style={styles.gapTop}>Shape behind text</Label>
+      <View style={styles.row}>
+        {TEXT_SHAPES.map((t) => (
+          <Chip key={t.id} label={t.label} selected={layer.shape === t.id} onPress={() => update({ shape: t.id }, `shape-${t.id}`)} />
+        ))}
+      </View>
+      {layer.shape !== 'none' ? (
+        <ColorRow label="Shape color" value={layer.shapeColor} onChange={(shapeColor) => update({ shapeColor }, `shape-color-${shapeColor}`)} />
+      ) : null}
+      <Label style={styles.gapTop}>Style</Label>
+      <View style={styles.row}>
+        <Chip label="Outline" selected={layer.outline} onPress={() => update({ outline: !layer.outline }, `outline-${Date.now()}`)} />
+        <Chip label="Shadow" selected={layer.shadow} onPress={() => update({ shadow: !layer.shadow }, `shadow-${Date.now()}`)} />
+      </View>
+      <SliderRow label="Rotation" value={layer.rotation} min={-180} max={180} unit="°" onChange={(rotation) => update({ rotation }, 'rotation')} />
+      <View style={[styles.row, styles.gapTop]}>
+        <Chip label="Center" selected={false} onPress={onCenter} />
+        <Chip label="Delete" selected={false} onPress={onDelete} />
+      </View>
+    </>
   );
 }
 
@@ -817,7 +992,15 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.line },
-  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
+  tab: {
+    flexGrow: 1,
+    minHeight: 46,
+    paddingHorizontal: Spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
+    borderColor: 'transparent',
+  },
   tabOn: { borderColor: Colors.ember },
   tabText: { color: Colors.muted, fontWeight: '700', fontSize: 14 },
   panel: { maxHeight: 250, backgroundColor: Colors.panel },
@@ -826,6 +1009,17 @@ const styles = StyleSheet.create({
   gapTop: { marginTop: Spacing.lg },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: Colors.line },
   swatchOn: { borderColor: Colors.emberHot, transform: [{ scale: 1.08 }] },
+  stickerBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stickerGlyph: { color: Colors.cream, fontSize: 22 },
+  emojiGlyph: { fontSize: 26 },
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   aiText: { color: Colors.muted, lineHeight: 21 },
