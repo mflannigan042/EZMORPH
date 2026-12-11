@@ -1,13 +1,46 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Label, PreviewNote, Screen } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { billing, type Entitlement } from '@/lib/billing';
 import { useSession } from '@/lib/session';
 
+const PLAN_NAMES = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' } as const;
+
+function day(ms: number): string {
+  return new Date(ms).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+/** One line that explains what happens next with the user's plan. */
+function planDetail(e: Entitlement): string {
+  if (!e.pro) return 'No active plan';
+  if (e.plan === 'lifetime') return 'Paid once. Pro is yours for good.';
+  if (e.status === 'preview') return 'Preview unlock (not charged)';
+  if (e.status === 'past_due') return 'Your last payment didn’t go through. Update your card to keep Pro.';
+  if (e.endsAt) return `Canceled. Pro stays on until ${day(e.endsAt)}.`;
+  if (e.trialEndsAt) return `Free trial ends ${day(e.trialEndsAt)}, then renews automatically.`;
+  if (e.renewsAt) return `Renews ${day(e.renewsAt)}`;
+  return 'Active';
+}
+
 export default function Settings() {
-  const { user, isPro, signOut } = useSession();
+  const { user, isPro, entitlement, manageSubscription, signOut } = useSession();
   const router = useRouter();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const manage = async () => {
+    setError(null);
+    setOpening(true);
+    try {
+      await manageSubscription();
+    } catch {
+      setError('Couldn’t open subscription settings. Please try again.');
+      setOpening(false);
+    }
+  };
 
   return (
     <Screen scroll style={styles.wrap}>
@@ -24,14 +57,28 @@ export default function Settings() {
 
       <View style={styles.card}>
         <Label>Plan</Label>
-        <Text style={styles.value}>{isPro ? 'EZMorph Pro' : 'No plan'}</Text>
+        <Text style={styles.value}>
+          {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
+        </Text>
+        <Text style={styles.sub}>{planDetail(entitlement)}</Text>
         <Text style={styles.sub}>AI edits this month: 0 of 60</Text>
       </View>
+
+      {billing.canManage(entitlement) && (
+        <Button
+          label={opening ? 'Opening…' : 'Manage subscription'}
+          variant="secondary"
+          onPress={manage}
+          disabled={opening}
+        />
+      )}
+      {error && <Text style={styles.error}>{error}</Text>}
 
       <Button label="Sign out" variant="secondary" onPress={signOut} />
       <Button label="Delete account" variant="ghost" disabled />
       <PreviewNote>
-        Preview build: plan details, AI usage and account deletion connect to RevenueCat and Firebase in later steps.
+        Preview build: AI usage and account deletion connect in later steps.
+        {billing.isPreview ? ' Plans on phones connect to RevenueCat once the store accounts exist.' : ''}
       </PreviewNote>
     </Screen>
   );
@@ -50,4 +97,5 @@ const styles = StyleSheet.create({
   },
   value: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   sub: { color: Colors.muted, fontSize: 13, marginTop: 4 },
+  error: { ...Type.small, color: Colors.danger },
 });

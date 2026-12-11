@@ -1,0 +1,63 @@
+import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+
+import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
+
+import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
+
+export * from './types';
+
+const db = getFirestore(firebaseApp);
+const functions = getFunctions(firebaseApp, FUNCTIONS_REGION);
+if (USE_EMULATORS) {
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+}
+
+const createCheckoutSession = httpsCallable<{ plan: PlanId; returnUrl: string }, { url: string }>(
+  functions,
+  'createCheckoutSession',
+);
+const createPortalSession = httpsCallable<{ returnUrl: string }, { url: string }>(functions, 'createPortalSession');
+
+function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
+  if (!data) return NO_ENTITLEMENT;
+  const num = (v: unknown) => (typeof v === 'number' ? v : null);
+  return {
+    pro: data.pro === true,
+    plan: (data.plan as PlanId | null) ?? null,
+    status: (data.status as string | null) ?? null,
+    source: 'stripe',
+    renewsAt: num(data.renewsAt),
+    endsAt: num(data.endsAt),
+    trialEndsAt: num(data.trialEndsAt),
+  };
+}
+
+/** Web purchases go through Stripe Checkout (Managed Payments) via Cloud Functions. */
+export const billing: BillingService = {
+  isPreview: false,
+
+  canManage: (e) => e.source === 'stripe' && e.plan !== 'lifetime' && e.plan !== null,
+
+  subscribe(uid, onChange) {
+    return onSnapshot(
+      doc(db, 'entitlements', uid),
+      (snap) => onChange(toEntitlement(snap.data())),
+      () => onChange(NO_ENTITLEMENT),
+    );
+  },
+
+  async purchase(plan) {
+    const returnUrl = `${window.location.origin}/paywall`;
+    const { data } = await createCheckoutSession({ plan, returnUrl });
+    window.location.assign(data.url);
+    return 'redirected';
+  },
+
+  async manage() {
+    const returnUrl = `${window.location.origin}/settings`;
+    const { data } = await createPortalSession({ returnUrl });
+    window.location.assign(data.url);
+  },
+};

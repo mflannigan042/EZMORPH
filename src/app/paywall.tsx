@@ -1,22 +1,27 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
 import { useSession } from '@/lib/session';
 
+const IS_WEB = Platform.OS === 'web';
+
 /**
- * Plans and prices from the PRD. On release these labels come from RevenueCat
- * offerings so each store shows its own localized price.
+ * Plans and prices from the PRD. On web they match the Stripe prices
+ * (lookup keys ezmorph_monthly, ezmorph_yearly, ezmorph_lifetime). On phones
+ * these labels will come from RevenueCat offerings so each store shows its
+ * own localized price.
  */
-const PLANS = [
+type PlanRow = { id: PlanId; name: string; price: string; note: string; badge: string };
+
+const PLANS: readonly PlanRow[] = [
   { id: 'monthly', name: 'Monthly', price: '$9.99 / month', note: 'Free for 3 days, then $9.99 every month', badge: '3-day free trial' },
   { id: 'yearly', name: 'Yearly', price: '$80 / year', note: 'Works out to $6.67 a month', badge: 'Save 33%' },
   { id: 'lifetime', name: 'Lifetime', price: '$150 once', note: 'Pay once, keep Pro forever', badge: 'Best value' },
-] as const;
-
-type PlanId = (typeof PLANS)[number]['id'];
+];
 
 const PERKS = [
   'Every size, border, filter and font',
@@ -27,15 +32,52 @@ const PERKS = [
 
 export default function Paywall() {
   const [plan, setPlan] = useState<PlanId>('monthly');
-  const { startTrial, signOut } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { purchase, signOut } = useSession();
   const router = useRouter();
+  const { checkout } = useLocalSearchParams<{ checkout?: string }>();
+  const confirming = checkout === 'success';
+  const slow = useSlowFlag(confirming, 20_000);
 
   const buy = async () => {
-    await startTrial();
-    router.replace('/editor');
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await purchase(plan);
+      // On web the browser is now leaving for Stripe Checkout; keep the button busy.
+      if (result === 'unlocked') router.replace('/editor');
+    } catch (err) {
+      setError(billingErrorMessage(err));
+      setBusy(false);
+    }
   };
 
-  const cta = plan === 'monthly' ? 'Start 3-day free trial' : plan === 'yearly' ? 'Get Yearly' : 'Get Lifetime';
+  const cta = busy
+    ? 'Opening secure checkout…'
+    : plan === 'monthly'
+      ? 'Start 3-day free trial'
+      : plan === 'yearly'
+        ? 'Get Yearly'
+        : 'Get Lifetime';
+
+  if (confirming) {
+    // Back from Stripe Checkout. The webhook unlocks Pro within a few seconds,
+    // and the session guard then moves the user on to the editor.
+    return (
+      <Screen style={styles.confirm}>
+        <Wordmark />
+        <ActivityIndicator color={Colors.emberHot} size="large" />
+        <Text style={styles.title}>Confirming your purchase…</Text>
+        <Text style={styles.confirmNote}>
+          {slow
+            ? 'This is taking longer than usual. Your payment is safe; reload this page in a minute. If Pro still isn’t unlocked, contact support.'
+            : 'This only takes a few seconds.'}
+        </Text>
+        {slow && <Button label="Back to plans" variant="ghost" onPress={() => router.replace('/paywall')} />}
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll style={styles.wrap}>
@@ -58,6 +100,7 @@ export default function Paywall() {
               key={p.id}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
+              disabled={busy}
               onPress={() => setPlan(p.id)}
               style={[styles.plan, on && styles.planOn]}>
               <View style={{ flex: 1, gap: 2 }}>
@@ -73,27 +116,66 @@ export default function Paywall() {
         })}
       </View>
 
-      <Button label={cta} onPress={buy} />
-      <Text style={styles.terms}>
-        {plan === 'monthly'
-          ? 'Free for 3 days, then $9.99 per month. Renews automatically until canceled. Cancel anytime in your App Store or Google Play settings at least 24 hours before the trial ends.'
-          : plan === 'yearly'
-            ? '$80 per year. Renews automatically until canceled. Cancel anytime in your App Store or Google Play settings.'
-            : 'One-time purchase of $150. No subscription.'}
-      </Text>
+      {checkout === 'canceled' && !error && (
+        <Text style={styles.info}>Checkout canceled. You haven’t been charged.</Text>
+      )}
+      {error && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      <Button label={cta} onPress={buy} disabled={busy} />
+      <Text style={styles.terms}>{termsFor(plan)}</Text>
       <View style={styles.links}>
-        <Button label="Restore purchases" variant="ghost" onPress={buy} />
+        {!IS_WEB && <Button label="Restore purchases" variant="ghost" onPress={buy} />}
         <Button label="Sign out" variant="ghost" onPress={signOut} />
       </View>
-      <PreviewNote>
-        Preview build: payments aren&apos;t connected to RevenueCat yet, so every option unlocks Pro without charging.
-      </PreviewNote>
+      {billing.isPreview ? (
+        <PreviewNote>
+          Preview build: payments aren&apos;t connected to RevenueCat yet, so every option unlocks Pro without charging.
+        </PreviewNote>
+      ) : (
+        <PreviewNote>
+          Test mode: checkout runs in Stripe&apos;s sandbox. Pay with card 4242 4242 4242 4242, any future date and any
+          CVC. No real money moves.
+        </PreviewNote>
+      )}
     </Screen>
   );
 }
 
+function termsFor(plan: PlanId): string {
+  if (IS_WEB) {
+    if (plan === 'monthly')
+      return 'New subscribers get 3 days free, then $9.99 per month plus any applicable tax. Renews automatically until canceled. Cancel anytime in Settings before the trial ends and you won’t be charged. Secure checkout by Stripe.';
+    if (plan === 'yearly')
+      return '$80 per year plus any applicable tax. Renews automatically until canceled. Cancel anytime in Settings. Secure checkout by Stripe.';
+    return 'One-time payment of $150 plus any applicable tax. No subscription. Secure checkout by Stripe.';
+  }
+  if (plan === 'monthly')
+    return 'Free for 3 days, then $9.99 per month. Renews automatically until canceled. Cancel anytime in your App Store or Google Play settings at least 24 hours before the trial ends.';
+  if (plan === 'yearly')
+    return '$80 per year. Renews automatically until canceled. Cancel anytime in your App Store or Google Play settings.';
+  return 'One-time purchase of $150. No subscription.';
+}
+
+/** True once `active` has stayed true for `afterMs`. */
+function useSlowFlag(active: boolean, afterMs: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => setSlow(true), afterMs);
+    return () => clearTimeout(t);
+  }, [active, afterMs]);
+  return active && slow;
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.lg },
+  confirm: { gap: Spacing.lg, alignItems: 'center', justifyContent: 'center' },
+  confirmNote: { ...Type.body, color: Colors.muted, textAlign: 'center', maxWidth: 420 },
+  info: { ...Type.small, color: Colors.muted, textAlign: 'center' },
+  error: { ...Type.small, color: Colors.danger, textAlign: 'center' },
   title: { ...Type.hero, color: Colors.cream, marginTop: Spacing.lg },
   perks: { gap: Spacing.sm },
   perk: { ...Type.body, color: Colors.cream },

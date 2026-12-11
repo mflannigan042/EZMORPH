@@ -1,0 +1,81 @@
+# Web payments (Stripe)
+
+The web app sells Pro through Stripe Checkout with **Managed Payments** turned on. Stripe is the merchant of record, so it calculates and pays sales tax, screens fraud, handles disputes and sends receipts. iPhone and Android purchases will go through Apple and Google with RevenueCat instead (store rules).
+
+## How it works
+
+```
+Paywall (web) ──createCheckoutSession──▶ Cloud Function ──▶ Stripe Checkout page
+                                                              │ customer pays
+Stripe ──webhook──▶ stripeWebhook (Cloud Function) ──▶ Firestore entitlements/{uid}
+                                                              │ live listener
+App unlocks Pro ◀─────────────────────────────────────────────┘
+Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Customer Portal
+```
+
+| Piece | Where |
+| --- | --- |
+| Cloud Functions (`createCheckoutSession`, `createPortalSession`, `stripeWebhook`) | `functions/src/` |
+| Pro access the app reads | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
+| Stripe customer link, Lifetime record | Firestore `billing/{uid}` (server only) |
+| Security rules | `firestore.rules` |
+| App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is the phone preview stub) |
+
+Plans are found by price **lookup key**, so test and live mode need no code changes:
+
+| Plan | Lookup key | Price |
+| --- | --- | --- |
+| Monthly | `ezmorph_monthly` | $9.99 / month, 3-day free trial for first-time subscribers, card required |
+| Yearly | `ezmorph_yearly` | $80 / year |
+| Lifetime | `ezmorph_lifetime` | $150 once |
+
+Prices are tax-exclusive; Managed Payments adds sales tax at checkout. A Lifetime purchase stops any running subscription from renewing. A full refund of Lifetime removes Pro.
+
+## One-time setup (test mode)
+
+Already done in the Stripe sandbox: the product **EZMorph Pro** with an eligible tax code, the three prices, the Customer Portal settings, and a webhook endpoint pointing at
+`https://us-central1-ezmorph-a56a4.cloudfunctions.net/stripeWebhook`.
+
+Still to do in Firebase (project `ezmorph-a56a4`):
+
+1. **Blaze plan.** Cloud Functions need it. Set a budget alert (for example $10) under Billing.
+2. **Firestore.** Firebase console → Build → Firestore Database → Create database → Production mode → location `nam5 (United States)`.
+3. **Deploy** from Google Cloud Shell (a terminal in your browser, nothing to install). Open
+   https://console.cloud.google.com/?cloudshell=true&project=ezmorph-a56a4 and run:
+
+   ```bash
+   git clone https://github.com/mflannigan042/EZMORPH.git && cd EZMORPH
+   npm --prefix functions ci
+   npx firebase-tools login --no-localhost
+   npx firebase-tools functions:secrets:set STRIPE_SECRET_KEY
+   npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET
+   npx firebase-tools deploy --only functions,firestore
+   ```
+
+   - `STRIPE_SECRET_KEY`: paste the **test** secret key (Stripe Dashboard → Developers → API keys, starts with `sk_test_`).
+   - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`).
+   - Each prompt hides what you paste. Keys never go in the repo or in chat.
+4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: make sure the domain the web app runs on is listed. The default list covers `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`.
+
+Checkout only sends people back to these web addresses: `http://localhost:8081`, `https://ezmorph-a56a4.web.app`, `https://ezmorph-a56a4.firebaseapp.com`. When the site gets its own domain, add it to `WEB_ORIGINS` (the deploy asks for it, or edit `functions/.env`).
+
+## Testing
+
+- Card `4242 4242 4242 4242`, any future date, any CVC. More test cards: https://docs.stripe.com/testing
+- Run everything locally against the emulators (needs Java):
+
+  ```bash
+  printf 'STRIPE_SECRET_KEY=sk_test_...\nSTRIPE_WEBHOOK_SECRET=whsec_local\n' > functions/.secret.local   # git-ignored
+  npm --prefix functions run build
+  npx firebase-tools emulators:start
+  EXPO_PUBLIC_FIREBASE_EMULATORS=1 npm run web
+  ```
+
+  Stripe can't reach your computer, so forward webhooks with the Stripe CLI (`stripe listen --forward-to http://127.0.0.1:5001/ezmorph-a56a4/us-central1/stripeWebhook`) and put the `whsec_` it prints into `.secret.local`.
+
+## Going live
+
+1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
+2. In live mode, recreate the product (same tax code), the three prices with the **same lookup keys**, the Customer Portal settings and the webhook endpoint.
+3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again.
+4. Remove the "Test mode" note on the paywall.
