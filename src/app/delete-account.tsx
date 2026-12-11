@@ -1,0 +1,177 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { LegalLinks } from '@/components/legal';
+import { Button, Screen, Wordmark } from '@/components/ui';
+import { SUPPORT_EMAIL } from '@/constants/legal';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { AccountError, deleteAccount } from '@/lib/account';
+import { useSession } from '@/lib/session';
+
+const CONFIRM_WORD = 'DELETE';
+
+/**
+ * Public account deletion page. Apple and Google require deletion inside the
+ * app, and Google Play also needs a web address for it: this route is both.
+ * Signed-in users of any plan (or none) can reach it.
+ */
+export default function DeleteAccount() {
+  const { user, entitlement } = useSession();
+  const router = useRouter();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  const onDelete = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await deleteAccount();
+      setDeleted(true);
+    } catch (err) {
+      setError(err instanceof AccountError ? err.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (deleted) {
+    return (
+      <Screen style={styles.wrap}>
+        <Wordmark />
+        <Text style={styles.title}>Your account is deleted</Text>
+        <Text style={styles.body}>
+          Your EZMorph account and its records have been removed, and any website subscription was canceled. If you
+          had a subscription through the App Store or Google Play, cancel it in your store settings.
+        </Text>
+        <Button label="Done" onPress={() => router.replace('/')} />
+      </Screen>
+    );
+  }
+
+  const webSubscription =
+    entitlement.source === 'stripe' && entitlement.pro && entitlement.plan !== 'lifetime' && !entitlement.endsAt;
+
+  return (
+    <Screen scroll style={styles.wrap}>
+      <View style={styles.top}>
+        <Wordmark size={20} />
+        <Button label="Close" variant="ghost" onPress={close} />
+      </View>
+      <Text style={styles.title} accessibilityRole="header">
+        Delete your account
+      </Text>
+
+      {!user ? (
+        <>
+          <Text style={styles.body}>
+            Sign in to the account you want to delete, then choose Delete account in Settings or at the bottom of the
+            plans screen.
+          </Text>
+          <Button label="Sign in" onPress={() => router.push('/sign-in')} />
+          <Text style={styles.body}>
+            Can’t sign in? Email{' '}
+            <Text style={styles.link} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}>
+              {SUPPORT_EMAIL}
+            </Text>{' '}
+            from the address on your account and we’ll delete it for you within 30 days.
+          </Text>
+        </>
+      ) : (
+        <>
+          <Text style={styles.body}>
+            This permanently deletes the EZMorph account for{' '}
+            <Text style={styles.strong}>{user.email ?? user.phone ?? 'this sign-in'}</Text>. It can’t be undone.
+          </Text>
+          <View style={styles.card}>
+            <Bullet>Your sign-in, plan and AI usage records are deleted.</Bullet>
+            {webSubscription ? (
+              <Bullet>Your website subscription is canceled right away, with no further charges.</Bullet>
+            ) : null}
+            {entitlement.plan === 'lifetime' ? (
+              <Bullet>Your Lifetime purchase stays with this account and is lost when it is deleted.</Bullet>
+            ) : null}
+            <Bullet>
+              Subscriptions bought through the App Store or Google Play are not canceled by this. Cancel them in your
+              store settings to stop being charged.
+            </Bullet>
+            <Bullet>Photos you saved to your device stay on your device.</Bullet>
+          </View>
+
+          <View style={{ gap: Spacing.xs }}>
+            <Text style={styles.fieldLabel}>Type {CONFIRM_WORD} to confirm</Text>
+            <TextInput
+              accessibilityLabel={`Type ${CONFIRM_WORD} to confirm`}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder={CONFIRM_WORD}
+              placeholderTextColor={Colors.muted}
+              style={styles.input}
+              value={typed}
+              onChangeText={setTyped}
+              editable={!busy}
+            />
+          </View>
+          {error && (
+            <Text style={styles.error} accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
+          <Button
+            label={busy ? 'Deleting…' : 'Delete my account'}
+            onPress={onDelete}
+            disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}
+            style={styles.danger}
+          />
+          <Button label="Keep my account" variant="ghost" onPress={close} disabled={busy} />
+        </>
+      )}
+      <LegalLinks />
+    </Screen>
+  );
+}
+
+function Bullet({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={styles.bulletRow}>
+      <Text style={styles.bulletDot}>•</Text>
+      <Text style={[styles.body, { flex: 1 }]}>{children}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.lg },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  title: { ...Type.title, color: Colors.cream, marginTop: Spacing.md },
+  body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 23 },
+  strong: { fontWeight: '700', opacity: 1 },
+  link: { color: Colors.glow, textDecorationLine: 'underline' },
+  card: {
+    gap: Spacing.sm,
+    backgroundColor: Colors.panel,
+    borderColor: Colors.line,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+  },
+  bulletRow: { flexDirection: 'row', gap: Spacing.sm },
+  bulletDot: { ...Type.body, color: Colors.emberHot, lineHeight: 23 },
+  fieldLabel: { ...Type.small, color: Colors.muted },
+  input: {
+    minHeight: 52,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.panel,
+    color: Colors.cream,
+    paddingHorizontal: Spacing.lg,
+    fontSize: 16,
+  },
+  error: { color: Colors.danger, fontSize: 14, lineHeight: 20 },
+  danger: { backgroundColor: Colors.danger },
+});

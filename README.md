@@ -25,4 +25,6 @@ npm run android    # Android development build
 | iPhone and Android payments (RevenueCat) | Preview stub; needs App Store and Google Play accounts |
 | Export and share (full-size JPG; save to Photos + share sheet on phones, download or share on web) | Built |
 | Text captions (4 fonts, size, color, position, outline, shadow) | Built |
+| Terms of Service, Privacy Policy, Support pages (public: /terms, /privacy, /support) | Built; have a lawyer review before launch |
+| Account deletion (Settings, paywall, and public /delete-account page) | Built; needs the Cloud Functions deploy |
 | AI Expand, background swap, object removal | After payments |

@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -227,7 +228,17 @@ export default function SignIn() {
           without a real account.
         </PreviewNote>
       ) : null}
-      <Text style={styles.legal}>By continuing you agree to the EZMorph Terms of Use and Privacy Policy.</Text>
+      <Text style={styles.legal}>
+        By continuing you agree to the EZMorph{' '}
+        <Link href="/terms" style={styles.legalLink}>
+          Terms of Service
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" style={styles.legalLink}>
+          Privacy Policy
+        </Link>
+        .
+      </Text>
     </Screen>
   );
 }
@@ -290,4 +301,5 @@ const styles = StyleSheet.create({
   },
   error: { color: Colors.danger, fontSize: 14, lineHeight: 20 },
   legal: { ...Type.small, color: Colors.muted, textAlign: 'center', marginTop: 'auto' },
+  legalLink: { textDecorationLine: 'underline' },
 });
