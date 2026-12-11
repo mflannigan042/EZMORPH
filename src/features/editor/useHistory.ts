@@ -44,11 +44,18 @@ export function useHistory<T extends object>(initial: T) {
     });
   }, []);
 
+  /** Replaces the value and clears undo/redo (used when opening a saved project). */
+  const reset = useCallback((value: T) => {
+    last.current = null;
+    setHistory({ past: [], present: value, future: [] });
+  }, []);
+
   return {
     value: history.present,
     update,
     undo,
     redo,
+    reset,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
   };

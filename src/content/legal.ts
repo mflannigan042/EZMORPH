@@ -132,7 +132,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'Your photos',
     paragraphs: [
-      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Photos you send for an AI edit are used only to produce that edit and are not kept after the result is returned to you. Google processes them on our behalf under its cloud terms and does not use them to train its models. We never sell your photos or use them for advertising.',
+      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit and are not kept after the result is returned to you. Google processes them on our behalf under its cloud terms and does not use them to train its models. We never sell your photos or use them for advertising.',
     ],
   },
   {

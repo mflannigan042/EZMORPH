@@ -29,6 +29,11 @@ export async function saveAndShare(base64: string, fileName: string): Promise<Sa
     }
   }
 
+  download(blob, fileName);
+  return { saved: true, shared: false, message: 'Downloaded.' };
+}
+
+function download(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -37,5 +42,33 @@ export async function saveAndShare(base64: string, fileName: string): Promise<Sa
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return { saved: true, shared: false, message: 'Downloaded.' };
+}
+
+/**
+ * Web, carousel: share all slides at once where the browser can share files,
+ * otherwise download them one after another (the browser may ask to allow
+ * several downloads).
+ */
+export async function saveAndShareMany(items: { base64: string; fileName: string }[]): Promise<SaveResult> {
+  const files = items.map((i) => new File([toBlob(i.base64)], i.fileName, { type: 'image/jpeg' }));
+
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  if (coarse && nav?.canShare?.({ files })) {
+    try {
+      await nav.share({ files, title: 'EZMorph carousel' });
+      return { saved: false, shared: true, message: `Shared ${files.length} slides.` };
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        return { saved: false, shared: false, message: 'Sharing canceled.' };
+      }
+    }
+  }
+
+  for (const file of files) {
+    download(file, file.name);
+    // A short pause keeps browsers from dropping back-to-back downloads.
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return { saved: true, shared: false, message: `Downloaded ${files.length} slides, numbered in posting order.` };
 }

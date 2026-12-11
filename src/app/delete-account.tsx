@@ -6,6 +6,7 @@ import { LegalLinks } from '@/components/legal';
 import { Button, Screen, Wordmark } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { deleteAllProjects } from '@/features/projects/store';
 import { AccountError, deleteAccount } from '@/lib/account';
 import { useSession } from '@/lib/session';
 
@@ -29,8 +30,11 @@ export default function DeleteAccount() {
   const onDelete = async () => {
     setError(null);
     setBusy(true);
+    const uid = user?.id;
     try {
       await deleteAccount();
+      // Saved projects live only on this device; remove them along with the account.
+      if (uid) await deleteAllProjects(uid).catch(() => {});
       setDeleted(true);
     } catch (err) {
       setError(err instanceof AccountError ? err.message : 'Something went wrong. Please try again.');
@@ -45,7 +49,7 @@ export default function DeleteAccount() {
         <Wordmark />
         <Text style={styles.title}>Your account is deleted</Text>
         <Text style={styles.body}>
-          Your EZMorph account and its records have been removed, and any website subscription was canceled. If you
+          Your EZMorph account and its records have been removed, along with projects saved on this device, and any website subscription was canceled. If you
           had a subscription through the App Store or Google Play, cancel it in your store settings.
         </Text>
         <Button label="Done" onPress={() => router.replace('/')} />
