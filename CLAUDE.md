@@ -22,7 +22,7 @@ Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SD
 - `src/lib/session.tsx` holds onboarding, user and Pro state. Pro access comes from `src/lib/billing/`: on web it is Firestore `entitlements/{uid}`, written only by Cloud Functions from Stripe webhooks; on iOS/Android it is a PREVIEW STUB until RevenueCat. Keep the visible "Preview build" / "Test mode" notes until each part is live.
 - `functions/` holds Cloud Functions (Node 22, TypeScript, ESM): Stripe Checkout with Managed Payments, Customer Portal, the webhook, and `deleteAccount`. Prices are found by lookup key (`ezmorph_monthly`, `ezmorph_yearly`, `ezmorph_lifetime`), never by ID. Run `npm --prefix functions run build` before committing changes there. Setup and deploy steps: `docs/web-payments.md`.
 - `src/lib/firebase-web.ts` is the shared Firebase web app; `EXPO_PUBLIC_FIREBASE_EMULATORS=1` points the web app at local emulators.
-- `src/features/editor/` holds the Skia canvas (`EditorCanvas.tsx`) and color looks (`looks.ts`). The same canvas must render both the preview and the export.
+- `src/features/editor/` holds the Skia canvas (`EditorCanvas.tsx`) and color looks (`looks.ts`). The same canvas must render both the preview and the export. Every user edit lives in one `Doc` in `src/app/editor.tsx` behind `useHistory` (undo/redo); add new controls there, not as separate state.
 - `src/constants/theme.ts` holds brand tokens. Dark theme only. Use tokens, not literal colors, in new UI.
 
 ## Web

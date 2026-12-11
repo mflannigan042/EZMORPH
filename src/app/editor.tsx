@@ -2,12 +2,21 @@ import Slider from '@react-native-community/slider';
 import { ImageFormat, drawAsImage, useImage, useTypeface } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip, Label, Wordmark } from '@/components/ui';
-import { BORDER_COLORS, SIZE_PRESETS, type SizePreset } from '@/constants/presets';
+import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, SIZE_PRESETS, type SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import {
   EditorCanvas,
@@ -16,16 +25,19 @@ import {
   type Caption,
   type EditState,
   type FitMode,
+  type Rotation,
 } from '@/features/editor/EditorCanvas';
 import { CAPTION_COLORS, CAPTION_FONTS } from '@/features/editor/fonts';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare } from '@/features/editor/saveImage';
+import { useHistory } from '@/features/editor/useHistory';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
 
-type Tab = 'size' | 'border' | 'filter' | 'text' | 'ai';
+type Tab = 'size' | 'crop' | 'border' | 'filter' | 'text' | 'ai';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'size', label: 'Size' },
+  { id: 'crop', label: 'Crop' },
   { id: 'border', label: 'Border' },
   { id: 'filter', label: 'Filter' },
   { id: 'text', label: 'Text' },
@@ -42,23 +54,72 @@ const NO_CAPTION: Caption = {
   position: 'bottom',
 };
 
+const CROPS: { id: string; label: string; ratio: number | null }[] = [
+  { id: 'original', label: 'Original', ratio: null },
+  { id: '1:1', label: 'Square', ratio: 1 },
+  { id: '4:5', label: '4:5', ratio: 4 / 5 },
+  { id: '3:2', label: '3:2', ratio: 3 / 2 },
+  { id: '16:9', label: '16:9', ratio: 16 / 9 },
+  { id: '9:16', label: '9:16', ratio: 9 / 16 },
+];
+
+/** Everything the user can change, kept together so undo and redo cover all of it. */
+type Doc = {
+  presetId: string;
+  customW: number;
+  customH: number;
+  fit: FitMode;
+  zoom: number;
+  background: Background;
+  color: string;
+  padding: number;
+  radius: number;
+  shadow: boolean;
+  look: string;
+  adj: Adjustments;
+  caption: Caption;
+  rotation: Rotation;
+  flipH: boolean;
+  flipV: boolean;
+  crop: string;
+  cropX: number;
+  cropY: number;
+};
+
+const START: Doc = {
+  presetId: SIZE_PRESETS[0].id,
+  customW: 1080,
+  customH: 1080,
+  fit: 'contain',
+  zoom: 1,
+  background: 'blur',
+  color: BORDER_COLORS[0],
+  padding: 6,
+  radius: 0,
+  shadow: true,
+  look: 'original',
+  adj: NO_ADJUSTMENTS,
+  caption: NO_CAPTION,
+  rotation: 0,
+  flipH: false,
+  flipV: false,
+  crop: 'original',
+  cropX: 0,
+  cropY: 0,
+};
+
+const clampSize = (n: number) => Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, Math.round(n) || CUSTOM_MIN));
+
 export default function Editor() {
   const router = useRouter();
   const [source, setSource] = useState<string | number>(SAMPLE);
   const image = useImage(source);
 
-  const [preset, setPreset] = useState<SizePreset>(SIZE_PRESETS[0]);
+  const history = useHistory<Doc>(START);
+  const doc = history.value;
+  const edit = history.update;
+  const { undo, redo } = history;
   const [tab, setTab] = useState<Tab>('size');
-  const [fit, setFit] = useState<FitMode>('contain');
-  const [zoom, setZoom] = useState(1);
-  const [background, setBackground] = useState<Background>('blur');
-  const [color, setColor] = useState<string>(BORDER_COLORS[0]);
-  const [padding, setPadding] = useState(6);
-  const [radius, setRadius] = useState(0);
-  const [shadow, setShadow] = useState(true);
-  const [look, setLook] = useState('original');
-  const [adj, setAdj] = useState<Adjustments>(NO_ADJUSTMENTS);
-  const [caption, setCaption] = useState<Caption>(NO_CAPTION);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -70,11 +131,60 @@ export default function Editor() {
     playfair: useTypeface(CAPTION_FONTS[2].source),
     pacifico: useTypeface(CAPTION_FONTS[3].source),
   };
+  const { caption, adj } = doc;
   const typeface = typefaces[caption.fontId as keyof typeof typefaces] ?? null;
 
-  const matrix = useMemo(() => buildMatrix(look, adj), [look, adj]);
-  const state: EditState = { fit, zoom, background, color, padding, radius, shadow, matrix, caption };
-  const updateCaption = (patch: Partial<Caption>) => setCaption((c) => ({ ...c, ...patch }));
+  const preset: SizePreset =
+    doc.presetId === 'custom'
+      ? { id: 'custom', name: 'Custom size', short: 'Custom', width: doc.customW, height: doc.customH }
+      : (SIZE_PRESETS.find((p) => p.id === doc.presetId) ?? SIZE_PRESETS[0]);
+
+  const matrix = useMemo(() => buildMatrix(doc.look, adj), [doc.look, adj]);
+  const state: EditState = {
+    fit: doc.fit,
+    zoom: doc.zoom,
+    background: doc.background,
+    color: doc.color,
+    padding: doc.padding,
+    radius: doc.radius,
+    shadow: doc.shadow,
+    matrix,
+    caption,
+    rotation: doc.rotation,
+    flipH: doc.flipH,
+    flipV: doc.flipV,
+    crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
+    cropX: doc.cropX,
+    cropY: doc.cropY,
+  };
+  const updateCaption = (patch: Partial<Caption>, key = 'caption') => edit({ caption: { ...caption, ...patch } }, key);
+  const setAdj = (patch: Partial<Adjustments>, key: string) => edit({ adj: { ...adj, ...patch } }, key);
+
+  /** Turns the photo as it looks now. With one flip on, the stored rotation runs the other way. */
+  const rotateBy = (delta: 90 | -90) => {
+    const turn = doc.flipH !== doc.flipV ? -delta : delta;
+    edit({ rotation: ((((doc.rotation + turn) % 360) + 360) % 360) as Rotation }, `rotate-${Date.now()}`);
+  };
+
+  // Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl+Y to redo on the web (not while typing).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
 
   /** Render the edit again at the preset's exact pixel size, then save and share it. */
   const exportPhoto = async () => {
@@ -117,9 +227,29 @@ export default function Editor() {
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.top}>
         <Wordmark size={20} />
-        <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
-          <Text style={styles.iconBtnText}>Settings</Text>
-        </Pressable>
+        <View style={styles.topActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Undo"
+            accessibilityState={{ disabled: !history.canUndo }}
+            disabled={!history.canUndo}
+            onPress={undo}
+            style={[styles.iconBtn, !history.canUndo && styles.iconBtnOff]}>
+            <Text style={styles.iconGlyph}>↶</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Redo"
+            accessibilityState={{ disabled: !history.canRedo }}
+            disabled={!history.canRedo}
+            onPress={redo}
+            style={[styles.iconBtn, !history.canRedo && styles.iconBtnOff]}>
+            <Text style={styles.iconGlyph}>↷</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Settings</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.meta}>
@@ -159,16 +289,108 @@ export default function Editor() {
                   label={p.short}
                   sublabel={`${p.width}×${p.height}`}
                   selected={p.id === preset.id}
-                  onPress={() => setPreset(p)}
+                  onPress={() => edit({ presetId: p.id }, 'preset')}
                 />
               ))}
+              <Chip
+                label="Custom"
+                sublabel={`${doc.customW}×${doc.customH}`}
+                selected={preset.id === 'custom'}
+                onPress={() => edit({ presetId: 'custom' }, 'preset')}
+              />
             </ScrollView>
+            {preset.id === 'custom' && (
+              <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
+                <SizeInput
+                  label="Width"
+                  value={doc.customW}
+                  onCommit={(customW) => edit({ customW }, `custom-w-${Date.now()}`)}
+                />
+                <Text style={styles.times}>×</Text>
+                <SizeInput
+                  label="Height"
+                  value={doc.customH}
+                  onCommit={(customH) => edit({ customH }, `custom-h-${Date.now()}`)}
+                />
+                <Text style={styles.hint}>
+                  px, {CUSTOM_MIN}–{CUSTOM_MAX}
+                </Text>
+              </View>
+            )}
             <Label style={styles.gapTop}>Photo fit</Label>
             <View style={styles.row}>
-              <Chip label="No crop" selected={fit === 'contain'} onPress={() => setFit('contain')} />
-              <Chip label="Fill frame" selected={fit === 'cover'} onPress={() => setFit('cover')} />
+              <Chip label="No crop" selected={doc.fit === 'contain'} onPress={() => edit({ fit: 'contain' }, 'fit')} />
+              <Chip label="Fill frame" selected={doc.fit === 'cover'} onPress={() => edit({ fit: 'cover' }, 'fit')} />
             </View>
-            <SliderRow label="Zoom" value={zoom * 100} min={50} max={200} unit="%" onChange={(v) => setZoom(v / 100)} />
+            <SliderRow
+              label="Zoom"
+              value={doc.zoom * 100}
+              min={50}
+              max={200}
+              unit="%"
+              onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
+            />
+          </>
+        )}
+
+        {tab === 'crop' && (
+          <>
+            <Label>Rotate and flip</Label>
+            <View style={styles.row}>
+              <Chip label="↺ Left" selected={false} onPress={() => rotateBy(-90)} />
+              <Chip label="↻ Right" selected={false} onPress={() => rotateBy(90)} />
+              <Chip
+                label="⇋ Flip"
+                selected={doc.flipH}
+                onPress={() => edit({ flipH: !doc.flipH }, `flip-${Date.now()}`)}
+              />
+              <Chip
+                label="⇵ Flip"
+                selected={doc.flipV}
+                onPress={() => edit({ flipV: !doc.flipV }, `flip-${Date.now()}`)}
+              />
+            </View>
+            <Label style={styles.gapTop}>Crop photo</Label>
+            <View style={styles.row}>
+              {CROPS.map((c) => (
+                <Chip
+                  key={c.id}
+                  label={c.label}
+                  selected={doc.crop === c.id}
+                  onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')}
+                />
+              ))}
+            </View>
+            {doc.crop !== 'original' && (
+              <>
+                <SliderRow
+                  label="Move left / right"
+                  value={doc.cropX}
+                  min={-100}
+                  max={100}
+                  onChange={(cropX) => edit({ cropX }, 'crop-x')}
+                />
+                <SliderRow
+                  label="Move up / down"
+                  value={doc.cropY}
+                  min={-100}
+                  max={100}
+                  onChange={(cropY) => edit({ cropY }, 'crop-y')}
+                />
+              </>
+            )}
+            <View style={[styles.row, styles.gapTop]}>
+              <Chip
+                label="Reset crop and rotation"
+                selected={false}
+                onPress={() =>
+                  edit(
+                    { rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 },
+                    `reset-crop-${Date.now()}`,
+                  )
+                }
+              />
+            </View>
           </>
         )}
 
@@ -176,9 +398,13 @@ export default function Editor() {
           <>
             <Label>Background</Label>
             <View style={styles.row}>
-              <Chip label="Blur" selected={background === 'blur'} onPress={() => setBackground('blur')} />
-              <Chip label="Color" selected={background === 'color'} onPress={() => setBackground('color')} />
-              <Chip label="Gradient" selected={background === 'gradient'} onPress={() => setBackground('gradient')} />
+              <Chip label="Blur" selected={doc.background === 'blur'} onPress={() => edit({ background: 'blur' }, 'bg')} />
+              <Chip label="Color" selected={doc.background === 'color'} onPress={() => edit({ background: 'color' }, 'bg')} />
+              <Chip
+                label="Gradient"
+                selected={doc.background === 'gradient'}
+                onPress={() => edit({ background: 'gradient' }, 'bg')}
+              />
             </View>
             <Label style={styles.gapTop}>Color</Label>
             <View style={styles.row}>
@@ -187,20 +413,28 @@ export default function Editor() {
                   key={c}
                   accessibilityRole="button"
                   accessibilityLabel={`Border color ${c}`}
-                  accessibilityState={{ selected: color === c && background === 'color' }}
-                  onPress={() => {
-                    setColor(c);
-                    setBackground('color');
-                  }}
-                  style={[styles.swatch, { backgroundColor: c }, color === c && background === 'color' && styles.swatchOn]}
+                  accessibilityState={{ selected: doc.color === c && doc.background === 'color' }}
+                  onPress={() => edit({ color: c, background: 'color' }, 'bg')}
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: c },
+                    doc.color === c && doc.background === 'color' && styles.swatchOn,
+                  ]}
                 />
               ))}
             </View>
-            <SliderRow label="Border width" value={padding} min={0} max={25} unit="%" onChange={setPadding} />
-            <SliderRow label="Rounded corners" value={radius} min={0} max={80} onChange={setRadius} />
+            <SliderRow
+              label="Border width"
+              value={doc.padding}
+              min={0}
+              max={25}
+              unit="%"
+              onChange={(padding) => edit({ padding }, 'padding')}
+            />
+            <SliderRow label="Rounded corners" value={doc.radius} min={0} max={80} onChange={(radius) => edit({ radius }, 'radius')} />
             <View style={styles.row}>
-              <Chip label="Shadow on" selected={shadow} onPress={() => setShadow(true)} />
-              <Chip label="Shadow off" selected={!shadow} onPress={() => setShadow(false)} />
+              <Chip label="Shadow on" selected={doc.shadow} onPress={() => edit({ shadow: true }, 'shadow')} />
+              <Chip label="Shadow off" selected={!doc.shadow} onPress={() => edit({ shadow: false }, 'shadow')} />
             </View>
           </>
         )}
@@ -210,13 +444,13 @@ export default function Editor() {
             <Label>Looks</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
               {LOOKS.map((l) => (
-                <Chip key={l.id} label={l.name} selected={look === l.id} onPress={() => setLook(l.id)} />
+                <Chip key={l.id} label={l.name} selected={doc.look === l.id} onPress={() => edit({ look: l.id }, 'look')} />
               ))}
             </ScrollView>
-            <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ ...adj, brightness: v })} />
-            <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ ...adj, contrast: v })} />
-            <SliderRow label="Saturation" value={adj.saturation} min={-100} max={100} onChange={(v) => setAdj({ ...adj, saturation: v })} />
-            <SliderRow label="Warmth" value={adj.warmth} min={-100} max={100} onChange={(v) => setAdj({ ...adj, warmth: v })} />
+            <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />
+            <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ contrast: v }, 'adj-contrast')} />
+            <SliderRow label="Saturation" value={adj.saturation} min={-100} max={100} onChange={(v) => setAdj({ saturation: v }, 'adj-saturation')} />
+            <SliderRow label="Warmth" value={adj.warmth} min={-100} max={100} onChange={(v) => setAdj({ warmth: v }, 'adj-warmth')} />
           </>
         )}
 
@@ -226,7 +460,7 @@ export default function Editor() {
             <TextInput
               accessibilityLabel="Caption text"
               value={caption.text}
-              onChangeText={(text) => updateCaption({ text })}
+              onChangeText={(text) => updateCaption({ text }, 'caption-text')}
               placeholder="Add text to your photo"
               placeholderTextColor={Colors.muted}
               maxLength={60}
@@ -238,7 +472,7 @@ export default function Editor() {
                 <Chip key={f.id} label={f.name} selected={caption.fontId === f.id} onPress={() => updateCaption({ fontId: f.id })} />
               ))}
             </View>
-            <SliderRow label="Size" value={caption.size} min={3} max={16} unit="%" onChange={(size) => updateCaption({ size })} />
+            <SliderRow label="Size" value={caption.size} min={3} max={16} unit="%" onChange={(size) => updateCaption({ size }, 'caption-size')} />
             <Label style={styles.gapTop}>Color</Label>
             <View style={styles.row}>
               {CAPTION_COLORS.map((c) => (
@@ -301,6 +535,33 @@ export default function Editor() {
   );
 }
 
+/** Number field for a custom size. Saves (within limits) when the field loses focus or Enter is pressed. */
+function SizeInput({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+  const commit = (text: string) => {
+    const next = clampSize(Number(text.replace(/[^0-9]/g, '')));
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <View style={{ gap: Spacing.xs }}>
+      <Label style={{ marginBottom: 0 }}>{label}</Label>
+      <TextInput
+        // Re-mount when the value changes elsewhere (undo, limits), so the field shows it.
+        key={value}
+        accessibilityLabel={`Custom ${label.toLowerCase()} in pixels`}
+        defaultValue={String(value)}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        maxLength={4}
+        returnKeyType="done"
+        onEndEditing={(e) => commit(e.nativeEvent.text)}
+        onSubmitEditing={(e) => commit(e.nativeEvent.text)}
+        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? String(value))}
+        style={[styles.input, styles.sizeInput]}
+      />
+    </View>
+  );
+}
+
 function SliderRow({
   label,
   value,
@@ -351,8 +612,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
   },
-  iconBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  iconBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.sm },
+  iconBtnOff: { opacity: 0.35 },
   iconBtnText: { color: Colors.muted, fontWeight: '700' },
+  iconGlyph: { color: Colors.cream, fontSize: 22, fontWeight: '700' },
+  times: { color: Colors.muted, fontSize: 18, paddingBottom: 12 },
+  hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
+  sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   meta: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm, paddingBottom: Spacing.xs },
   metaName: { color: Colors.cream, fontWeight: '700', fontSize: 13 },
   metaDims: { color: Colors.muted, fontSize: 13, fontVariant: ['tabular-nums'] },

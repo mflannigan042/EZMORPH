@@ -51,6 +51,15 @@ export function concat(a: number[], b: number[]): number[] {
   return out;
 }
 
+/** Classic sepia tone. */
+const SEPIA = [0.393, 0.769, 0.189, 0, 0, 0.349, 0.686, 0.168, 0, 0, 0.272, 0.534, 0.131, 0, 0, 0, 0, 0, 1, 0];
+
+/** Lifts the blacks for a soft, matte finish. */
+function lift(l: number): number[] {
+  const k = 1 - l;
+  return [k, 0, 0, 0, l, 0, k, 0, 0, l, 0, 0, k, 0, l, 0, 0, 0, 1, 0];
+}
+
 const chain = (...ms: number[][]) => ms.reduce((acc, m) => concat(m, acc), IDENTITY);
 
 export const LOOKS: Look[] = [
@@ -63,6 +72,12 @@ export const LOOKS: Look[] = [
   { id: 'dusk', name: 'Dusk', matrix: chain(warmth(-0.04), saturate(1.2), brightness(-0.05), contrast(1.1)) },
   { id: 'film', name: 'Film', matrix: chain(warmth(0.05), contrast(0.95), brightness(0.03), saturate(0.9)) },
   { id: 'noir', name: 'Noir', matrix: chain(saturate(0), contrast(1.5), brightness(-0.06)) },
+  { id: 'golden', name: 'Golden', matrix: chain(warmth(0.12), saturate(1.15), brightness(0.03), contrast(1.04)) },
+  { id: 'frost', name: 'Frost', matrix: chain(warmth(-0.12), saturate(0.85), brightness(0.04)) },
+  { id: 'matte', name: 'Matte', matrix: chain(lift(0.08), contrast(0.92), saturate(0.9)) },
+  { id: 'crisp', name: 'Crisp', matrix: chain(contrast(1.22), saturate(1.08), brightness(-0.02)) },
+  { id: 'sepia', name: 'Sepia', matrix: chain(SEPIA, contrast(1.05)) },
+  { id: 'retro', name: 'Retro', matrix: chain(lift(0.06), warmth(0.07), saturate(0.75), contrast(1.06)) },
 ];
 
 export type Adjustments = { brightness: number; contrast: number; saturation: number; warmth: number };
