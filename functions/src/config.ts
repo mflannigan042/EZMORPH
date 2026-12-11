@@ -19,7 +19,8 @@ export const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
  * A comma-separated list; set at deploy time (see functions/.env).
  */
 export const WEB_ORIGINS = defineString('WEB_ORIGINS', {
-  default: 'http://localhost:8081,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com',
+  default:
+    'http://localhost:8081,https://ezmorph.app,https://www.ezmorph.app,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com',
 });
 
 let client: Stripe | null = null;
