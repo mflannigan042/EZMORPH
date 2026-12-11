@@ -57,5 +57,9 @@ export function billingErrorMessage(err: unknown): string {
   const code = (err as { code?: string } | null)?.code ?? '';
   const message = (err as { message?: string } | null)?.message;
   if (code === 'functions/failed-precondition' && message && !message.includes('already')) return message;
+  // The browser reports an unreachable or undeployed function as a bare "internal" error.
+  if (code === 'functions/internal' && (!message || message === 'internal'))
+    return 'Checkout isn’t available yet. Please try again in a little while.';
+  if (code === 'functions/internal' && message) return message;
   return MESSAGES[code] ?? 'Something went wrong starting checkout. Please try again.';
 }

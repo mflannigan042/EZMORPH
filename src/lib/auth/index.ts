@@ -3,6 +3,7 @@ import {
   OAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  getIdToken,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithCredential,
@@ -59,6 +60,11 @@ export const auth: AuthService = {
   emailMode: 'password',
   // Sign in with Apple is offered on iPhone (Apple requires it there).
   supports: { apple: Platform.OS === 'ios', google: true, email: true, phone: true },
+
+  async getIdToken() {
+    const user = firebaseAuth.currentUser;
+    return user ? getIdToken(user) : null;
+  },
 
   subscribe(listener) {
     return onAuthStateChanged(firebaseAuth, (user) => listener(user ? toAuthUser(user) : null));

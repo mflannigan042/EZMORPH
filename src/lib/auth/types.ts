@@ -38,6 +38,8 @@ export interface AuthService {
   completeEmailLink(url: string, email?: string): Promise<EmailLinkResult>;
   /** Text a code to a phone number in E.164 form (+15551234567). */
   startPhoneSignIn(phoneE164: string, recaptchaContainerId: string): Promise<PhoneConfirmation>;
+  /** Firebase ID token of the signed-in user, for calling EZMorph's Cloud Functions. */
+  getIdToken(): Promise<string | null>;
   signOut(): Promise<void>;
 }
 

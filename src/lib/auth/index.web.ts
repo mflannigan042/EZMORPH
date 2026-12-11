@@ -4,6 +4,7 @@ import {
   browserLocalPersistence,
   connectAuthEmulator,
   getAuth,
+  getIdToken,
   isSignInWithEmailLink,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -56,6 +57,11 @@ export const auth: AuthService = {
   emailMode: 'link',
   // Apple needs a Services ID from an approved Apple Developer account.
   supports: { apple: false, google: true, email: true, phone: true },
+
+  async getIdToken() {
+    const user = firebaseAuth.currentUser;
+    return user ? getIdToken(user) : null;
+  },
 
   subscribe(listener) {
     return onAuthStateChanged(firebaseAuth, (user) => listener(user ? toAuthUser(user) : null));

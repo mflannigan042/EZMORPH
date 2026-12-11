@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LegalLinks } from '@/components/legal';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
@@ -20,7 +21,7 @@ type PlanRow = { id: PlanId; name: string; price: string; note: string; badge: s
 const PLANS: readonly PlanRow[] = [
   { id: 'monthly', name: 'Monthly', price: '$9.99 / month', note: 'Free for 3 days, then $9.99 every month', badge: '3-day free trial' },
   { id: 'yearly', name: 'Yearly', price: '$80 / year', note: 'Works out to $6.67 a month', badge: 'Save 33%' },
-  { id: 'lifetime', name: 'Lifetime', price: '$150 once', note: 'Pay once, keep Pro forever', badge: 'Best value' },
+  { id: 'lifetime', name: 'Lifetime', price: '$150 once', note: 'Pay once, no subscription', badge: 'Best value' },
 ];
 
 const PERKS = [
@@ -129,7 +130,9 @@ export default function Paywall() {
       <View style={styles.links}>
         {!IS_WEB && <Button label="Restore purchases" variant="ghost" onPress={buy} />}
         <Button label="Sign out" variant="ghost" onPress={signOut} />
+        <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
       </View>
+      <LegalLinks />
       {billing.isPreview ? (
         <PreviewNote>
           Preview build: payments aren&apos;t connected to RevenueCat yet, so every option unlocks Pro without charging.

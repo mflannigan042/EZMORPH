@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { LegalLinks } from '@/components/legal';
 import { Button, Label, PreviewNote, Screen } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { billing, type Entitlement } from '@/lib/billing';
@@ -16,7 +17,7 @@ function day(ms: number): string {
 /** One line that explains what happens next with the user's plan. */
 function planDetail(e: Entitlement): string {
   if (!e.pro) return 'No active plan';
-  if (e.plan === 'lifetime') return 'Paid once. Pro is yours for good.';
+  if (e.plan === 'lifetime') return 'Paid once. No renewals or subscription.';
   if (e.status === 'preview') return 'Preview unlock (not charged)';
   if (e.status === 'past_due') return 'Your last payment didn’t go through. Update your card to keep Pro.';
   if (e.endsAt) return `Canceled. Pro stays on until ${day(e.endsAt)}.`;
@@ -75,9 +76,10 @@ export default function Settings() {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <Button label="Sign out" variant="secondary" onPress={signOut} />
-      <Button label="Delete account" variant="ghost" disabled />
+      <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
+      <LegalLinks />
       <PreviewNote>
-        Preview build: AI usage and account deletion connect in later steps.
+        Preview build: AI usage connects in a later step.
         {billing.isPreview ? ' Plans on phones connect to RevenueCat once the store accounts exist.' : ''}
       </PreviewNote>
     </Screen>

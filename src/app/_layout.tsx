@@ -43,6 +43,11 @@ function AppStack() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.ink } }}>
       <Stack.Screen name="index" />
+      {/* Public pages: reachable signed in or out (app stores, Stripe and Google link to them). */}
+      <Stack.Screen name="terms" />
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="support" />
+      <Stack.Screen name="delete-account" />
       <Stack.Protected guard={!hasOnboarded && !signedIn}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>

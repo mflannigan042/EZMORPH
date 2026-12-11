@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase-admin/auth';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
@@ -12,6 +13,7 @@ import {
   uidForCustomer,
 } from './billing.js';
 import {
+  BILLING,
   ENTITLEMENTS,
   PRICE_LOOKUP_KEYS,
   STRIPE_SECRET_KEY,
@@ -110,6 +112,46 @@ export const createPortalSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, asyn
   return { url: session.url };
 });
 
+/**
+ * Deletes the signed-in user's EZMorph account: cancels any website
+ * subscription right away, removes their records, then deletes the Firebase
+ * Auth user. App Store and Google Play subscriptions can't be canceled from
+ * here; the app tells people to cancel those in their store settings.
+ * TODO(apple): revoke the Sign in with Apple token here once the Apple
+ * Developer account exists (required by App Store guideline 5.1.1(v)).
+ */
+export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to delete your account.');
+
+  const customer = await customerIdFor(uid);
+  if (customer) {
+    const subs = await stripe().subscriptions.list({ customer, status: 'all', limit: 20 });
+    for (const sub of subs.data) {
+      if (sub.status === 'canceled' || sub.status === 'incomplete_expired') continue;
+      await stripe().subscriptions.cancel(sub.id);
+    }
+    // Stripe keeps its own transaction records for tax and legal reasons; we
+    // drop our link to the customer and mark it so support can tell it was closed.
+    await stripe()
+      .customers.update(customer, { metadata: { firebaseUID: '', deletedFirebaseUID: uid } })
+      .catch((err) => logger.warn('Could not mark Stripe customer as deleted', { uid, err: String(err) }));
+  }
+
+  await Promise.all([
+    db.collection(ENTITLEMENTS).doc(uid).delete(),
+    db.collection(BILLING).doc(uid).delete(),
+  ]);
+
+  try {
+    await getAuth().deleteUser(uid);
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'auth/user-not-found') throw err;
+  }
+  logger.info('Account deleted', { uid, hadStripeCustomer: Boolean(customer) });
+  return { deleted: true };
+});
+
 function idOf(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null;
   return typeof value === 'string' ? value : value.id;
@@ -150,6 +192,11 @@ async function handleEvent(event: Stripe.Event) {
       const uid = sub.metadata?.uid ?? (await uidForCustomer(customer));
       if (!uid) {
         logger.warn('Subscription for a customer with no EZMorph user', { customer, subscription: sub.id });
+        return;
+      }
+      if ((await customerIdFor(uid)) !== customer) {
+        // The account was deleted (or relinked); nothing to keep in sync.
+        logger.info('Ignoring subscription event for a deleted account', { uid, subscription: sub.id });
         return;
       }
       await syncEntitlement(uid, customer);
