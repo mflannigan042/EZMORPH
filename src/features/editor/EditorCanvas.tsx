@@ -2,40 +2,39 @@ import {
   Blur,
   Canvas,
   ColorMatrix,
+  DashPathEffect,
   Fill,
   Group,
   Image,
   LinearGradient,
+  PaintStyle,
+  Paragraph,
+  Path,
   Rect,
   RoundedRect,
   Shadow,
   Skia,
-  Text,
+  StrokeJoin,
+  TextAlign,
   rect,
   rrect,
   vec,
   type SkImage,
-  type SkTypeface,
+  type SkParagraph,
+  type SkPath,
+  type SkTypefaceFontProvider,
   type Transforms3d,
 } from '@shopify/react-native-skia';
+import type { ReactNode } from 'react';
 
 import { BRAND_GRADIENT } from '@/constants/presets';
+import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
+import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
 import { concat } from '@/features/editor/looks';
 
 export type Background = 'blur' | 'color' | 'gradient';
 export type FitMode = 'contain' | 'cover';
-export type CaptionPosition = 'top' | 'middle' | 'bottom';
 export type Rotation = 0 | 90 | 180 | 270;
-
-export type Caption = {
-  text: string;
-  fontId: string;
-  size: number; // % of the shorter side (3..16)
-  color: string;
-  outline: boolean;
-  shadow: boolean;
-  position: CaptionPosition;
-};
 
 export type EditState = {
   fit: FitMode;
@@ -46,7 +45,7 @@ export type EditState = {
   radius: number; // corner radius in px at 1080 wide (0..80)
   shadow: boolean;
   matrix: number[]; // color matrix from the look + adjustments
-  caption: Caption;
+  layers: Layer[]; // text and stickers, bottom to top
   rotation: Rotation; // clockwise
   flipH: boolean;
   flipV: boolean;
@@ -119,7 +118,8 @@ type SceneProps = {
   width: number;
   height: number;
   state: EditState;
-  typeface: SkTypeface | null;
+  /** Skia's font manager with the text, symbol and emoji fonts; null while they load. */
+  fonts: SkTypefaceFontProvider | null;
 };
 
 /**
@@ -128,10 +128,10 @@ type SceneProps = {
  * (`drawAsImage(<EditorScene … />)`) always match.
  *
  * For a carousel, `width` is the whole strip (all slides side by side).
- * Border, corners and caption are sized from one slide, so every slide
- * looks like a single post, and the caption goes on the first slide.
+ * Border, corners, text and stickers are sized from one slide, so every
+ * slide looks like a single post.
  */
-export function EditorScene({ image, width, height, state, typeface }: SceneProps) {
+export function EditorScene({ image, width, height, state, fonts }: SceneProps) {
   const slides = Math.max(1, Math.round(state.slides));
   const slideW = width / slides;
   const short = Math.min(slideW, height);
@@ -203,64 +203,153 @@ export function EditorScene({ image, width, height, state, typeface }: SceneProp
         <Fill color={state.color} />
       )}
       {photo}
-      <CaptionText caption={state.caption} typeface={typeface} width={slideW} height={height} />
+      <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
     </Group>
   );
 }
 
-/** Draws the caption centered in the area from x = 0 to `width` (the first slide of a carousel). */
-function CaptionText({
-  caption,
-  typeface,
-  width,
-  height,
-}: {
-  caption: Caption;
-  typeface: SkTypeface | null;
-  width: number;
-  height: number;
-}) {
-  const text = caption.text.trim();
-  if (!text || !typeface) return null;
+/** A layer laid out at one output size: where it sits and how big its box is. */
+type Placed = { layer: Layer; box: Box; draw: () => ReactNode };
 
-  const short = Math.min(width, height);
-  let size = (short * caption.size) / 100;
-  let font = Skia.Font(typeface, size);
-  // Shrink long captions so they fit inside 88% of the width.
-  const maxWidth = width * 0.88;
-  const measured = font.measureText(text).width;
-  if (measured > maxWidth) {
-    size = (size * maxWidth) / measured;
-    font = Skia.Font(typeface, size);
+const ALIGN = { left: TextAlign.Left, center: TextAlign.Center, right: TextAlign.Right } as const;
+
+function buildParagraph(t: TextLayer, fonts: SkTypefaceFontProvider, size: number, maxW: number, stroke: boolean, shadow: boolean) {
+  const builder = Skia.ParagraphBuilder.Make({ textAlign: ALIGN[t.align] }, fonts);
+  const style = {
+    fontFamilies: [familyOf(t.fontId), ...FALLBACK_FAMILIES],
+    fontSize: size,
+    color: Skia.Color(t.color),
+    ...(shadow
+      ? { shadows: [{ color: Skia.Color('rgba(0,0,0,0.6)'), offset: { x: 0, y: size * 0.05 }, blurRadius: size * 0.12 }] }
+      : {}),
+  };
+  if (stroke) {
+    const paint = Skia.Paint();
+    paint.setStyle(PaintStyle.Stroke);
+    paint.setStrokeWidth(size * 0.09);
+    paint.setStrokeJoin(StrokeJoin.Round);
+    paint.setColor(Skia.Color(isLight(t.color) ? 'rgba(12,19,24,0.9)' : 'rgba(255,255,255,0.95)'));
+    builder.pushStyle(style, paint);
+  } else {
+    builder.pushStyle(style);
   }
-  const textWidth = font.measureText(text).width;
-  const x = (width - textWidth) / 2;
-  const center = caption.position === 'top' ? height * 0.12 : caption.position === 'middle' ? height / 2 : height * 0.88;
-  const y = center + size * 0.35; // baseline that visually centers capitals and lowercase
+  const p = builder.addText(t.text).pop().build();
+  p.layout(maxW);
+  return p;
+}
 
-  const light = isLight(caption.color);
-  return (
-    <Group>
-      {caption.shadow ? (
-        <Text x={x} y={y + size * 0.05} text={text} font={font} color="rgba(0,0,0,0.6)">
-          <Blur blur={size * 0.12} />
-        </Text>
-      ) : null}
-      {caption.outline ? (
-        <Text
-          x={x}
-          y={y}
-          text={text}
-          font={font}
-          color={light ? 'rgba(12,19,24,0.9)' : 'rgba(255,255,255,0.95)'}
-          style="stroke"
-          strokeWidth={size * 0.09}
-          strokeJoin="round"
-        />
-      ) : null}
-      <Text x={x} y={y} text={text} font={font} color={caption.color} />
-    </Group>
-  );
+const pathCache = new Map<ShapeId, SkPath | null>();
+function shapePath(id: ShapeId): SkPath | null {
+  if (!pathCache.has(id)) {
+    const def = SHAPES.find((d) => d.id === id);
+    pathCache.set(id, def ? Skia.Path.MakeFromSVGString(def.path) : null);
+  }
+  return pathCache.get(id) ?? null;
+}
+
+function rotateAbout(cx: number, cy: number, degrees: number): Transforms3d {
+  return [{ translateX: cx }, { translateY: cy }, { rotate: (degrees * Math.PI) / 180 }];
+}
+
+/**
+ * Lays out every layer for an output of `width` × `height` (one slide is
+ * `slideW` wide). The preview uses the boxes for dragging; drawing uses both.
+ */
+export function placeLayers(
+  layers: Layer[],
+  fonts: SkTypefaceFontProvider | null,
+  width: number,
+  height: number,
+  slideW: number,
+): Placed[] {
+  const short = Math.min(slideW, height);
+  const placed: Placed[] = [];
+  for (const layer of layers) {
+    const cx = layer.x * width;
+    const cy = layer.y * height;
+    const size = (short * layer.size) / 100;
+
+    if (layer.kind === 'shape') {
+      const path = shapePath(layer.shape);
+      const def = SHAPES.find((d) => d.id === layer.shape);
+      if (!path || !def) continue;
+      const stroke = 'stroke' in def && def.stroke;
+      placed.push({
+        layer,
+        box: { cx, cy, w: size, h: size, rotation: layer.rotation },
+        draw: () => (
+          <Group key={layer.id} transform={[...rotateAbout(cx, cy, layer.rotation), { scale: size / 100 }, { translateX: -50 }, { translateY: -50 }]}>
+            <Path
+              path={path}
+              color={layer.color}
+              style={stroke ? 'stroke' : 'fill'}
+              strokeWidth={7}
+              strokeJoin="round"
+              strokeCap="round"
+            />
+          </Group>
+        ),
+      });
+      continue;
+    }
+
+    if (!fonts) continue;
+    if (layer.kind === 'emoji') {
+      const p = emojiParagraph(layer, fonts, size);
+      const w = p.getLongestLine();
+      const h = p.getHeight();
+      placed.push({
+        layer,
+        box: { cx, cy, w, h, rotation: layer.rotation },
+        draw: () => (
+          <Group key={layer.id} transform={rotateAbout(cx, cy, layer.rotation)}>
+            <Paragraph paragraph={p} x={-w / 2} y={-h / 2} width={w + 1} />
+          </Group>
+        ),
+      });
+      continue;
+    }
+
+    if (!layer.text.trim()) continue;
+    const maxW = slideW * 0.9;
+    const fill = buildParagraph(layer, fonts, size, maxW, false, layer.shadow && !layer.outline);
+    const outline = layer.outline ? buildParagraph(layer, fonts, size, maxW, true, layer.shadow) : null;
+    const w = Math.ceil(fill.getLongestLine()) + 1;
+    const h = fill.getHeight();
+    const padX = layer.shape === 'none' ? 0 : size * 0.4;
+    const padY = layer.shape === 'none' ? 0 : size * 0.22;
+    const bw = w + 2 * padX;
+    const bh = h + 2 * padY;
+    const r = layer.shape === 'pill' ? bh / 2 : layer.shape === 'rounded' ? size * 0.35 : size * 0.08;
+    placed.push({
+      layer,
+      box: { cx, cy, w: bw, h: bh, rotation: layer.rotation },
+      draw: () => (
+        <Group key={layer.id} transform={rotateAbout(cx, cy, layer.rotation)}>
+          {layer.shape !== 'none' ? (
+            <RoundedRect x={-bw / 2} y={-bh / 2} width={bw} height={bh} r={r} color={layer.shapeColor} />
+          ) : null}
+          {outline ? <Paragraph paragraph={outline} x={-w / 2} y={-h / 2} width={w} /> : null}
+          <Paragraph paragraph={fill} x={-w / 2} y={-h / 2} width={w} />
+        </Group>
+      ),
+    });
+  }
+  return placed;
+}
+
+function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: number): SkParagraph {
+  const p = Skia.ParagraphBuilder.Make({ textAlign: TextAlign.Center }, fonts)
+    .pushStyle({ fontFamilies: FALLBACK_FAMILIES, fontSize: size, color: Skia.Color('black') })
+    .addText(layer.emoji)
+    .pop()
+    .build();
+  p.layout(size * 4);
+  return p;
+}
+
+function Layers(props: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; width: number; height: number; slideW: number }) {
+  return <Group>{placeLayers(props.layers, props.fonts, props.width, props.height, props.slideW).map((p) => p.draw())}</Group>;
 }
 
 function isLight(hex: string): boolean {
@@ -286,12 +375,21 @@ export function SlideScene({ index, ...props }: SceneProps & { index: number }) 
   );
 }
 
-/** The live preview: the scene inside an on-screen canvas. */
-export function EditorCanvas(props: SceneProps) {
-  if (props.width <= 0 || props.height <= 0) return null;
+/** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
+export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
+  const { selected, ...scene } = props;
+  if (scene.width <= 0 || scene.height <= 0) return null;
+  const pad = 6;
   return (
-    <Canvas style={{ width: props.width, height: props.height }}>
-      <EditorScene {...props} />
+    <Canvas style={{ width: scene.width, height: scene.height }}>
+      <EditorScene {...scene} />
+      {selected ? (
+        <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>
+          <Rect x={-selected.w / 2 - pad} y={-selected.h / 2 - pad} width={selected.w + 2 * pad} height={selected.h + 2 * pad} color="rgba(255,255,255,0.9)" style="stroke" strokeWidth={1.5}>
+            <DashPathEffect intervals={[6, 4]} />
+          </Rect>
+        </Group>
+      ) : null}
     </Canvas>
   );
 }
