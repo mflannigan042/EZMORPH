@@ -53,7 +53,8 @@
     "typecheck": "tsc --noEmit",
     "setup-skia-web": "setup-skia-web public",
     "postinstall": "setup-skia-web public",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "private": true
 }

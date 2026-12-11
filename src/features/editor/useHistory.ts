@@ -1,10 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 
-const LIMIT = 60;
+import { applyPatch, redoStep, undoStep, type History } from './history';
+
 /** Changes from the same control within this window count as one step (a slider drag, typing). */
 const MERGE_MS = 700;
-
-type History<T> = { past: T[]; present: T; future: T[] };
 
 /**
  * Undo/redo for one value. `update(patch, key)` records a step; repeated
@@ -19,29 +18,17 @@ export function useHistory<T extends object>(initial: T) {
     const now = Date.now();
     const merge = last.current?.key === key && now - last.current.at < MERGE_MS;
     last.current = { key, at: now };
-    setHistory((h) => {
-      const next = { ...h.present, ...patch };
-      if (merge) return { ...h, present: next, future: [] };
-      return { past: [...h.past, h.present].slice(-LIMIT), present: next, future: [] };
-    });
+    setHistory((h) => applyPatch(h, patch, merge));
   }, []);
 
   const undo = useCallback(() => {
     last.current = null;
-    setHistory((h) => {
-      if (!h.past.length) return h;
-      const prev = h.past[h.past.length - 1];
-      return { past: h.past.slice(0, -1), present: prev, future: [h.present, ...h.future] };
-    });
+    setHistory(undoStep);
   }, []);
 
   const redo = useCallback(() => {
     last.current = null;
-    setHistory((h) => {
-      if (!h.future.length) return h;
-      const [next, ...rest] = h.future;
-      return { past: [...h.past, h.present], present: next, future: rest };
-    });
+    setHistory(redoStep);
   }, []);
 
   /** Replaces the value and clears undo/redo (used when opening a saved project). */
