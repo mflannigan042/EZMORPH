@@ -22,6 +22,6 @@ npm run android    # Android development build
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
 | Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
 | RevenueCat plans and trial | Next |
-| Export and share | Next |
-| Text captions | Next |
+| Export and share (full-size JPG; save to Photos + share sheet on phones, download or share on web) | Built |
+| Text captions (4 fonts, size, color, position, outline, shadow) | Built |
 | AI Expand, background swap, object removal | After payments |
