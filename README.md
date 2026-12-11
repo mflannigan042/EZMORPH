@@ -18,7 +18,7 @@ npm run android    # Android development build
 | Area | State |
 | --- | --- |
 | Onboarding, sign-in, paywall, settings screens | Built |
-| Editor: sizes, no-crop fit, zoom, blur/color/gradient borders, corners, shadow, 9 looks, adjustments | Built |
+| Editor: 16 sizes + custom size, no-crop fit, zoom, rotate/flip/crop, blur/color/gradient borders, corners, shadow, 15 looks, adjustments, undo/redo | Built |
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
 | Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
 | Web payments: Stripe Checkout with Managed Payments, 3-day trial, Customer Portal, webhook-driven Pro access | Built and tested in Stripe test mode; needs a Firebase deploy ([docs/web-payments.md](docs/web-payments.md)) |
