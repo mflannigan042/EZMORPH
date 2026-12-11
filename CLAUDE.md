@@ -33,7 +33,7 @@ Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SD
 ## Commands
 
 - `npm run web` / `npm run ios` / `npm run android` to develop
-- `npm run typecheck` and `npx expo lint` before every commit
+- `npm run typecheck`, `npx expo lint` and `npm test` before every commit (plus `npm --prefix functions run build` and `npm --prefix functions test` when `functions/` changes). GitHub runs the same checks on every pull request (`.github/workflows/checks.yml`).
 - `npm run export:web` builds the web app into `dist/`
 
 ## Identifiers
