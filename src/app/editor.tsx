@@ -1,8 +1,8 @@
 import Slider from '@react-native-community/slider';
-import { ImageFormat, drawAsImage, useImage, useTypeface } from '@shopify/react-native-skia';
+import { ImageFormat, drawAsImage, useImage, useTypeface, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -21,6 +21,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import {
   EditorCanvas,
   EditorScene,
+  SlideScene,
   type Background,
   type Caption,
   type EditState,
@@ -29,8 +30,10 @@ import {
 } from '@/features/editor/EditorCanvas';
 import { CAPTION_COLORS, CAPTION_FONTS } from '@/features/editor/fonts';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
-import { saveAndShare } from '@/features/editor/saveImage';
+import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { useHistory } from '@/features/editor/useHistory';
+import { createProject, loadProject, saveProject } from '@/features/projects/store';
+import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
 
@@ -84,6 +87,8 @@ type Doc = {
   crop: string;
   cropX: number;
   cropY: number;
+  /** 1 for a single photo; 2..10 for a carousel of that many slides. */
+  slides: number;
 };
 
 const START: Doc = {
@@ -106,19 +111,59 @@ const START: Doc = {
   crop: 'original',
   cropX: 0,
   cropY: 0,
+  slides: 1,
 };
+
+const SLIDE_COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+/** Autosave waits this long after the last change. */
+const SAVE_DELAY_MS = 600;
+/** Longest side of a project's preview thumbnail, in pixels. */
+const THUMB_PX = 360;
+
+/** Saved settings over today's defaults, so projects saved by older versions still open. */
+function restoreDoc(saved: unknown): Doc {
+  if (!saved || typeof saved !== 'object') return START;
+  const s = saved as Partial<Doc>;
+  return { ...START, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, caption: { ...NO_CAPTION, ...s.caption } };
+}
+
+/** A small JPG of the whole edit (all slides), as a data URI, for the Projects list. */
+async function makeThumb(
+  image: SkImage,
+  width: number,
+  height: number,
+  state: EditState,
+  typeface: SkTypeface | null,
+): Promise<string | null> {
+  const s = THUMB_PX / Math.max(width, height);
+  const w = Math.max(1, Math.round(width * s));
+  const h = Math.max(1, Math.round(height * s));
+  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={state} typeface={typeface} />, {
+    width: w,
+    height: h,
+  });
+  return img ? `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}` : null;
+}
 
 const clampSize = (n: number) => Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, Math.round(n) || CUSTOM_MIN));
 
 export default function Editor() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ project?: string }>();
+  const { user } = useSession();
+  const owner = user?.id ?? null;
   const [source, setSource] = useState<string | number>(SAMPLE);
   const image = useImage(source);
+  // The image that was showing when a new photo was chosen. Until a different one
+  // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
+  const [staleImage, setStaleImage] = useState<SkImage | null>(null);
+  const imageReady = image !== null && image !== staleImage;
+  const [projectId, setProjectId] = useState<string | null>(null);
 
   const history = useHistory<Doc>(START);
   const doc = history.value;
   const edit = history.update;
-  const { undo, redo } = history;
+  const { undo, redo, reset } = history;
   const [tab, setTab] = useState<Tab>('size');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
@@ -156,7 +201,11 @@ export default function Editor() {
     crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
     cropX: doc.cropX,
     cropY: doc.cropY,
+    slides: doc.slides,
   };
+  const slides = doc.slides;
+  const fullW = preset.width * slides;
+  const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
   const updateCaption = (patch: Partial<Caption>, key = 'caption') => edit({ caption: { ...caption, ...patch } }, key);
   const setAdj = (patch: Partial<Adjustments>, key: string) => edit({ adj: { ...adj, ...patch } }, key);
 
@@ -192,13 +241,31 @@ export default function Editor() {
     setExporting(true);
     setStatus(null);
     try {
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      if (slides > 1) {
+        // Render one slide at a time at its own size, so memory stays at one slide's worth.
+        const items: { base64: string; fileName: string }[] = [];
+        for (let i = 0; i < slides; i++) {
+          const slide = await drawAsImage(
+            <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} typeface={typeface} />,
+            { width: preset.width, height: preset.height },
+          );
+          if (!slide) throw new Error('Rendering failed');
+          items.push({
+            base64: slide.encodeToBase64(ImageFormat.JPEG, 92),
+            fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.jpg`,
+          });
+        }
+        const result = await saveAndShareMany(items);
+        setStatus(result.message);
+        return;
+      }
       const full = await drawAsImage(
         <EditorScene image={image} width={preset.width} height={preset.height} state={state} typeface={typeface} />,
         { width: preset.width, height: preset.height },
       );
       if (!full) throw new Error('Rendering failed');
       const base64 = full.encodeToBase64(ImageFormat.JPEG, 92);
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
       const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.jpg`);
       setStatus(result.message);
     } catch {
@@ -208,8 +275,8 @@ export default function Editor() {
     }
   };
 
-  // Fit the chosen output shape inside the space available for the preview.
-  const ratio = preset.width / preset.height;
+  // Fit the chosen output shape (all slides of a carousel) inside the space available for the preview.
+  const ratio = fullW / preset.height;
   const pw = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0;
   const ph = pw / ratio;
 
@@ -218,9 +285,91 @@ export default function Editor() {
     setBox({ w: Math.floor(width - 32), h: Math.floor(height - 32) });
   };
 
+  // ---- Saved projects: every chosen photo becomes a project that saves itself. ----
+
+  /** The save waiting for its delay, if any. Run it early before switching projects or leaving. */
+  const pendingSave = useRef<(() => void) | null>(null);
+  /** The settings last written, so opening a project doesn't count as a change. */
+  const lastSaved = useRef<string | null>(null);
+  const flushSave = useCallback(() => pendingSave.current?.(), []);
+
+  useEffect(() => {
+    if (!owner || !projectId || !image || !imageReady) return;
+    const json = JSON.stringify(doc);
+    if (json === lastSaved.current) return;
+    const run = () => {
+      pendingSave.current = null;
+      lastSaved.current = json;
+      makeThumb(image, fullW, preset.height, state, typeface)
+        .catch(() => null)
+        .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
+        .catch(() => setStatus('Couldn’t save your changes on this device. Export to keep a copy.'));
+    };
+    pendingSave.current = run;
+    const timer = setTimeout(run, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+    // `state`, `label` and `fullW` follow from `doc`; listing them would only re-run the same save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, projectId, doc, image, imageReady, typeface]);
+
+  // Finish a waiting save when leaving the editor.
+  useEffect(() => () => pendingSave.current?.(), []);
+
+  // Open the project named in the address (from the Projects screen, or a web refresh).
+  useEffect(() => {
+    const id = params.project;
+    if (!owner || !id || id === projectId) return;
+    let cancelled = false;
+    flushSave();
+    loadProject(owner, id)
+      .then((p) => {
+        if (cancelled) return;
+        if (!p) {
+          setStatus('That project couldn’t be found. It may have been deleted.');
+          return;
+        }
+        const restored = restoreDoc(p.doc);
+        lastSaved.current = p.meta.thumb ? JSON.stringify(restored) : null;
+        setProjectId(p.meta.id);
+        setStaleImage(image);
+        setSource(p.imageUri);
+        reset(restored);
+        setStatus(null);
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('That project couldn’t be opened on this device.');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Only a change of address or user opens a project.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, params.project]);
+
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!result.canceled && result.assets?.[0]) setSource(result.assets[0].uri);
+    const uri = !result.canceled ? result.assets?.[0]?.uri : undefined;
+    if (!uri) return;
+    flushSave();
+    setStatus(null);
+    setStaleImage(image);
+    if (!owner) {
+      setProjectId(null);
+      setSource(uri);
+      return;
+    }
+    try {
+      // Keep the current style: a new photo starts with the settings already chosen.
+      const p = await createProject(owner, uri, { doc, label });
+      lastSaved.current = null;
+      setProjectId(p.meta.id);
+      setSource(p.imageUri);
+      router.setParams({ project: p.meta.id });
+    } catch {
+      setProjectId(null);
+      setSource(uri);
+      setStatus('This photo couldn’t be saved as a project, but you can still edit and export it.');
+    }
   };
 
   return (
@@ -246,6 +395,15 @@ export default function Editor() {
             style={[styles.iconBtn, !history.canRedo && styles.iconBtnOff]}>
             <Text style={styles.iconGlyph}>↷</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              flushSave();
+              router.push('/projects');
+            }}
+            style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Projects</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Settings</Text>
           </Pressable>
@@ -255,13 +413,19 @@ export default function Editor() {
       <View style={styles.meta}>
         <Text style={styles.metaName}>{preset.name}</Text>
         <Text style={styles.metaDims}>
+          {slides > 1 ? `${slides} slides · ` : ''}
           {preset.width} × {preset.height}
+          {slides > 1 ? ' each' : ''}
         </Text>
+        {projectId ? <Text style={styles.metaDims}>· Saved on this device</Text> : null}
       </View>
 
       <View style={styles.stage} onLayout={onLayout}>
         <View style={[styles.frame, { width: pw, height: ph }]}>
           <EditorCanvas image={image} width={pw} height={ph} state={state} typeface={typeface} />
+          {Array.from({ length: slides - 1 }, (_, i) => (
+            <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
+          ))}
         </View>
       </View>
 
@@ -299,6 +463,19 @@ export default function Editor() {
                 onPress={() => edit({ presetId: 'custom' }, 'preset')}
               />
             </ScrollView>
+            <Label style={styles.gapTop}>Carousel</Label>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+              <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
+              {SLIDE_COUNTS.map((n) => (
+                <Chip key={n} label={`${n} slides`} selected={slides === n} onPress={() => edit({ slides: n }, 'slides')} />
+              ))}
+            </ScrollView>
+            {slides > 1 && (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. The caption
+                goes on the first slide.
+              </Text>
+            )}
             {preset.id === 'custom' && (
               <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
                 <SizeInput
@@ -524,11 +701,15 @@ export default function Editor() {
       <View style={styles.actions}>
         <Button label="Choose photo" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
         <Button
-          label={exporting ? 'Exporting…' : 'Export'}
+          label={exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export'}
           disabled={!image || exporting}
           onPress={exportPhoto}
           style={{ flex: 1 }}
-          accessibilityHint={`Saves a ${preset.width} by ${preset.height} JPG and opens sharing`}
+          accessibilityHint={
+            slides > 1
+              ? `Saves ${slides} JPGs, each ${preset.width} by ${preset.height}, in posting order`
+              : `Saves a ${preset.width} by ${preset.height} JPG and opens sharing`
+          }
         />
       </View>
     </SafeAreaView>
@@ -625,6 +806,16 @@ const styles = StyleSheet.create({
   metaDims: { color: Colors.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 240 },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
+  slideLine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 0,
+    borderLeftWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Colors.cream,
+    opacity: 0.8,
+  },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.line },
   tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
   tabOn: { borderColor: Colors.ember },

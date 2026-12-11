@@ -53,6 +53,7 @@ export type EditState = {
   crop: number | null; // width / height of the crop, or null for the whole photo
   cropX: number; // -100..100: where the crop sits horizontally in the photo
   cropY: number; // -100..100: where the crop sits vertically
+  slides: number; // 1 for a single photo; 2..10 splits the canvas into equal carousel slides
 };
 
 type Oriented = {
@@ -125,9 +126,15 @@ type SceneProps = {
  * Everything drawn for one edit, at any size. Every measurement is relative
  * to the output size, so the on-screen preview and the full-resolution export
  * (`drawAsImage(<EditorScene … />)`) always match.
+ *
+ * For a carousel, `width` is the whole strip (all slides side by side).
+ * Border, corners and caption are sized from one slide, so every slide
+ * looks like a single post, and the caption goes on the first slide.
  */
 export function EditorScene({ image, width, height, state, typeface }: SceneProps) {
-  const short = Math.min(width, height);
+  const slides = Math.max(1, Math.round(state.slides));
+  const slideW = width / slides;
+  const short = Math.min(slideW, height);
 
   let photo = null;
   let backdrop = null;
@@ -175,7 +182,7 @@ export function EditorScene({ image, width, height, state, typeface }: SceneProp
         <Group clip={rect(0, 0, width, height)}>
           <Group transform={o.transform((width - o.w * bs) / 2, (height - o.h * bs) / 2, bs)}>
             <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-              <Blur blur={Math.max(width, height) / 30 / bs} />
+              <Blur blur={Math.max(slideW, height) / 30 / bs} />
               <ColorMatrix matrix={concat(DIM, state.matrix)} />
             </Image>
           </Group>
@@ -196,11 +203,12 @@ export function EditorScene({ image, width, height, state, typeface }: SceneProp
         <Fill color={state.color} />
       )}
       {photo}
-      <CaptionText caption={state.caption} typeface={typeface} width={width} height={height} />
+      <CaptionText caption={state.caption} typeface={typeface} width={slideW} height={height} />
     </Group>
   );
 }
 
+/** Draws the caption centered in the area from x = 0 to `width` (the first slide of a carousel). */
 function CaptionText({
   caption,
   typeface,
@@ -263,6 +271,19 @@ function isLight(hex: string): boolean {
   const g = (n >> 8) & 255;
   const b = n & 255;
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
+/**
+ * One carousel slide for export: the whole strip (`width` = all slides),
+ * shifted so slide `index` lands at the origin. Draw it at one slide's size.
+ */
+export function SlideScene({ index, ...props }: SceneProps & { index: number }) {
+  const slideW = props.width / Math.max(1, Math.round(props.state.slides));
+  return (
+    <Group transform={[{ translateX: -index * slideW }]}>
+      <EditorScene {...props} />
+    </Group>
+  );
 }
 
 /** The live preview: the scene inside an on-screen canvas. */
