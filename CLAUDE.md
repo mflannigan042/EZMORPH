@@ -17,7 +17,9 @@ Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SD
 - `src/app/` routes only (Expo Router). Access rules live in `src/app/_layout.tsx` with `Stack.Protected`.
 - `src/lib/auth/` is the sign-in service: `index.web.ts` uses the Firebase JS SDK (project `ezmorph-a56a4`); `index.ts` (iOS/Android) uses React Native Firebase v27 (modular API) with `GoogleService-Info.plist` and `google-services.json` at the repo root. Email is a link on web and email + password on phones. Apple sign-in: iOS only for now (web needs an Apple Services ID).
 - Native modules mean Expo Go can't run the app: use a development build (`eas build --profile development`, profiles in `eas.json`). iOS must keep `useFrameworks: "dynamic"` (React Native Firebase requirement).
-- `src/lib/session.tsx` holds onboarding, user and Pro state. Pro access is a PREVIEW STUB until RevenueCat is connected; keep the visible "Preview build" notes until each part is real.
+- `src/lib/session.tsx` holds onboarding, user and Pro state. Pro access comes from `src/lib/billing/`: on web it is Firestore `entitlements/{uid}`, written only by Cloud Functions from Stripe webhooks; on iOS/Android it is a PREVIEW STUB until RevenueCat. Keep the visible "Preview build" / "Test mode" notes until each part is live.
+- `functions/` holds Cloud Functions (Node 22, TypeScript, ESM): Stripe Checkout with Managed Payments, Customer Portal and the webhook. Prices are found by lookup key (`ezmorph_monthly`, `ezmorph_yearly`, `ezmorph_lifetime`), never by ID. Run `npm --prefix functions run build` before committing changes there. Setup and deploy steps: `docs/web-payments.md`.
+- `src/lib/firebase-web.ts` is the shared Firebase web app; `EXPO_PUBLIC_FIREBASE_EMULATORS=1` points the web app at local emulators.
 - `src/features/editor/` holds the Skia canvas (`EditorCanvas.tsx`) and color looks (`looks.ts`). The same canvas must render both the preview and the export.
 - `src/constants/theme.ts` holds brand tokens. Dark theme only. Use tokens, not literal colors, in new UI.
 

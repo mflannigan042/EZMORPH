@@ -1,8 +1,8 @@
-import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   RecaptchaVerifier,
   browserLocalPersistence,
+  connectAuthEmulator,
   getAuth,
   isSignInWithEmailLink,
   onAuthStateChanged,
@@ -16,28 +16,15 @@ import {
   type User,
 } from 'firebase/auth';
 
+import { USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
 import { readLocal, removeLocal, writeLocal } from '@/lib/storage';
 
 import type { AuthService, AuthUser, SignInMethod } from './types';
 
 export * from './types';
 
-/**
- * Firebase web app config for the EZMorph project. These values identify the
- * app to Firebase; they are not secrets. Access is protected by Firebase
- * security rules and the authorized-domains list.
- */
-const firebaseConfig = {
-  apiKey: 'AIzaSyCtPCn9fHF3Hz-qHfkjmpPJ2ziEtInH-p8',
-  authDomain: 'ezmorph-a56a4.firebaseapp.com',
-  projectId: 'ezmorph-a56a4',
-  storageBucket: 'ezmorph-a56a4.firebasestorage.app',
-  messagingSenderId: '668785497274',
-  appId: '1:668785497274:web:2ddec08c733f295f3f1e83',
-};
-
-const app = initializeApp(firebaseConfig);
-const firebaseAuth = getAuth(app);
+const firebaseAuth = getAuth(firebaseApp);
+if (USE_EMULATORS) connectAuthEmulator(firebaseAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
 setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {
   // Falls back to the SDK default (in-memory or session) when storage is blocked.
 });

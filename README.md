@@ -17,11 +17,12 @@ npm run android    # Android development build
 
 | Area | State |
 | --- | --- |
-| Onboarding, sign-in, paywall, settings screens | Built; sign-in and payments run in preview mode |
+| Onboarding, sign-in, paywall, settings screens | Built |
 | Editor: sizes, no-crop fit, zoom, blur/color/gradient borders, corners, shadow, 9 looks, adjustments | Built |
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
 | Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
-| RevenueCat plans and trial | Next |
+| Web payments: Stripe Checkout with Managed Payments, 3-day trial, Customer Portal, webhook-driven Pro access | Built and tested in Stripe test mode; needs a Firebase deploy ([docs/web-payments.md](docs/web-payments.md)) |
+| iPhone and Android payments (RevenueCat) | Preview stub; needs App Store and Google Play accounts |
 | Export and share (full-size JPG; save to Photos + share sheet on phones, download or share on web) | Built |
 | Text captions (4 fonts, size, color, position, outline, shadow) | Built |
 | AI Expand, background swap, object removal | After payments |

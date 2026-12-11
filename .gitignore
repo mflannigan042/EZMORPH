@@ -44,3 +44,10 @@ example
 
 # Skia web runtime (copied by postinstall)
 public/canvaskit.wasm
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+functions/.env.local
+functions/.secret.local
