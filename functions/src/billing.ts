@@ -2,23 +2,10 @@ import { FieldValue } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import type Stripe from 'stripe';
 
-import { BILLING, ENTITLEMENTS, PRICE_LOOKUP_KEYS, db, stripe, type PlanId } from './config.js';
+import { BILLING, ENTITLEMENTS, db, stripe } from './config.js';
+import { ACCESS_STATUSES, entitlementFrom, type Entitlement } from './entitlement.js';
 
-/** Subscription statuses that still give Pro access (past_due keeps access while Stripe retries the card). */
-const ACCESS_STATUSES = new Set<Stripe.Subscription.Status>(['active', 'trialing', 'past_due']);
-const STATUS_RANK: Partial<Record<Stripe.Subscription.Status, number>> = { active: 3, trialing: 2, past_due: 1 };
-
-export type EntitlementDoc = {
-  pro: boolean;
-  plan: PlanId | null;
-  status: string | null;
-  source: 'stripe';
-  renewsAt: number | null;
-  endsAt: number | null;
-  trialEndsAt: number | null;
-  subscriptionId: string | null;
-  updatedAt: FieldValue;
-};
+export type EntitlementDoc = Entitlement & { updatedAt: FieldValue };
 
 /** Returns the user's Stripe customer ID, creating the customer on first purchase. */
 export async function getOrCreateCustomer(uid: string, email: string | undefined): Promise<string> {
@@ -53,16 +40,6 @@ export async function hasHadSubscription(customerId: string): Promise<boolean> {
   return subs.data.length > 0;
 }
 
-function planOf(sub: Stripe.Subscription): PlanId | null {
-  const key = sub.items.data[0]?.price.lookup_key;
-  const match = (Object.keys(PRICE_LOOKUP_KEYS) as PlanId[]).find((id) => PRICE_LOOKUP_KEYS[id] === key);
-  return match ?? null;
-}
-
-function ms(seconds: number | null | undefined): number | null {
-  return seconds ? seconds * 1000 : null;
-}
-
 /**
  * Rebuilds entitlements/{uid} from Stripe's current state. Reading the latest
  * state (instead of trusting one event's payload) makes the webhook safe to
@@ -73,38 +50,10 @@ export async function syncEntitlement(uid: string, customerId: string): Promise<
     stripe().subscriptions.list({ customer: customerId, status: 'all', limit: 20 }),
     db.collection(BILLING).doc(uid).get(),
   ]);
-  const lifetime = billing.get('lifetime') === true;
-
-  const current = subs.data
-    .filter((s) => ACCESS_STATUSES.has(s.status))
-    .sort((a, b) => (STATUS_RANK[b.status] ?? 0) - (STATUS_RANK[a.status] ?? 0) || b.created - a.created)[0];
-
-  const periodEnd = current?.items.data[0]?.current_period_end ?? null;
-  const endsAt = current ? (current.cancel_at ?? (current.cancel_at_period_end ? periodEnd : null)) : null;
-
-  const doc: EntitlementDoc = lifetime
-    ? {
-        pro: true,
-        plan: 'lifetime',
-        status: 'lifetime',
-        source: 'stripe',
-        renewsAt: null,
-        endsAt: null,
-        trialEndsAt: null,
-        subscriptionId: null,
-        updatedAt: FieldValue.serverTimestamp(),
-      }
-    : {
-        pro: Boolean(current),
-        plan: current ? planOf(current) : null,
-        status: current?.status ?? null,
-        source: 'stripe',
-        renewsAt: current && !endsAt ? ms(periodEnd) : null,
-        endsAt: ms(endsAt),
-        trialEndsAt: current?.status === 'trialing' ? ms(current.trial_end) : null,
-        subscriptionId: current?.id ?? null,
-        updatedAt: FieldValue.serverTimestamp(),
-      };
+  const doc: EntitlementDoc = {
+    ...entitlementFrom(subs.data, billing.get('lifetime') === true),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
 
   await db.collection(ENTITLEMENTS).doc(uid).set(doc);
   logger.info('Entitlement synced', { uid, pro: doc.pro, plan: doc.plan, status: doc.status });
