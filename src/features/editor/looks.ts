@@ -80,11 +80,39 @@ export const LOOKS: Look[] = [
   { id: 'retro', name: 'Retro', matrix: chain(lift(0.06), warmth(0.07), saturate(0.75), contrast(1.06)) },
 ];
 
-export type Adjustments = { brightness: number; contrast: number; saturation: number; warmth: number };
+/** Magenta (positive) or green (negative) tint. */
+function tint(t: number): number[] {
+  return [1, 0, 0, 0, t, 0, 1, 0, 0, -t, 0, 0, 1, 0, t, 0, 0, 0, 1, 0];
+}
 
-export const NO_ADJUSTMENTS: Adjustments = { brightness: 0, contrast: 0, saturation: 0, warmth: 0 };
+/**
+ * Slider values. Brightness, contrast, saturation, warmth and tint run -100..100;
+ * fade, vignette and sharpen run 0..100. Vignette and sharpen are drawn by the
+ * canvas, not the color matrix.
+ */
+export type Adjustments = {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  warmth: number;
+  tint: number;
+  fade: number;
+  vignette: number;
+  sharpen: number;
+};
 
-/** Combine a look with slider adjustments (each slider runs -100..100). */
+export const NO_ADJUSTMENTS: Adjustments = {
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  warmth: 0,
+  tint: 0,
+  fade: 0,
+  vignette: 0,
+  sharpen: 0,
+};
+
+/** Combine a look with the color sliders. */
 export function buildMatrix(lookId: string, adj: Adjustments): number[] {
   const look = LOOKS.find((l) => l.id === lookId) ?? LOOKS[0];
   return chain(
@@ -93,5 +121,7 @@ export function buildMatrix(lookId: string, adj: Adjustments): number[] {
     contrast(1 + adj.contrast / 200),
     saturate(1 + adj.saturation / 100),
     warmth(adj.warmth / 1000),
+    tint(adj.tint / 2000),
+    lift(adj.fade / 650),
   );
 }
