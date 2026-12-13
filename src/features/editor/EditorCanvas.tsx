@@ -4,14 +4,19 @@ import {
   ColorMatrix,
   DashPathEffect,
   Fill,
+  FilterMode,
   Group,
   Image,
+  ImageShader,
   LinearGradient,
+  MipmapMode,
   PaintStyle,
   Paragraph,
   Path,
+  RadialGradient,
   Rect,
   RoundedRect,
+  Shader,
   Shadow,
   Skia,
   StrokeJoin,
@@ -22,6 +27,7 @@ import {
   type SkImage,
   type SkParagraph,
   type SkPath,
+  type SkRuntimeEffect,
   type SkTypefaceFontProvider,
   type Transforms3d,
 } from '@shopify/react-native-skia';
@@ -45,6 +51,8 @@ export type EditState = {
   radius: number; // corner radius in px at 1080 wide (0..80)
   shadow: boolean;
   matrix: number[]; // color matrix from the look + adjustments
+  vignette: number; // 0..100
+  sharpen: number; // 0..100
   layers: Layer[]; // text and stickers, bottom to top
   rotation: Rotation; // clockwise
   flipH: boolean;
@@ -167,10 +175,30 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         ) : null}
         <Group clip={rrect(rect(bx, by, bw, bh), r, r)}>
           <Group transform={o.transform(dx, dy, s)}>
-            <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-              <ColorMatrix matrix={state.matrix} />
-            </Image>
+            {state.sharpen > 0 ? (
+              // Sharpen radius is set in output pixels, so preview and export are the same picture.
+              <Rect x={0} y={0} width={iw} height={ih}>
+                <Shader source={sharpenEffect()} uniforms={{ amount: state.sharpen / 50, r: short / 720 / s }}>
+                  <ImageShader image={image} x={0} y={0} width={iw} height={ih} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
+                </Shader>
+                <ColorMatrix matrix={state.matrix} />
+              </Rect>
+            ) : (
+              <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
+                <ColorMatrix matrix={state.matrix} />
+              </Image>
+            )}
           </Group>
+          {state.vignette > 0 ? (
+            <Rect x={bx} y={by} width={bw} height={bh}>
+              <RadialGradient
+                c={vec(bx + bw / 2, by + bh / 2)}
+                r={Math.hypot(bw, bh) / 2}
+                colors={['rgba(0,0,0,0)', `rgba(0,0,0,${(state.vignette / 100) * 0.8})`]}
+                positions={[0.35, 1]}
+              />
+            </Rect>
+          ) : null}
         </Group>
       </Group>
     );
@@ -206,6 +234,28 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
     </Group>
   );
+}
+
+const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
+
+const SHARPEN_SKSL = `
+uniform shader image;
+uniform float amount;
+uniform float r;
+half4 main(float2 p) {
+  half4 c = image.eval(p);
+  half4 n = image.eval(p + float2(r, 0)) + image.eval(p - float2(r, 0))
+          + image.eval(p + float2(0, r)) + image.eval(p - float2(0, r));
+  half3 rgb = c.rgb + half(amount) * (c.rgb - n.rgb * 0.25);
+  return half4(clamp(rgb, 0, c.a), c.a);
+}`;
+
+let sharpen: SkRuntimeEffect | null = null;
+/** Built on first use: on web, CanvasKit is not loaded when this module is imported. */
+function sharpenEffect(): SkRuntimeEffect {
+  sharpen ??= Skia.RuntimeEffect.Make(SHARPEN_SKSL);
+  if (!sharpen) throw new Error('Sharpen shader failed to compile');
+  return sharpen;
 }
 
 /** A layer laid out at one output size: where it sits and how big its box is. */
