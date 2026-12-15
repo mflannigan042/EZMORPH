@@ -1,0 +1,50 @@
+# Architecture
+
+## Stack
+
+- Expo SDK 58, React Native, Expo Router, TypeScript
+- Skia for the editor canvas (CanvasKit on web)
+- Firebase Auth, Firestore, Cloud Functions (Node 22, `us-central1`), Hosting
+- Stripe Checkout with Managed Payments on web
+- Gemini image models for the AI tools
+
+## Code map
+
+| Path | Holds |
+| --- | --- |
+| `src/app/` | Screens. Access rules are in `_layout.tsx` |
+| `src/features/editor/` | Canvas, looks, layers, fonts, undo/redo, saving images |
+| `src/features/projects/` | Saved projects (IndexedDB on web, files on phones) |
+| `src/features/ai/` | App side of the AI tools |
+| `src/lib/auth/` | Sign-in. `index.web.ts` is the Firebase JS SDK, `index.ts` is React Native Firebase |
+| `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is the phone stub |
+| `src/lib/session.tsx` | Onboarding, user and Pro state |
+| `src/constants/`, `src/content/` | Theme, size presets, legal text |
+| `functions/src/` | Checkout, portal, webhook, account deletion, AI edits |
+
+Files ending in `.web.ts` replace their neighbor in the web build.
+
+## Data
+
+| Where | What | Who can touch it |
+| --- | --- | --- |
+| Firestore `entitlements/{uid}` | `pro`, `plan`, `status`, renewal and trial dates | User reads own; functions write |
+| Firestore `billing/{uid}` | Stripe customer ID, Lifetime record | Functions only |
+| Firestore `aiUsage/{uid}` | Month and number of AI edits used | Functions only |
+| The device | Projects and original photos | The app; never uploaded by editing |
+
+All other Firestore paths are closed by `firestore.rules`.
+
+## How things flow
+
+Sign-in: Firebase Auth gives a user, then the app subscribes to that user's entitlement. The splash screen stays up until both are known.
+
+Buying on web: paywall, `createCheckoutSession`, Stripe Checkout, `stripeWebhook`, `entitlements/{uid}`, app unlocks. Setup steps are in [web-payments.md](web-payments.md).
+
+The webhook rebuilds the entitlement from Stripe's current state, so replayed or out-of-order events are harmless.
+
+AI edit: the app sends the photo to `aiEdit`. The function checks `pro`, takes one edit from the month's allowance in a transaction, calls Gemini, and returns the picture. If the call fails, the edit is given back.
+
+Editing: every user change lives in one `Doc` in `src/app/editor.tsx` behind `useHistory`. The same canvas draws the preview and the export.
+
+Deleting an account: cancel web subscriptions, delete the three Firestore records, delete the Auth user.

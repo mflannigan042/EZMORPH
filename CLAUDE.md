@@ -3,6 +3,8 @@
 Photo resize and editing app for iPhone, Android and web, built from one Expo codebase.
 Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SDK 58).
 
+Start with `docs/HANDOVER.md` and `docs/CONSTRAINTS.md`. Plan and status: `docs/PRD.md`, `docs/ROADMAP.md`, `docs/CHECKLIST.md`. Also `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/ENV.template.md`, `docs/brand/`. Update HANDOVER after a change.
+
 ## Release plan
 
 - **Release 1 (launch): web app + Google Play (Android).** AI tools ship in it. Nothing in release 1 may depend on an Apple Developer account.
