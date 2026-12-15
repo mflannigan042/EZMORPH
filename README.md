@@ -13,6 +13,11 @@ npm run ios        # iPhone development build (needs a Mac with Xcode; or use EA
 npm run android    # Android development build
 ```
 
+## Releases
+
+1. **Release 1: web app + Google Play, with the AI tools included.**
+2. **Release 2: iPhone and Apple sign-in**, once the Apple Developer account is paid for.
+
 ## Status
 
 | Area | State |
@@ -22,7 +27,8 @@ npm run android    # Android development build
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
 | Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
 | Web payments: Stripe Checkout with Managed Payments, 3-day trial, Customer Portal, webhook-driven Pro access | Built and tested in Stripe test mode; needs a Firebase deploy ([docs/web-payments.md](docs/web-payments.md)) |
-| iPhone and Android payments (RevenueCat) | Preview stub; needs App Store and Google Play accounts |
+| Android payments (Google Play Billing via RevenueCat) | Release 1. Preview stub; needs a Google Play developer account and must write the same `entitlements/{uid}` Stripe does |
+| iPhone app, Sign in with Apple, Apple payments | Release 2, after the Apple Developer account is paid for. Not needed for launch |
 | Export and share (full-size JPG; save to Photos + share sheet on phones, download or share on web) | Built |
 | Text (any number of text boxes, 15 fonts, 12 colors, alignment, shape behind text, outline, shadow, rotation, drag to place; arrows, symbols and emoji in text) | Built; tested on web, phones need a development build |
 | Stickers (15 original shapes, arrows and frames, 24 emoji; size, rotation, color, drag to place) | Built; tested on web, phones need a development build |
@@ -30,4 +36,4 @@ npm run android    # Android development build
 | Saved projects (autosave on the device, Projects screen to reopen or delete) | Built; tested on web, phones need a development build |
 | Terms of Service, Privacy Policy, Support pages (public: /terms, /privacy, /support) | Built; have a lawyer review before launch |
 | Account deletion (Settings, paywall, and public /delete-account page) | Built; needs the Cloud Functions deploy |
-| AI Expand, background swap, object removal | After payments |
+| AI Expand, background swap, object removal (AI tab; monthly allowance 60 / 30 Lifetime / 5 trial, counted server-side; usage shown in Settings) | Built (`aiEdit` function + AI tab); needs the `GEMINI_API_KEY` secret and a Functions deploy, and a live test with a real key ([docs/web-payments.md](docs/web-payments.md)) |

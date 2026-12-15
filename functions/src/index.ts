@@ -25,6 +25,8 @@ import {
   type PlanId,
 } from './config.js';
 
+export { aiEdit, getAiUsage } from './ai.js';
+
 /** Accepts only return URLs on EZMorph's own web origins, so Checkout can't be used as an open redirect. */
 function safeReturnUrl(raw: unknown): string {
   if (typeof raw !== 'string') throw new HttpsError('invalid-argument', 'returnUrl is required.');
@@ -117,7 +119,7 @@ export const createPortalSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, asyn
  * subscription right away, removes their records, then deletes the Firebase
  * Auth user. App Store and Google Play subscriptions can't be canceled from
  * here; the app tells people to cancel those in their store settings.
- * TODO(apple): revoke the Sign in with Apple token here once the Apple
+ * TODO(apple, release 2): revoke the Sign in with Apple token here once the Apple
  * Developer account exists (required by App Store guideline 5.1.1(v)).
  */
 export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
@@ -141,6 +143,7 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
   await Promise.all([
     db.collection(ENTITLEMENTS).doc(uid).delete(),
     db.collection(BILLING).doc(uid).delete(),
+    db.collection('aiUsage').doc(uid).delete(),
   ]);
 
   try {

@@ -19,7 +19,14 @@ export class AccountError extends Error {
   }
 }
 
-async function callFunction<T>(name: string, data: unknown): Promise<T> {
+/** Server errors whose message is written for the user (allowance used up, a request the AI can't do). */
+const USER_MESSAGE_STATUSES = new Set(['RESOURCE_EXHAUSTED', 'FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'PERMISSION_DENIED', 'UNAVAILABLE']);
+
+export async function callFunction<T>(
+  name: string,
+  data: unknown,
+  notDeployed = 'Account deletion isn’t available yet. Please try again later or email support.',
+): Promise<T> {
   const token = await auth.getIdToken();
   if (!token) throw new AccountError('Sign in again to continue.', 'unauthenticated');
 
@@ -34,10 +41,7 @@ async function callFunction<T>(name: string, data: unknown): Promise<T> {
     throw new AccountError('Can’t reach EZMorph right now. Check your connection and try again.', 'unavailable');
   }
   if (response.status === 404) {
-    throw new AccountError(
-      'Account deletion isn’t available yet. Please try again later or email support.',
-      'unavailable',
-    );
+    throw new AccountError(notDeployed, 'unavailable');
   }
   const body = (await response.json().catch(() => null)) as
     | { result?: T; error?: { status?: string; message?: string } }
@@ -45,6 +49,8 @@ async function callFunction<T>(name: string, data: unknown): Promise<T> {
   if (body?.error) {
     if (body.error.status === 'UNAUTHENTICATED')
       throw new AccountError('Sign in again to continue.', 'unauthenticated');
+    if (body.error.message && USER_MESSAGE_STATUSES.has(body.error.status ?? ''))
+      throw new AccountError(body.error.message, 'failed');
     throw new AccountError('Something went wrong. Please try again or email support.', 'failed');
   }
   return body?.result as T;
