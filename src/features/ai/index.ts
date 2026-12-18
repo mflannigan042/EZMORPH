@@ -24,3 +24,23 @@ export function runAiEdit(args: {
 }): Promise<{ image: string; mimeType: string; used: number; limit: number }> {
   return callFunction('aiEdit', { ...args, mimeType: 'image/jpeg' }, NOT_DEPLOYED);
 }
+
+export const REPORT_REASONS = [
+  { id: 'sexual', label: 'Sexual or nude' },
+  { id: 'harmful', label: 'Violent or harmful' },
+  { id: 'misleading', label: 'Fake or misleading' },
+  { id: 'rights', label: 'Uses someone’s rights' },
+  { id: 'other', label: 'Something else' },
+] as const;
+
+/**
+ * Reports an offensive or harmful AI result. Sends the tool, the reason and a short note only,
+ * never the photo. Google Play requires apps that make AI content to offer this in the app.
+ */
+export function reportAiResult(args: {
+  op: AiOp;
+  reason: (typeof REPORT_REASONS)[number]['id'];
+  note?: string;
+}): Promise<{ received: boolean }> {
+  return callFunction('reportAiResult', args, 'Reporting isn’t available yet. Please email support instead.');
+}

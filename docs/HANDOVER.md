@@ -6,6 +6,8 @@ Last updated: 17 December 2026.
 
 ## Latest
 
+- "100 KB" now means 102,400 bytes: `kbToBytes`, `formatKB` and `BYTES_PER_KB` in `src/features/sizes/targetSize.ts`, the 1 MB limit is 1,024 KB, and the file-size row says so. Tested in unit tests and read in Chrome (labels and note); the export itself was not re-run in a browser (only the byte math changed).
+- In-app reporting of AI results (branch `feat/report-ai-and-kb-bytes`): `ReportAiResult` panel at the bottom of the AI tab, `reportAiResult` Cloud Function (`functions/src/report.ts`, rules in `reportRules.ts`), reports saved in Firestore `aiReports` (closed to clients in `firestore.rules`). Checked in Chrome up to the send: the panel opens, Send stays disabled until a reason is chosen, and with no backend it shows the "Can't reach EZMorph" error. NOT checked end to end: the function writing to Firestore (needs the Firestore emulator, which needs Java, or a deploy). Terms and Privacy now mention reports.
 - Terms and Privacy corrected (branch `docs-legal/accuracy-and-links`, `LEGAL_UPDATED` now December 18, 2026). They already existed in `src/content/legal.ts` and already link from Settings, the paywall and sign-in. Changes: the AI photo wording now says we do not store them and that Google keeps them for a limited time for misuse checks; the AI processor is the Gemini API (called with an API key), not Vertex AI; Apple and the iPhone app are marked as coming later; phone sign-in SMS added; the editor's AI hint matches. Not lawyer reviewed, and the writing-polish pass was skipped on purpose for legal wording.
 - Open before Play release: the AI-photo promise holds only if the Gemini key's project has Cloud Billing on; Google Play requires in-app reporting of offensive AI results (not built); `support@ezmorph.app` must exist. All are on the roadmap.
 - Fixed the hidden size tabs (branch `fix/size-chip-rows-web`). Six chip rows in the editor (size groups, presets, file size, carousel, looks, text fonts) were horizontal scrollers with no scrollbar. They now use `ChipRow` in `src/components/ui.tsx`: web pages 640 px or wider wrap the chips; narrower web pages scroll sideways with a visible scrollbar; phones are unchanged. Driven in a web browser at desktop and 375 px (all 12 tabs reachable, carousel 9 and 10 slides reachable with the wheel, no console errors). Type check, lint and 29 tests pass. The Size tab is now taller on desktop, so File size and Carousel sit below the fold of the 250 px panel and need a scroll.
@@ -23,7 +25,7 @@ Last updated: 17 December 2026.
 
 ## Next
 
-The first unticked item in [ROADMAP.md](ROADMAP.md): decide what "100 KB" means (100,000 or 102,400 bytes). After that the next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
+The next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
 
 ## Things that trip you up
 

@@ -63,9 +63,10 @@ import {
 } from '@/features/editor/layers';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
-import { base64Bytes, formatBytes, searchQuality } from '@/features/sizes/targetSize';
+import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality } from '@/features/sizes/targetSize';
 import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, type AiOp, type AiUsage } from '@/features/ai';
+import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { createProject, loadProject, saveProject } from '@/features/projects/store';
 import { AccountError } from '@/lib/account';
@@ -328,9 +329,9 @@ export default function Editor() {
           cache.set(q, b64);
           return b64;
         };
-        const r = searchQuality((q) => base64Bytes(at(q)), maxKB * 1024);
+        const r = searchQuality((q) => base64Bytes(at(q)), kbToBytes(maxKB));
         if (!r.ok) {
-          missed = `Could not get under ${maxKB} KB at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
+          missed = `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
         }
         return at(r.quality);
       };
@@ -636,7 +637,7 @@ export default function Editor() {
             </ChipRow>
             {preset.maxKB ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                {preset.name} asks for a file under {formatBytes(preset.maxKB * 1024)}. Pick a limit below.
+                {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Pick a limit below.
               </Text>
             ) : null}
             <Label style={styles.gapTop}>File size</Label>
@@ -645,12 +646,15 @@ export default function Editor() {
               {KB_LIMITS.map((k) => (
                 <Chip
                   key={k}
-                  label={`Under ${k >= 1000 ? `${k / 1000} MB` : `${k} KB`}`}
+                  label={`Under ${formatKB(k)}`}
                   selected={maxKB === k}
                   onPress={() => setMaxKB(k)}
                 />
               ))}
             </ChipRow>
+            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+              A KB here is 1,024 bytes, so “Under 100 KB” means up to 102,400 bytes.
+            </Text>
             <Label style={styles.gapTop}>Carousel</Label>
             <ChipRow>
               <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
@@ -956,6 +960,7 @@ export default function Editor() {
               {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
               Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.
             </Text>
+            <ReportAiResult op={aiOp} />
           </>
         )}
       </ScrollView>

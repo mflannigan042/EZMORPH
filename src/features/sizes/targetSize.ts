@@ -32,6 +32,16 @@ export function searchQuality(
   }
 }
 
+/** A "KB" in EZMorph is 1,024 bytes, so "100 KB" means at most 102,400 bytes and "1 MB" is 1,024 KB. */
+export const BYTES_PER_KB = 1024;
+
+export const kbToBytes = (kb: number): number => kb * BYTES_PER_KB;
+
+/** A limit in KB as shown to people: 100 -> "100 KB", 1024 -> "1 MB". */
+export function formatKB(kb: number): string {
+  return kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`;
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${Math.round(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;

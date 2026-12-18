@@ -24,8 +24,10 @@ import {
   stripe,
   type PlanId,
 } from './config.js';
+import { deleteReportsFor } from './report.js';
 
 export { aiEdit, getAiUsage } from './ai.js';
+export { reportAiResult } from './report.js';
 
 /** Accepts only return URLs on EZMorph's own web origins, so Checkout can't be used as an open redirect. */
 function safeReturnUrl(raw: unknown): string {
@@ -144,6 +146,7 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
     db.collection(ENTITLEMENTS).doc(uid).delete(),
     db.collection(BILLING).doc(uid).delete(),
     db.collection('aiUsage').doc(uid).delete(),
+    deleteReportsFor(uid),
   ]);
 
   try {

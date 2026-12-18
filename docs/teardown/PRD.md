@@ -55,7 +55,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 | Story | State | Left for release 1 |
 | --- | --- | --- |
 | As a user I can size a photo for a platform without cropping (55 sizes in 12 tabs, and custom) | Built, driven in a web browser on 17 December (all 12 tabs, 56 entries with Custom) | Device test. None of the 39 newer sizes is marked `checked` against its platform's help page |
-| As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB) | Built, unit-tested, driven in a web browser on 17 December (3840×2160 at 100 KB gave 102,082 bytes; an unreachable limit gave the "could not get under" message; 1024×1024 at 500 KB gave 413,801 bytes) | Device test. Decide whether "100 KB" means 100,000 or 102,400 bytes |
+| As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB; 1 KB = 1,024 bytes) | Built, unit-tested, driven in a web browser on 17 December (3840×2160 at 100 KB gave 102,082 bytes; an unreachable limit gave the "could not get under" message; 1024×1024 at 500 KB gave 413,801 bytes) | Device test. Decided: "100 KB" means 102,400 bytes (FR-10) |
 | As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
 | As a user I can come back to a saved project | Built, tried on web | Device test |
@@ -76,6 +76,8 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 - FR-6: An AI result opens as a new project so the original stays.
 - FR-7: A photo sent for an AI edit is not stored by us after the result returns. Google's Gemini API keeps it for a limited time for misuse checks, and does not use it to improve its products only while the key's Google Cloud project has Cloud Billing on.
 - FR-8: Release 1 sign-in is Google, email and phone. Release 2 adds Apple.
+- FR-9: A user can report an offensive or harmful AI result inside the app (Google Play requires this). The report is text only (tool, reason, short note), never the photo, and is deleted with the account.
+- FR-10: A "KB" is 1,024 bytes, so "under 100 KB" means at most 102,400 bytes.
 
 ### Non-goals
 
