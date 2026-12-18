@@ -97,6 +97,7 @@ export async function saveProject(owner: string, id: string, update: ProjectUpda
         updatedAt: Date.now(),
         thumb: update.thumb === undefined ? record.meta.thumb : update.thumb,
         label: update.label ?? record.meta.label,
+        exportedAt: update.exportedAt ?? record.meta.exportedAt,
       },
     } satisfies ProjectRecord,
     key(owner, id),

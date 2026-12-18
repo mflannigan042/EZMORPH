@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { recentExports } from '@/features/projects/recents';
 import { deleteProject, listProjects } from '@/features/projects/store';
 import type { ProjectMeta } from '@/features/projects/types';
 import { useSession } from '@/lib/session';
@@ -54,6 +55,8 @@ export default function Projects() {
     refresh();
   };
 
+  const recent = projects ? recentExports(projects) : [];
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/editor'));
 
   return (
@@ -69,6 +72,35 @@ export default function Projects() {
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {error}
         </Text>
+      ) : null}
+
+      {recent.length > 0 ? (
+        <View style={styles.recent}>
+          <Text style={styles.recentTitle}>Recent exports</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.recentRow}>
+            {recent.map((p) => (
+              <Pressable
+                key={p.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+                onPress={() => open(p.id)}
+                style={styles.recentCard}>
+                <View style={styles.recentThumb}>
+                  {p.thumb ? (
+                    <Image source={{ uri: p.thumb }} style={styles.thumb} resizeMode="contain" />
+                  ) : (
+                    <Text style={styles.noThumb}>No preview</Text>
+                  )}
+                </View>
+                <Text style={styles.cardLabel} numberOfLines={1}>
+                  {p.label || 'Photo'}
+                </Text>
+                <Text style={styles.cardDate}>{when(p.exportedAt)}</Text>
+                <Text style={styles.editAgain}>Edit again</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       ) : null}
 
       <ScrollView contentContainerStyle={styles.grid}>
@@ -162,6 +194,26 @@ const styles = StyleSheet.create({
   cardLabel: { color: Colors.cream, fontWeight: '700', fontSize: 13, marginTop: Spacing.sm },
   cardDate: { color: Colors.muted, fontSize: 12, marginTop: 2 },
   confirm: { flexDirection: 'row', gap: Spacing.xs, marginTop: Spacing.sm },
+  recent: { paddingTop: Spacing.md, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  recentTitle: { ...Type.title, color: Colors.cream, fontSize: 16, paddingHorizontal: Spacing.lg },
+  recentRow: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xs },
+  recentCard: {
+    width: 120,
+    backgroundColor: Colors.panel,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    padding: Spacing.sm,
+  },
+  recentThumb: {
+    height: 90,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  editAgain: { color: Colors.ember, fontWeight: '700', fontSize: 13, marginTop: Spacing.xs },
   deleteBtn: { minHeight: 44, justifyContent: 'center' },
   deleteText: { color: Colors.danger, fontWeight: '700', fontSize: 13 },
 });

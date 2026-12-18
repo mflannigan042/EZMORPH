@@ -94,6 +94,7 @@ export async function saveProject(owner: string, id: string, update: ProjectUpda
       updatedAt: Date.now(),
       thumb: update.thumb === undefined ? current.meta.thumb : update.thumb,
       label: update.label ?? current.meta.label,
+      exportedAt: update.exportedAt ?? current.meta.exportedAt,
     },
   });
 }

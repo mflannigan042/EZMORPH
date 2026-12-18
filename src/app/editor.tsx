@@ -296,6 +296,13 @@ export default function Editor() {
   const doc = history.value;
   const edit = history.update;
   const { undo, redo, reset } = history;
+  const [confirmReset, setConfirmReset] = useState(false);
+  const isOriginal = JSON.stringify(doc) === JSON.stringify(START);
+  /** Puts every edit back to the starting values (the photo stays). One undoable step. */
+  const resetEdits = () => {
+    setConfirmReset(false);
+    edit(START, 'reset');
+  };
   const [tab, setTab] = useState<Tab>('size');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
@@ -394,6 +401,11 @@ export default function Editor() {
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
+  /** Remembers the export so the Projects screen can list it under Recent exports. */
+  const markExported = () => {
+    if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: Date.now() }).catch(() => {});
+  };
+
   /** Render the edit again at the preset's exact pixel size, then save and share it. */
   const exportPhoto = async () => {
     if (!image || exporting) return;
@@ -457,6 +469,7 @@ export default function Editor() {
           });
         }
         const result = await saveAndShareMany(items, format);
+        markExported();
         const note = `${fmt.label}, ${formatBytes(total)} in all.`;
         setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
         return;
@@ -468,6 +481,7 @@ export default function Editor() {
       if (!full) throw new Error('Rendering failed');
       const base64 = encode(full);
       const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.${fmt.ext}`, format);
+      markExported();
       const note = `${fmt.label}, ${describeExport(info)}`;
       setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
     } catch {
@@ -753,6 +767,14 @@ export default function Editor() {
         </View>
       </View>
 
+      {confirmReset && !isOriginal ? (
+        <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
+          <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
+          <Chip label="Reset" selected onPress={resetEdits} />
+          <Chip label="Keep" selected={false} onPress={() => setConfirmReset(false)} />
+        </View>
+      ) : null}
+
       <View style={styles.meta}>
         <Text style={styles.metaName}>{preset.name}</Text>
         <Text style={styles.metaDims}>
@@ -761,6 +783,16 @@ export default function Editor() {
           {slides > 1 ? ' each' : ''}
         </Text>
         {projectId ? <Text style={styles.metaDims}>· Saved on this device</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Reset all edits"
+          accessibilityState={{ disabled: isOriginal }}
+          disabled={isOriginal}
+          hitSlop={14}
+          onPress={() => setConfirmReset(true)}
+          style={isOriginal ? styles.iconBtnOff : undefined}>
+          <Text style={styles.resetLink}>Reset</Text>
+        </Pressable>
       </View>
 
       <View style={styles.stage} onLayout={onLayout}>
@@ -1553,6 +1585,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
   },
+  resetConfirm: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xs,
+  },
+  resetText: { color: Colors.cream, fontSize: 13, flexShrink: 1 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   iconBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.sm },
   iconBtnOff: { opacity: 0.35 },
@@ -1561,7 +1602,8 @@ const styles = StyleSheet.create({
   times: { color: Colors.muted, fontSize: 18, paddingBottom: 12 },
   hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  meta: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm, paddingBottom: Spacing.xs },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm, paddingBottom: Spacing.xs },
+  resetLink: { color: Colors.cream, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   metaName: { color: Colors.cream, fontWeight: '700', fontSize: 13 },
   metaDims: { color: Colors.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 240 },
