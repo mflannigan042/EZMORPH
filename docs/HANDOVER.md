@@ -6,7 +6,7 @@ Last updated: 17 December 2026.
 
 ## Latest
 
-- `docs/PRD.md` is the main PRD from now on (the decision record: goals, plans, flow, build status, requirements). A copy of the teardown PRD had overwritten it and another sat in the repo root; the decision record is restored, the root copy is removed, and `docs/teardown/PRD.md` stays as research only.
+- `docs/teardown/PRD.md` is the main PRD from now on. Part A is the 90-line decision record (goals, plans, flow, build status, requirements), which wins over Part B, the Instasize teardown research. `docs/PRD.md` and the stray root `PRD.md` are deleted; `CLAUDE.md` points at the new file.
 - The AI tools pull request (15) is merged into `main`. They still have not run against a real Gemini key.
 - `docs/teardown/PRD.md` now uses EZMorph's real plans (Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150) and entitlement `pro`. It also holds the release goals, non-goals, access and billing requirements (AB-1 to AB-8), build status and open questions from the product requirements.
 - Added `docs/teardown/` (PRD, notes, manifest, appendix) from the Instasize teardown. It opens with a table of where it differs from EZMorph's real rules. PR #17 (40 more sizes, under-N-KB export) is merged.
