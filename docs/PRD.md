@@ -2,6 +2,8 @@
 
 Written on 14 December 2026 from `CLAUDE.md`, the README and the code. It records decisions already made. Where it disagrees with `CLAUDE.md`, `CLAUDE.md` wins and this file gets fixed.
 
+The competitor research behind it (Instasize teardown, reviews, weaknesses, Play Store launch plan) is in [`teardown/PRD.md`](teardown/PRD.md).
+
 ## Overview
 
 EZMorph fits a photo to a social feed without cropping it, then styles it with borders, filters, text, stickers and AI tools. One Expo codebase builds the web, Android and iPhone apps.
