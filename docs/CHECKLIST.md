@@ -1,0 +1,38 @@
+# Checklists
+
+## Before every commit
+
+- [ ] `npm run typecheck`
+- [ ] `npx expo lint`
+- [ ] `npm test`
+- [ ] When `functions/` changed: `npm --prefix functions run build` and `npm --prefix functions test`
+- [ ] No secrets or personal data in the diff (this repository is public)
+
+## Before release 1
+
+### Product
+- [ ] Onboarding, sign-in, paywall and editor work in that order on web and Android
+- [ ] No way into the editor without `pro`
+- [ ] Each plan buys, unlocks, cancels and refunds correctly
+- [ ] AI allowances stop at 60, 30 and 5, and a failed edit is given back
+- [ ] Export sizes match the presets exactly
+- [ ] Account deletion removes the account and cancels the web subscription
+- [ ] No "Preview build" or "Test mode" note on anything that is live
+
+### Screens
+- [ ] Loading, empty and error states on every screen
+- [ ] Phone, tablet and desktop widths
+- [ ] Contrast, keyboard access, screen reader labels, reduced motion
+- [ ] No console errors
+
+### Legal and trust
+- [ ] Terms, Privacy, Support and Delete account open signed out
+- [ ] Privacy text matches what the app does
+- [ ] Sticker art, fonts and marketing images are original or licensed
+
+### Ship
+- [ ] Firestore rules deployed
+- [ ] Stripe live keys, prices and webhook set
+- [ ] `ezmorph.app` serves over HTTPS
+- [ ] Error reporting or a way to see function logs after launch
+- [ ] Google Play data safety form and listing complete

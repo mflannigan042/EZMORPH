@@ -49,11 +49,13 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    npx firebase-tools login --no-localhost
    npx firebase-tools functions:secrets:set STRIPE_SECRET_KEY
    npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET
+   npx firebase-tools functions:secrets:set GEMINI_API_KEY
    npx firebase-tools deploy --only functions,firestore
    ```
 
    - `STRIPE_SECRET_KEY`: paste the **test** secret key (Stripe Dashboard → Developers → API keys, starts with `sk_test_`).
    - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`).
+   - `GEMINI_API_KEY`: a Google AI Studio key (aistudio.google.com/apikey) from a project with **billing turned on** (paid tier). The AI edit function reads it; without it AI edits fail and aren't counted. The image model is `AI_MODEL` (default `gemini-nano-banana-3`); change it at deploy time if Google renames it.
    - Each prompt hides what you paste. Keys never go in the repo or in chat.
 4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: the web app's domains must be listed. Add `ezmorph.app` and `www.ezmorph.app` (the defaults already cover `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`).
 

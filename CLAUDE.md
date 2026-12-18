@@ -3,12 +3,20 @@
 Photo resize and editing app for iPhone, Android and web, built from one Expo codebase.
 Slogan: "Easy Editing. Extraordinary Results." Read AGENTS.md for Expo rules (SDK 58).
 
+Start with `docs/HANDOVER.md` and `docs/CONSTRAINTS.md`. Plan and status: `docs/PRD.md`, `docs/ROADMAP.md`, `docs/CHECKLIST.md`. Also `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/ENV.template.md`, `docs/brand/`. Update HANDOVER after a change.
+
+## Release plan
+
+- **Release 1 (launch): web app + Google Play (Android).** AI tools ship in it. Nothing in release 1 may depend on an Apple Developer account.
+- **Release 2 (later, when the Apple Developer account is paid for): iPhone.** Sign in with Apple (iOS and web), the App Store build, RevenueCat for Apple purchases, and revoking the Apple token on account deletion all wait for it. The iOS code stays in the repo; don't remove it.
+- Android purchases go through Google Play Billing with RevenueCat; they must write the same Firestore `entitlements/{uid}` (`pro`, `plan`, `status`) that Stripe does, because Cloud Functions (AI edits) read it.
+
 ## Product rules (from the PRD)
 
 - No free tier and no guest mode on any platform, including web. Flow: onboarding -> sign-in -> paywall -> editor.
 - Plans: Monthly $9.99 with a 3-day free trial, Yearly $80, Lifetime $150 (offered everywhere). One RevenueCat entitlement: `pro`. Check the entitlement, never product IDs.
-- Sign-in: Apple, Google, email, phone (Firebase Auth). Sign in with Apple is required on iOS because Google is offered.
-- AI tools (AI Expand, background swap, object removal) ship at launch via Gemini image models called from Cloud Functions. Monthly allowance: 60 AI edits (30 on Lifetime, 5 during the trial), counted server-side.
+- Sign-in: Google, email, phone (Firebase Auth) in release 1. Apple sign-in is added with the iPhone app in release 2 (App Store rules require it on iOS because Google is offered).
+- AI tools (AI Expand, background swap, object removal) ship at launch via Gemini image models called from the `aiEdit` Cloud Function (`functions/src/ai.ts`, rules in `aiRules.ts`). Monthly allowance: 60 AI edits (30 on Lifetime, 5 during the trial), counted server-side in Firestore `aiUsage/{uid}`; a failed edit is refunded. The app talks to it through `src/features/ai/`. The AI result opens as a new project so the original stays.
 - Launch market: US only, English.
 - Everything is original: never copy Instasize names, screens, copy or assets.
 - The Privacy Policy promises: ordinary editing stays on the device; photos sent for AI edits are used only for that edit and never stored after the result returns; no ad trackers; no selling data. Keep new features consistent with `src/content/legal.ts` (or update it and `LEGAL_UPDATED` in `src/constants/legal.ts`).

@@ -1,5 +1,13 @@
 import Slider from '@react-native-community/slider';
-import { ImageFormat, drawAsImage, useFonts, useImage, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import {
+  Image as SkiaImage,
+  ImageFormat,
+  drawAsImage,
+  useFonts,
+  useImage,
+  type SkImage,
+  type SkTypefaceFontProvider,
+} from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +53,10 @@ import {
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { useHistory } from '@/features/editor/useHistory';
+import { closestAspect, getAiUsage, runAiEdit, type AiOp, type AiUsage } from '@/features/ai';
+import { aiResultUri } from '@/features/ai/resultUri';
 import { createProject, loadProject, saveProject } from '@/features/projects/store';
+import { AccountError } from '@/lib/account';
 import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
@@ -126,6 +137,28 @@ const START: Doc = {
   slides: 1,
 };
 
+const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: string; placeholder: string } }[] = [
+  {
+    id: 'expand',
+    label: 'AI Expand',
+    blurb: 'Fills the whole frame by continuing your photo past its edges, instead of using a border.',
+  },
+  {
+    id: 'background',
+    label: 'Swap background',
+    blurb: 'Keeps the people and objects and puts them in a new setting.',
+    field: { label: 'New background', placeholder: 'A sunny beach at sunset' },
+  },
+  {
+    id: 'remove',
+    label: 'Remove object',
+    blurb: 'Erases something from the photo and fills in the space.',
+    field: { label: 'What should be removed?', placeholder: 'The red car on the left' },
+  },
+];
+/** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
+const AI_SEND_PX = 2048;
+
 const SLIDE_COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 /** Autosave waits this long after the last change. */
 const SAVE_DELAY_MS = 600;
@@ -181,6 +214,10 @@ export default function Editor() {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [aiOp, setAiOp] = useState<AiOp>('expand');
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
 
   const fonts = useFonts(FONT_SOURCES);
   const { adj, layers } = doc;
@@ -375,10 +412,8 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, params.project]);
 
-  const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    const uri = !result.canceled ? result.assets?.[0]?.uri : undefined;
-    if (!uri) return;
+  /** Starts a new project from a photo, keeping the style chosen so far. */
+  const openPhoto = async (uri: string) => {
     flushSave();
     setStatus(null);
     setStaleImage(image);
@@ -398,6 +433,54 @@ export default function Editor() {
       setProjectId(null);
       setSource(uri);
       setStatus('This photo couldn’t be saved as a project, but you can still edit and export it.');
+    }
+  };
+
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const uri = !result.canceled ? result.assets?.[0]?.uri : undefined;
+    if (uri) await openPhoto(uri);
+  };
+
+  // ---- AI tools ----
+
+  useEffect(() => {
+    if (tab !== 'ai') return;
+    getAiUsage()
+      .then(setAiUsage)
+      .catch(() => setAiUsage(null));
+  }, [tab]);
+
+  /** Sends the photo to the AI. The result opens as a new project, so the original stays in Projects. */
+  const runAi = async () => {
+    if (!image || aiBusy) return;
+    const text = aiText.trim();
+    if (aiOp !== 'expand' && !text) {
+      setStatus('Describe what you want first.');
+      return;
+    }
+    setAiBusy(true);
+    setStatus(null);
+    try {
+      const k = Math.min(1, AI_SEND_PX / Math.max(image.width(), image.height()));
+      const w = Math.max(1, Math.round(image.width() * k));
+      const h = Math.max(1, Math.round(image.height() * k));
+      const small = await drawAsImage(<SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill" />, {
+        width: w,
+        height: h,
+      });
+      if (!small) throw new Error('Rendering failed');
+      const aspect = aiOp === 'expand' ? closestAspect(fullW, preset.height) : closestAspect(image.width(), image.height());
+      const result = await runAiEdit({ op: aiOp, image: small.encodeToBase64(ImageFormat.JPEG, 90), aspect, prompt: text });
+      setAiUsage({ used: result.used, limit: result.limit });
+      await openPhoto(await aiResultUri(result.image, result.mimeType));
+      // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      setStatus('Done. Your original photo is still in Projects.');
+    } catch (err) {
+      setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
+    } finally {
+      setAiBusy(false);
     }
   };
 
@@ -788,9 +871,37 @@ export default function Editor() {
         {tab === 'ai' && (
           <>
             <Label>AI tools</Label>
-            <Text style={styles.aiText}>
-              AI Expand, background swap, object removal and cutouts arrive in the AI step of the build. Each paid plan
-              will include 60 AI edits a month (30 on Lifetime).
+            <View style={styles.row}>
+              {AI_TOOLS.map((t) => (
+                <Chip key={t.id} label={t.label} selected={aiOp === t.id} onPress={() => setAiOp(t.id)} />
+              ))}
+            </View>
+            <Text style={styles.aiText}>{AI_TOOLS.find((t) => t.id === aiOp)?.blurb}</Text>
+            {aiOp === 'expand' && (
+              <Text style={styles.hint}>Expands to the {label} shape you picked on the Size tab.</Text>
+            )}
+            {AI_TOOLS.find((t) => t.id === aiOp)?.field && (
+              <>
+                <Label>{AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}</Label>
+                <TextInput
+                  value={aiText}
+                  onChangeText={setAiText}
+                  placeholder={AI_TOOLS.find((t) => t.id === aiOp)?.field?.placeholder}
+                  placeholderTextColor={Colors.muted}
+                  maxLength={200}
+                  style={styles.input}
+                  accessibilityLabel={AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}
+                />
+              </>
+            )}
+            <Button
+              label={aiBusy ? 'Working… this can take a minute' : 'Apply with AI'}
+              onPress={runAi}
+              disabled={!image || aiBusy}
+            />
+            <Text style={styles.hint}>
+              {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
+              Your photo is sent to our AI partner for this edit only and isn’t kept. A failed edit isn’t counted.
             </Text>
           </>
         )}

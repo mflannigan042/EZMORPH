@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LegalLinks } from '@/components/legal';
 import { Button, Label, PreviewNote, Screen } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { getAiUsage, type AiUsage } from '@/features/ai';
 import { billing, type Entitlement } from '@/lib/billing';
 import { useSession } from '@/lib/session';
 
@@ -31,6 +32,13 @@ export default function Settings() {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<AiUsage | null>(null);
+
+  useEffect(() => {
+    getAiUsage()
+      .then(setUsage)
+      .catch(() => setUsage(null));
+  }, []);
 
   const manage = async () => {
     setError(null);
@@ -62,7 +70,7 @@ export default function Settings() {
           {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
         </Text>
         <Text style={styles.sub}>{planDetail(entitlement)}</Text>
-        <Text style={styles.sub}>AI edits this month: 0 of 60</Text>
+        {usage ? <Text style={styles.sub}>AI edits this month: {usage.used} of {usage.limit}</Text> : null}
       </View>
 
       {billing.canManage(entitlement) && (
@@ -78,10 +86,9 @@ export default function Settings() {
       <Button label="Sign out" variant="secondary" onPress={signOut} />
       <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
       <LegalLinks />
-      <PreviewNote>
-        Preview build: AI usage connects in a later step.
-        {billing.isPreview ? ' Plans on phones connect to RevenueCat once the store accounts exist.' : ''}
-      </PreviewNote>
+      {billing.isPreview ? (
+        <PreviewNote>Preview build: plans on phones connect to the store once the store accounts exist.</PreviewNote>
+      ) : null}
     </Screen>
   );
 }
