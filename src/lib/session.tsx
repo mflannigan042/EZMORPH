@@ -12,7 +12,7 @@ import { readLocal, writeLocal } from '@/lib/storage';
  * - `user` comes from Firebase Auth (JS SDK on web, React Native Firebase on phones).
  * - `entitlement` comes from the billing service. On web it is the
  *   Firestore entitlements/{uid} document that Cloud Functions keep in step
- *   with Stripe. On iOS and Android it is a PREVIEW STUB until RevenueCat.
+ *   with Stripe. On iOS and Android it is the RevenueCat `pro` entitlement.
  */
 type Session = {
   ready: boolean;
@@ -21,9 +21,9 @@ type Session = {
   entitlement: Entitlement;
   isPro: boolean;
   completeOnboarding: () => void;
-  /** Starts a purchase. On web this navigates away to Stripe Checkout. */
-  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked'>;
-  /** Opens the Stripe Customer Portal (web subscriptions only). */
+  /** Starts a purchase. On web this navigates away to Stripe Checkout; on phones the store's sheet opens. */
+  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  /** Opens where the plan is managed: the Stripe Customer Portal (web) or Google Play (Android). */
   manageSubscription: () => Promise<void>;
   /** Looks for a purchase this account already owns. Never charges. */
   restorePurchases: () => Promise<'restored' | 'none'>;

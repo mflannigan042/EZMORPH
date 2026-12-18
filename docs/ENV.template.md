@@ -9,6 +9,8 @@ Names and purposes only. Never put a real value in this file.
 | `STRIPE_SECRET_KEY` | Stripe API calls | Stripe Dashboard, Developers, API keys |
 | `STRIPE_WEBHOOK_SECRET` | Checking webhook signatures | Stripe Dashboard, the webhook endpoint |
 | `GEMINI_API_KEY` | AI edits | aistudio.google.com/apikey, on a project with billing |
+| `REVENUECAT_API_KEY` | Reading a customer's Google Play purchases (REST API v1 secret key) | RevenueCat, Project settings, API keys |
+| `REVENUECAT_WEBHOOK_AUTH` | Checking the RevenueCat webhook is really RevenueCat | A long random string you choose; paste the same value into the webhook's Authorization header in RevenueCat |
 
 ## Deploy settings (not secret)
 
@@ -24,6 +26,8 @@ Both are off when empty. A Sentry DSN and a PostHog project key are not secrets.
 | Name | For |
 | --- | --- |
 | `EXPO_PUBLIC_SENTRY_DSN` | Crash and error reports (Sentry) |
+| `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | Google Play purchases through RevenueCat (public SDK key, `goog_…`). A release build without it sells nothing |
+| `EXPO_PUBLIC_REVENUECAT_IOS_KEY` | Release 2: App Store purchases (public SDK key, `appl_…`) |
 | `EXPO_PUBLIC_POSTHOG_KEY` | Usage statistics (PostHog EU), behind the consent prompt |
 | `EXPO_PUBLIC_POSTHOG_HOST` | Optional. Defaults to `https://eu.i.posthog.com` |
 | `SENTRY_AUTH_TOKEN` | Secret, for uploading source maps (`npm run export:web:release`, and an EAS variable for Android builds). Never commit it |

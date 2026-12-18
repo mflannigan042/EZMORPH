@@ -33,6 +33,7 @@
 ### Ship
 - [ ] Firestore rules deployed
 - [ ] Stripe live keys, prices and webhook set
+- [ ] Play products, RevenueCat entitlement `pro`, offering, keys and webhook set (`docs/android-billing.md`), and a test purchase, cancel and restore done on a phone
 - [ ] `ezmorph.app` serves over HTTPS
 - [ ] Error reporting or a way to see function logs after launch. Built (Sentry, `docs/monitoring.md`); open until the DSN is set in the real builds, source maps are uploaded and an alert exists
 - [ ] Google Play data safety form and listing complete

@@ -14,6 +14,11 @@ export const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY');
 /** Signing secret (whsec_…) of the Stripe webhook endpoint that calls `stripeWebhook`. */
 export const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET');
 
+/** RevenueCat secret API key (REST API v1, starts with sk_), used to read a customer's current purchases. */
+export const REVENUECAT_API_KEY = defineSecret('REVENUECAT_API_KEY');
+/** The value of the Authorization header that the RevenueCat webhook sends to `revenuecatWebhook`. */
+export const REVENUECAT_WEBHOOK_AUTH = defineSecret('REVENUECAT_WEBHOOK_AUTH');
+
 /**
  * Web origins that Checkout and the Customer Portal may send people back to.
  * A comma-separated list; set at deploy time (see functions/.env).

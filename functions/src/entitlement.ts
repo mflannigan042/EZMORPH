@@ -10,7 +10,7 @@ export type Entitlement = {
   pro: boolean;
   plan: PlanId | null;
   status: string | null;
-  source: 'stripe';
+  source: 'stripe' | 'play_store' | 'app_store';
   renewsAt: number | null;
   endsAt: number | null;
   trialEndsAt: number | null;

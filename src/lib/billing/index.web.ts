@@ -5,6 +5,7 @@ import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web
 
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
 
+export * from './errors';
 export * from './types';
 
 const db = getFirestore(firebaseApp);
@@ -27,7 +28,8 @@ function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
     pro: data.pro === true,
     plan: (data.plan as PlanId | null) ?? null,
     status: (data.status as string | null) ?? null,
-    source: 'stripe',
+    // Stripe wrote every document before Google Play existed, so a missing source means Stripe.
+    source: data.source === 'play_store' || data.source === 'app_store' ? data.source : 'stripe',
     renewsAt: num(data.renewsAt),
     endsAt: num(data.endsAt),
     trialEndsAt: num(data.trialEndsAt),

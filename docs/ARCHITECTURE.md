@@ -17,7 +17,7 @@
 | `src/features/projects/` | Saved projects (IndexedDB on web, files on phones) |
 | `src/features/ai/` | App side of the AI tools |
 | `src/lib/auth/` | Sign-in. `index.web.ts` is the Firebase JS SDK, `index.ts` is React Native Firebase |
-| `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is the phone stub |
+| `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is RevenueCat (Google Play on Android), `copy.ts` is the paywall wording |
 | `src/lib/session.tsx` | Onboarding, user and Pro state |
 | `src/lib/network/` | Offline state. `index.ts` uses NetInfo, `index.web.ts` the browser events |
 | `src/lib/monitoring/` | Sentry error reporting and the scrubbing of reports |

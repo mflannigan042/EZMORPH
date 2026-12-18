@@ -29,7 +29,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Test web checkout end to end on the deployed site
 - [ ] Deploy the web app to `ezmorph.app`
 - [ ] Owner: Google Play developer account and RevenueCat account
-- [ ] Replace the Android billing stub with RevenueCat, writing `entitlements/{uid}`
+- [x] Replace the Android billing stub with RevenueCat, writing `entitlements/{uid}` (code done; Play products, RevenueCat project, keys, deploy and a phone test are owner steps in [android-billing.md](android-billing.md))
 - [ ] Android development build, then test sign-in, editor, export and projects on a real phone
 - [ ] Owner: lawyer review of Terms and Privacy (auto-renewal and cancellation rules, Stripe as seller of record, using a personal name instead of an LLC)
 - [ ] Owner: make sure `support@ezmorph.app` is a working mailbox
