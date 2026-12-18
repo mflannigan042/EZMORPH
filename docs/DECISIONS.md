@@ -15,3 +15,5 @@ Add a row when a choice is made that someone might later undo by mistake.
 | Firebase Android BoM pinned to 34.19.0 | BoM 35 doesn't compile with the Kotlin version Expo SDK 58 uses |
 | `web.output` is `single` | Static rendering would run Skia without CanvasKit |
 | Dark theme only | One brand look on every platform |
+| Preset sizes carry a `source` link and are not `checked` until someone verifies them | A wrong platform size would be published as fact |
+| "Under N KB" export lowers quality only (92 down to 40) and never shrinks the picture | The output keeps the exact pixel size the user chose; if it can't fit, the app says so |
