@@ -13,7 +13,10 @@ import {
   readDefaultFormat,
   writeDefaultFormat,
 } from '@/features/settings/localData';
+import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics';
 import { billing, type Entitlement } from '@/lib/billing';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
 const IS_WEB = Platform.OS === 'web';
@@ -52,6 +55,7 @@ export default function Settings() {
   const [cleared, setCleared] = useState<string | null>(null);
   const [clearError, setClearError] = useState<string | null>(null);
   const owner = user?.id ?? null;
+  const analyticsConsent = useAnalyticsConsent();
 
   useEffect(() => {
     getAiUsage()
@@ -73,6 +77,10 @@ export default function Settings() {
 
   const restore = async () => {
     setRestoreNote(null);
+    if (isOffline()) {
+      setRestoreNote({ text: offlineMessage('restore'), error: true });
+      return;
+    }
     setRestoring(true);
     try {
       const result = await restorePurchases();
@@ -84,7 +92,8 @@ export default function Settings() {
               error: false,
             },
       );
-    } catch {
+    } catch (err) {
+      reportError(err, 'billing', { step: 'restore' });
       setRestoreNote({ text: 'Couldn’t check your purchases. Check your connection and try again.', error: true });
     } finally {
       setRestoring(false);
@@ -114,10 +123,15 @@ export default function Settings() {
 
   const manage = async () => {
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('manage'));
+      return;
+    }
     setOpening(true);
     try {
       await manageSubscription();
-    } catch {
+    } catch (err) {
+      reportError(err, 'billing', { step: 'manage' });
       setError('Couldn’t open subscription settings. Please try again.');
       setOpening(false);
     }
@@ -182,6 +196,20 @@ export default function Settings() {
           New edits start with this format. You can still change it for any export in the Size tab.
         </Text>
       </View>
+
+      {analyticsAvailable && (
+        <View style={styles.card}>
+          <Label>Usage statistics</Label>
+          <ChipRow>
+            <Chip label="Allow" selected={analyticsConsent === 'granted'} onPress={() => setAnalyticsConsent('granted')} />
+            <Chip label="Don’t allow" selected={analyticsConsent === 'denied'} onPress={() => setAnalyticsConsent('denied')} />
+          </ChipRow>
+          <Text style={styles.sub}>
+            Anonymous counts of which tools get used, like how many exports finish. Never your photos, and never tied to your
+            account. Crash reports are separate and always on; they hold no photos or personal details.
+          </Text>
+        </View>
+      )}
 
       <View style={styles.card}>
         <Label>Data on this device</Label>

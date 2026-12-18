@@ -132,6 +132,8 @@ export const PRIVACY: LegalBlock[] = [
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',
+      'Crash and error reports: when the app hits an error, it sends the error details, the app version, your device or browser type and a random account ID to our error-reporting provider, so we can fix the problem. A report never includes your photos, email address or phone number.',
+      'Usage statistics, only if you allow them: anonymous counts of actions, such as an export finishing or an AI edit succeeding, with the tool, the size preset, the file format, the app version and your platform. They use a random ID that is not linked to your account, and never include photos, names or contact details. We turn off location lookup from your IP address. You can allow or stop them anytime in Settings; if you say no, nothing is sent.',
       'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse.',
     ],
   },
@@ -147,6 +149,7 @@ export const PRIVACY: LegalBlock[] = [
       'to create and secure your account and let you sign in;',
       'to provide Pro, process purchases and trials, and apply your AI edit allowance;',
       'to answer your support requests;',
+      'to find and fix errors, and, only if you allow it, to understand which features get used;',
       'to prevent fraud and abuse, and to meet legal and tax obligations.',
     ],
   },
@@ -159,6 +162,8 @@ export const PRIVACY: LegalBlock[] = [
       'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits.',
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
+      'Sentry (Functional Software, Inc.): crash and error reports.',
+      'PostHog (its EU cloud, in Germany): usage statistics, only if you allow them.',
     ],
   },
   {
@@ -169,7 +174,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'How long we keep it',
     paragraphs: [
-      'We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
+      'We keep crash reports and usage statistics only as long as we need them to fix problems and see how the app is used; they hold no account details beyond a random ID. We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
     ],
   },
   {

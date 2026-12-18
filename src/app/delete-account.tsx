@@ -9,6 +9,8 @@ import { SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { deleteAllProjects } from '@/features/projects/store';
 import { AccountError, deleteAccount } from '@/lib/account';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
 const CONFIRM_WORD = 'DELETE';
@@ -30,6 +32,10 @@ export default function DeleteAccount() {
 
   const onDelete = async () => {
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('account'));
+      return;
+    }
     setBusy(true);
     const uid = user?.id;
     try {
@@ -38,6 +44,7 @@ export default function DeleteAccount() {
       if (uid) await deleteAllProjects(uid).catch(() => {});
       setDeleted(true);
     } catch (err) {
+      if (!(err instanceof AccountError)) reportError(err, 'auth', { step: 'delete-account' });
       setError(err instanceof AccountError ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);

@@ -51,6 +51,9 @@ export function toUsE164(input: string): string | null {
   return null;
 }
 
+/** The message for an error we have no specific text for. Seeing it means something unexpected happened. */
+export const AUTH_FALLBACK_MESSAGE = 'Something went wrong signing in. Please try again.';
+
 /** Plain-language message for an auth error, or null when nothing should be shown. */
 export function authErrorMessage(error: unknown): string | null {
   const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : '';
@@ -86,6 +89,6 @@ export function authErrorMessage(error: unknown): string | null {
     case 'auth/network-request-failed':
       return 'Couldn’t reach the server. Check your connection and try again.';
     default:
-      return 'Something went wrong signing in. Please try again.';
+      return AUTH_FALLBACK_MESSAGE;
   }
 }
