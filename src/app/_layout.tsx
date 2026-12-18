@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
 import { SessionProvider, useSession } from '@/lib/session';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -33,6 +34,7 @@ const navTheme = {
 function AppStack() {
   const { ready, hasOnboarded, user, isPro } = useSession();
   const signedIn = user !== null;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -42,7 +44,13 @@ function AppStack() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.ink } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.ink },
+        // No sliding or fading between screens for people who asked for less motion.
+        animation: reduceMotion ? 'none' : 'default',
+      }}>
       <Stack.Screen name="index" />
       {/* Public pages: reachable signed in or out (app stores, Stripe and Google link to them). */}
       <Stack.Screen name="terms" />

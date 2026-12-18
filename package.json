@@ -55,7 +55,7 @@
     "typecheck": "tsc --noEmit",
     "setup-skia-web": "setup-skia-web public",
     "postinstall": "setup-skia-web public",
-    "export:web": "expo export --platform web",
+    "export:web": "expo export --platform web && node scripts/seo-pages.mjs",
     "test": "node --test \"src/**/*.test.ts\""
   },
   "private": true

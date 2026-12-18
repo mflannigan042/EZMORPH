@@ -7,6 +7,7 @@ import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
 import { useSession } from '@/lib/session';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -35,6 +36,7 @@ export default function Paywall() {
   const [plan, setPlan] = useState<PlanId>('monthly');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   const [restoring, setRestoring] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { purchase, restorePurchases, signOut } = useSession();
@@ -86,7 +88,7 @@ export default function Paywall() {
     return (
       <Screen style={styles.confirm}>
         <Wordmark />
-        <ActivityIndicator color={Colors.emberHot} size="large" />
+        <ActivityIndicator color={Colors.emberHot} size="large" animating={!reduceMotion} hidesWhenStopped={false} />
         <Text style={styles.title}>Confirming your purchase…</Text>
         <Text style={styles.confirmNote}>
           {slow
@@ -119,6 +121,7 @@ export default function Paywall() {
               key={p.id}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
+              aria-checked={on}
               disabled={busy}
               onPress={() => setPlan(p.id)}
               style={[styles.plan, on && styles.planOn]}>
@@ -219,7 +222,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
-  planOn: { borderColor: Colors.emberHot, backgroundColor: '#1F2420' },
+  planOn: { borderColor: Colors.emberHot, backgroundColor: Colors.planSelected },
   planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   planNote: { color: Colors.muted, fontSize: 13 },
   badge: {

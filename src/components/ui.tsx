@@ -29,7 +29,11 @@ export function Screen({
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const inner = <View style={[styles.inner, style]}>{children}</View>;
+  const inner = (
+    <View role="main" style={[styles.inner, style]}>
+      {children}
+    </View>
+  );
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
       {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{inner}</ScrollView> : inner}
@@ -41,7 +45,7 @@ export function Screen({
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <View style={styles.wordmark} accessibilityRole="header" accessibilityLabel="EZMorph">
-      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" />
+      <Image source={logoMark} aria-hidden style={{ width: size * 1.25, height: size }} contentFit="contain" />
       <Text style={[styles.word, { fontSize: size }]}>
         <Text style={{ color: Colors.emberHot }}>EZ</Text>Morph
       </Text>
@@ -50,7 +54,7 @@ export function Wordmark({ size = 22 }: { size?: number }) {
 }
 
 export function LogoMark({ size = 96 }: { size?: number }) {
-  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" />;
+  return <Image source={logoMark} aria-hidden style={{ width: size * 1.25, height: size }} contentFit="contain" />;
 }
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
@@ -99,6 +103,8 @@ export function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      // react-native-web drops accessibilityState, so say "pressed" in ARIA for browsers and screen readers.
+      {...(Platform.OS === 'web' ? ({ 'aria-pressed': selected } as object) : null)}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
       <Text style={[styles.chipText, selected && { color: Colors.cream }]}>{label}</Text>
@@ -168,6 +174,7 @@ const styles = StyleSheet.create({
   buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
   chip: {
     minHeight: 44,
+    minWidth: 44,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
@@ -177,7 +184,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipSelected: { borderColor: Colors.ember, backgroundColor: '#2A2A22' },
+  chipSelected: { borderColor: Colors.ember, backgroundColor: Colors.selected },
   chipText: { color: Colors.muted, fontSize: 13, fontWeight: '700' },
   chipSub: { color: Colors.muted, fontSize: 10, marginTop: 2, fontVariant: ['tabular-nums'] },
   label: { ...Type.label, color: Colors.muted, textTransform: 'uppercase', marginBottom: Spacing.sm },

@@ -126,5 +126,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   sep: { color: Colors.muted },
-  footerLink: { ...Type.small, color: Colors.muted, textDecorationLine: 'underline', paddingVertical: 6 },
+  // 44 px tall so a thumb can hit it (the tap area is the whole box, not just the letters).
+  footerLink: { ...Type.small, color: Colors.muted, textDecorationLine: 'underline', minHeight: 44, minWidth: 44, textAlign: 'center', lineHeight: 44, paddingHorizontal: Spacing.xs },
 });

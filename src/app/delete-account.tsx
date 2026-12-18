@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { LegalLinks } from '@/components/legal';
+import { PageHead } from '@/components/PageHead';
 import { Button, Screen, Wordmark } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -46,6 +47,7 @@ export default function DeleteAccount() {
   if (deleted) {
     return (
       <Screen style={styles.wrap}>
+        <PageHead path="/delete-account" />
         <Wordmark />
         <Text style={styles.title}>Your account is deleted</Text>
         <Text style={styles.body}>
@@ -62,6 +64,7 @@ export default function DeleteAccount() {
 
   return (
     <Screen scroll style={styles.wrap}>
+      <PageHead path="/delete-account" />
       <View style={styles.top}>
         <Wordmark size={20} />
         <Button label="Close" variant="ghost" onPress={close} />
@@ -170,7 +173,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.edge,
     backgroundColor: Colors.panel,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,

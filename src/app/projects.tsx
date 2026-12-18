@@ -60,7 +60,7 @@ export default function Projects() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/editor'));
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView role="main" style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.head}>
         <Text style={styles.title}>Projects</Text>
         <Button label="Back to editor" variant="ghost" onPress={back} />
