@@ -264,7 +264,7 @@ These IDs are Part B's feature IDs. Part A has its own FR-1 to FR-12 (access, bi
 | FR-15 | Purchases | RevenueCat entitlement `pro` (the app checks the entitlement, never a product ID); store billing on Android/iOS, Stripe on web; restore purchases; clear cancel link. | C (flagged) | Section 10 and 14. |
 | FR-16 | Settings | Built: account, plan, AI edits used, manage subscription, default export format, delete local data, restore purchases (phones), sign out, delete account. No strip-metadata toggle: exports never carry metadata. Restore purchases becomes real with RevenueCat. | S | |
 | FR-17 | Size pages | Not in release 1. The size picker in the editor (12 tabs) does this job in the app. Public pages ("Instagram post size", "compress to 100 KB") need a separate static site, because the app is a single-page app behind sign-in. | N | SEO engine in original. |
-| FR-18 | Consent | Not needed while the market is US only and there are no analytics or ads. If either is added, or the market widens, add a consent choice where "Reject" equals "Accept" in size and prominence. | N | Original uses `is_consent_choice` / `is_consent_region` (`1d6865…`). |
+| FR-18 | Consent | Built with the analytics: a prompt where "Allow" and "No thanks" are the same size and style, and the same choice in Settings. Nothing is sent before a choice. Crash reports are not part of it (no personal data, see the Privacy Policy). Widen it if the market widens or ads arrive. | Y | Original uses `is_consent_choice` / `is_consent_region` (`1d6865…`). |
 
 Edge cases to test for every FR: very large photo; very small photo upscaled; panorama (10:1); transparent PNG into JPG (fill colour white); animated GIF; EXIF rotation; out-of-memory (show message, do not crash); user cancels mid-export.
 
@@ -317,7 +317,7 @@ Next.js App Router with Turbopack chunks (`self.__next_f`, `turbopack-*.js`), Re
 | Storage | Saved projects on the device: IndexedDB on web, files on phones (`src/features/projects`) | Photos stay on the device. |
 | Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, not wired yet (a stub unlocks Pro without charging and must not ship). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
 | Backend | Firebase: Auth (Google, email, phone), Firestore (`entitlements`, `aiUsage`, billing records), Cloud Functions (checkout, portal, webhook, account deletion, AI edits, Enlarge, AI reports) | Only Cloud Functions write entitlements, and the AI key stays off the device. |
-| Analytics | None yet. If added: PostHog (EU cloud) behind consent, no photo data. | |
+| Analytics | PostHog (EU cloud) through a small client (`src/lib/analytics/`), behind a consent choice, nine events, no photo data. Off until `EXPO_PUBLIC_POSTHOG_KEY` is set. | Few, anonymous events measure the success numbers. See `docs/monitoring.md`. |
 | Hosting | Firebase Hosting serves the web export (`dist`) with a rewrite to `index.html` | Single-page app. |
 | CI | GitHub Actions: type check, lint and `node --test` for the app; build and `node --test` for the functions | |
 
@@ -398,12 +398,12 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 
 | Service | Original | EZMorph |
 |---|---|---|
-| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | None yet; PostHog EU behind consent if added |
+| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | PostHog EU behind a consent choice, nine anonymous events (built, off until the key is set) |
 | Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, not wired); Apple later |
 | Auth | Better Auth | Firebase Auth: Google, email, phone (Apple in release 2) |
 | Fonts/icons | Inter, Font Awesome 6 Pro, Lucide | Self-hosted OFL fonts; own icon set |
 | Storage | Firebase | Firestore for entitlements, usage and reports; no photo storage |
-| Error tracking | Sentry-style code in bundle | Sentry (Expo) with scrubbing, optional |
+| Error tracking | Sentry-style code in bundle | Sentry with scrubbing (built, off until the DSN is set; source maps not wired) |
 | Ads | Google Ads attribution (`gclid`, `gbraid`, `wbraid`) | none |
 
 ---

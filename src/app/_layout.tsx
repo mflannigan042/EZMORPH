@@ -5,12 +5,21 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppError } from '@/components/AppError';
+import { ConsentPrompt } from '@/components/ConsentPrompt';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
+import { initMonitoring } from '@/lib/monitoring';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
+// Start crash reporting before anything renders, so a startup failure is caught too.
+initMonitoring();
 SplashScreen.preventAutoHideAsync();
+
+/** Shown by Expo Router when a screen crashes while drawing. Reports it and offers Try again. */
+export const ErrorBoundary = AppError;
 
 export const unstable_settings = { anchor: 'index' };
 
@@ -84,7 +93,9 @@ export default function RootLayout() {
           <ThemeProvider value={navTheme}>
             <SessionProvider>
               <StatusBar style="light" />
+              <OfflineBanner />
               <AppStack />
+              <ConsentPrompt />
             </SessionProvider>
           </ThemeProvider>
         </SafeAreaProvider>

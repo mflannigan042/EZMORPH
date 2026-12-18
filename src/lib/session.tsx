@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
+import { track } from '@/lib/analytics';
 import { auth, type AuthUser } from '@/lib/auth';
 import { billing, NO_ENTITLEMENT, type Entitlement, type PlanId } from '@/lib/billing';
+import { setMonitoringUser } from '@/lib/monitoring';
 import { readLocal, writeLocal } from '@/lib/storage';
 
 /**
@@ -41,9 +43,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
   // for a moment while a signed-in user's entitlement is still loading.
   const [entitlementFor, setEntitlementFor] = useState<string | null>(null);
 
+  // True once Firebase has told us who is signed in at launch. A user who appears after that signed in
+  // during this visit (a returning session is restored in the first callback).
+  const sawFirstAuth = useRef(false);
   useEffect(
     () =>
       auth.subscribe((next) => {
+        if (sawFirstAuth.current && next) track('sign_in', { method: next.method });
+        sawFirstAuth.current = true;
         setUser(next);
         setAuthReady(true);
       }),
@@ -51,6 +58,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
   );
 
   const uid = user?.id ?? null;
+  useEffect(() => {
+    setMonitoringUser(uid);
+  }, [uid]);
+
   useEffect(() => {
     if (!uid) return;
     return billing.subscribe(uid, (next) => {
@@ -64,6 +75,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
   // A previous user's entitlement is never shown to the next user.
   const current = loaded ? entitlement : NO_ENTITLEMENT;
 
+  // Pro turning on during this visit (the trial or purchase went through). Pro that was already on
+  // when the entitlement first loaded is not a conversion, so it is not counted.
+  const proSeen = useRef<{ uid: string; pro: boolean } | null>(null);
+  useEffect(() => {
+    if (!uid || !loaded) {
+      proSeen.current = null;
+      return;
+    }
+    const before = proSeen.current;
+    proSeen.current = { uid, pro: current.pro };
+    if (before && before.uid === uid && !before.pro && current.pro) {
+      track('pro_active', { plan: current.plan ?? 'unknown', source: current.source ?? 'unknown' });
+    }
+  }, [uid, loaded, current.pro, current.plan, current.source]);
+
   const value = useMemo<Session>(
     () => ({
       ready,
@@ -74,6 +100,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       completeOnboarding: () => {
         writeLocal(ONBOARDED_KEY, '1');
         setHasOnboarded(true);
+        track('onboarding_done');
       },
       purchase: (plan) => billing.purchase(plan),
       manageSubscription: () => billing.manage(),

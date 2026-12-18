@@ -5,7 +5,10 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { LegalLinks } from '@/components/legal';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
@@ -45,14 +48,25 @@ export default function Paywall() {
   const confirming = checkout === 'success';
   const slow = useSlowFlag(confirming, 20_000);
 
+  // Counts the plans screen being shown, not the "confirming your purchase" screen after checkout.
+  useEffect(() => {
+    if (!confirming) track('paywall_view');
+  }, [confirming]);
+
   const buy = async () => {
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('purchase'));
+      return;
+    }
     setBusy(true);
+    track('checkout_start', { plan });
     try {
       const result = await purchase(plan);
       // On web the browser is now leaving for Stripe Checkout; keep the button busy.
       if (result === 'unlocked') router.replace('/editor');
     } catch (err) {
+      reportError(err, 'billing', { step: 'purchase' });
       setError(billingErrorMessage(err));
       setBusy(false);
     }
@@ -61,13 +75,18 @@ export default function Paywall() {
   const restore = async () => {
     setError(null);
     setNotice(null);
+    if (isOffline()) {
+      setError(offlineMessage('restore'));
+      return;
+    }
     setRestoring(true);
     try {
       const result = await restorePurchases();
       // When Pro is found the session guard moves on to the editor by itself.
       if (result === 'none')
         setNotice('No purchase found on this account. If you paid with another account, sign out and sign in with that one.');
-    } catch {
+    } catch (err) {
+      reportError(err, 'billing', { step: 'restore' });
       setError('Couldn’t check your purchases. Check your connection and try again.');
     } finally {
       setRestoring(false);

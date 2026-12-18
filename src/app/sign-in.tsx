@@ -4,7 +4,9 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
-import { auth, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
+import { auth, AUTH_FALLBACK_MESSAGE, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 
 type Mode = 'choose' | 'email' | 'email-sent' | 'email-confirm' | 'reset-sent' | 'phone' | 'phone-code';
 
@@ -36,12 +38,19 @@ export default function SignIn() {
   }, []);
 
   const run = async (task: () => Promise<void>) => {
-    setBusy(true);
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('sign-in'));
+      return;
+    }
+    setBusy(true);
     try {
       await task();
     } catch (e) {
-      setError(authErrorMessage(e));
+      const message = authErrorMessage(e);
+      // Only the errors we have no text for are bugs; a wrong code or a closed pop-up is the person's own step.
+      if (message === AUTH_FALLBACK_MESSAGE) reportError(e, 'auth');
+      setError(message);
     } finally {
       setBusy(false);
     }

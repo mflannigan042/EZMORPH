@@ -19,6 +19,9 @@
 | `src/lib/auth/` | Sign-in. `index.web.ts` is the Firebase JS SDK, `index.ts` is React Native Firebase |
 | `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is the phone stub |
 | `src/lib/session.tsx` | Onboarding, user and Pro state |
+| `src/lib/network/` | Offline state. `index.ts` uses NetInfo, `index.web.ts` the browser events |
+| `src/lib/monitoring/` | Sentry error reporting and the scrubbing of reports |
+| `src/lib/analytics/` | Usage statistics (PostHog EU) behind consent |
 | `src/constants/`, `src/content/` | Theme, size presets, legal text |
 | `functions/src/` | Checkout, portal, webhook, account deletion, AI edits |
 

@@ -110,6 +110,9 @@ import { createProject, deleteProject, loadProject, saveProject } from '@/featur
 import { sliderKeyValue } from '@/features/editor/sliderKeys';
 import { readDefaultFormat } from '@/features/settings/localData';
 import { AccountError } from '@/lib/account';
+import { track } from '@/lib/analytics';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
@@ -320,6 +323,8 @@ export default function Editor() {
   /** While exporting: making the file (can be canceled) or saving it (can't). */
   const [exportStep, setExportStep] = useState<'making' | 'saving' | null>(null);
   const cancelExport = useRef(false);
+  /** When the current photo opened, to measure the time to a first export. */
+  const photoOpenedAt = useRef(nowMs());
   /** Result of Check file size. Only shown while nothing it depends on has changed (see exportKey). */
   const [estimate, setEstimate] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
@@ -574,12 +579,20 @@ export default function Editor() {
         throw new ExportError('save', err);
       }
       markExported();
+      track('export_done', {
+        format,
+        preset: preset.id,
+        seconds_since_photo: (nowMs() - photoOpenedAt.current) / 1000,
+      });
       const note = slides > 1 ? `${fmt.label}, ${formatBytes(r.total)} in all.` : `${fmt.label}, ${describeExport(r.info)}`;
       setStatus([missedText, result.message, note].filter(Boolean).join(' ') + filled);
     } catch (err) {
       if (err instanceof ExportCanceled) {
         setStatus(mode === 'check' ? 'Size check canceled.' : 'Export canceled. Nothing was saved.');
       } else {
+        const stage = err instanceof ExportError ? err.stage : 'other';
+        reportError(err instanceof ExportError ? err.original : err, 'export', { stage, format });
+        track('export_fail', { stage });
         setStatus(describeExportError(err, { width: preset.width, height: preset.height, format: fmt.label }));
       }
     } finally {
@@ -680,7 +693,10 @@ export default function Editor() {
         .then((saved) => {
           if (!saved) setStatus('This photo’s saved copy was deleted from this device, so new changes aren’t being saved. Export to keep a copy.');
         })
-        .catch(() => setStatus('Couldn’t save your changes on this device. Export to keep a copy.'));
+        .catch((err) => {
+          reportError(err, 'storage', { step: 'save-project' });
+          setStatus('Couldn’t save your changes on this device. Export to keep a copy.');
+        });
     };
     pendingSave.current = run;
     const timer = setTimeout(run, SAVE_DELAY_MS);
@@ -713,7 +729,8 @@ export default function Editor() {
         reset(restored);
         setStatus(null);
       })
-      .catch(() => {
+      .catch((err) => {
+        reportError(err, 'storage', { step: 'open-project' });
         if (!cancelled) setStatus('That project couldn’t be opened on this device.');
       });
     return () => {
@@ -727,6 +744,7 @@ export default function Editor() {
   const openPhoto = async (uri: string) => {
     flushSave();
     setStatus(null);
+    photoOpenedAt.current = nowMs();
     setStaleImage(image);
     if (!owner) {
       setProjectId(null);
@@ -740,7 +758,8 @@ export default function Editor() {
       setProjectId(p.meta.id);
       setSource(p.imageUri);
       router.setParams({ project: p.meta.id });
-    } catch {
+    } catch (err) {
+      reportError(err, 'storage', { step: 'create-project' });
       setProjectId(null);
       setSource(uri);
       setStatus('This photo couldn’t be saved as a project, but you can still edit and export it.');
@@ -749,6 +768,7 @@ export default function Editor() {
 
   /** Opens a photo that arrived by drop, paste, share or file dialog, then shows its size warning if it has one. */
   const openImported = async (uri: string, warning: string | null) => {
+    track('photo_open');
     await openPhoto(uri);
     if (warning) setStatus(warning);
   };
@@ -799,6 +819,10 @@ export default function Editor() {
   /** Enlarges the photo with the Vertex AI upscaler. The result opens as a new project, like the other AI tools. */
   const runUpscale = async () => {
     if (!image || aiBusy || !chosenFactor) return;
+    if (isOffline()) {
+      setStatus(offlineMessage('ai'));
+      return;
+    }
     setAiBusy(true);
     setStatus(null);
     try {
@@ -812,7 +836,10 @@ export default function Editor() {
       await openPhoto(await aiResultUri(result.image, result.mimeType));
       edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
+      track('ai_edit', { op: 'upscale', ok: true });
     } catch (err) {
+      track('ai_edit', { op: 'upscale', ok: false });
+      if (!(err instanceof AccountError)) reportError(err, 'ai', { op: 'upscale' });
       setStatus(err instanceof AccountError ? err.message : 'Enlarging didn’t work. Try again.');
     } finally {
       setAiBusy(false);
@@ -826,6 +853,10 @@ export default function Editor() {
     const text = aiText.trim();
     if (aiOp !== 'expand' && !text) {
       setStatus('Describe what you want first.');
+      return;
+    }
+    if (isOffline()) {
+      setStatus(offlineMessage('ai'));
       return;
     }
     setAiBusy(true);
@@ -846,7 +877,10 @@ export default function Editor() {
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
       edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
+      track('ai_edit', { op: aiOp, ok: true });
     } catch (err) {
+      track('ai_edit', { op: aiOp, ok: false });
+      if (!(err instanceof AccountError)) reportError(err, 'ai', { op: aiOp });
       setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
     } finally {
       setAiBusy(false);
