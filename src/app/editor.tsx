@@ -10,7 +10,7 @@ import {
 } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
   Pressable,
@@ -81,6 +81,7 @@ import {
   parseCustomKB,
   searchQuality,
 } from '@/features/sizes/targetSize';
+import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
 import {
   DEFAULT_DPI,
   DPI_OPTIONS,
@@ -142,6 +143,9 @@ type Doc = {
   customRatio: number | null;
   fit: FitMode;
   zoom: number;
+  /** Where the photo sits across its overflow, -1..1, 0 = centred (see features/editor/fit.ts). */
+  panX: number;
+  panY: number;
   background: Background;
   color: string;
   padding: number;
@@ -170,6 +174,8 @@ const START: Doc = {
   customRatio: null,
   fit: 'contain',
   zoom: 1,
+  panX: 0,
+  panY: 0,
   background: 'blur',
   color: BORDER_COLORS[0],
   padding: 6,
@@ -295,6 +301,8 @@ export default function Editor() {
   const state: EditState = {
     fit: doc.fit,
     zoom: doc.zoom,
+    panX: doc.panX,
+    panY: doc.panY,
     background: doc.background,
     color: doc.color,
     padding: doc.padding,
@@ -451,6 +459,38 @@ export default function Editor() {
   const selectedBox = selected ? (boxes[layers.indexOf(selected)] ?? null) : null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
+  // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
+  const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
+  const photoFit = cropped
+    ? fitLayout({
+        ow: cropped.w,
+        oh: cropped.h,
+        width: pw,
+        height: ph,
+        pad: Math.round((Math.min(pw / slides, ph) * doc.padding) / 100),
+        fit: doc.fit,
+        zoom: doc.zoom,
+        panX: doc.panX,
+        panY: doc.panY,
+      })
+    : null;
+  const photoDrag = useRef<{ x: number; y: number; panX: number; panY: number; dist: number; zoom: number } | null>(null);
+  const overlayRef = useRef<ComponentRef<typeof View>>(null);
+  const zoomNow = useRef(doc.zoom);
+  useEffect(() => {
+    zoomNow.current = doc.zoom;
+  }, [doc.zoom]);
+  useEffect(() => {
+    const el = overlayRef.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      edit({ zoom: pinchZoom(zoomNow.current, 1, Math.exp(-e.deltaY / 400)) }, 'zoom');
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [edit]);
+
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox({ w: Math.floor(width - 32), h: Math.floor(height - 32) });
@@ -576,7 +616,7 @@ export default function Editor() {
       });
       setAiUsage({ used: result.used, limit: result.limit });
       await openPhoto(await aiResultUri(result.image, result.mimeType));
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
     } catch (err) {
       setStatus(err instanceof AccountError ? err.message : 'Enlarging didn’t work. Try again.');
@@ -610,7 +650,7 @@ export default function Editor() {
       setAiUsage({ used: result.used, limit: result.limit });
       await openPhoto(await aiResultUri(result.image, result.mimeType));
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
     } catch (err) {
       setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
@@ -673,13 +713,19 @@ export default function Editor() {
           {Array.from({ length: slides - 1 }, (_, i) => (
             <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
           ))}
-          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, touches pass through. */}
+          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
           <View
+            ref={overlayRef}
             style={StyleSheet.absoluteFill}
+            accessibilityHint="Drag to move the photo. Pinch or scroll to zoom."
             onStartShouldSetResponder={(e) => {
               const { locationX: x, locationY: y } = e.nativeEvent;
               const i = hitTest(boxes, x, y, 8);
-              if (i === null) return false;
+              if (i === null) {
+                if (!photoFit) return false;
+                photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
+                return true;
+              }
               const l = layers[i];
               drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
               setSelectedId(l.id);
@@ -688,13 +734,33 @@ export default function Editor() {
             }}
             onResponderTerminationRequest={() => false}
             onResponderMove={(e) => {
+              const { locationX: x, locationY: y, touches } = e.nativeEvent;
+              const p = photoDrag.current;
+              if (p && photoFit) {
+                if (touches.length >= 2) {
+                  const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+                  if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
+                  else edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
+                } else if (p.dist) {
+                  // One finger lifted after a pinch: carry on panning from where it is now.
+                  Object.assign(p, { dist: 0, x, y, panX: doc.panX, panY: doc.panY });
+                } else {
+                  edit(
+                    {
+                      panX: panFromDrag(p.panX, x - p.x, photoFit.overflowX),
+                      panY: panFromDrag(p.panY, y - p.y, photoFit.overflowY),
+                    },
+                    'pan',
+                  );
+                }
+                return;
+              }
               const d = drag.current;
               if (!d) return;
-              const { locationX: x, locationY: y } = e.nativeEvent;
               updateLayer(d.id, { x: clamp01((x + d.dx) / pw), y: clamp01((y + d.dy) / ph) }, 'drag');
             }}
-            onResponderRelease={() => (drag.current = null)}
-            onResponderTerminate={() => (drag.current = null)}
+            onResponderRelease={() => (drag.current = photoDrag.current = null)}
+            onResponderTerminate={() => (drag.current = photoDrag.current = null)}
           />
         </View>
       </View>
@@ -896,6 +962,13 @@ export default function Editor() {
               unit="%"
               onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
             />
+            <View style={styles.row}>
+              <Chip label="Centre photo" selected={false} onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
+            </View>
+            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+              Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the frame:
+              Fill frame, or No crop zoomed in.
+            </Text>
           </>
         )}
 
