@@ -37,6 +37,7 @@ import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
 import { croppedSize, fitLayout } from '@/features/editor/fit';
+import { frameShapes } from '@/features/editor/frames';
 import { concat } from '@/features/editor/looks';
 
 export type Background = 'blur' | 'color' | 'gradient';
@@ -53,6 +54,8 @@ export type EditState = {
   padding: number; // border width, % of the shorter side (0..25)
   radius: number; // corner radius in px at 1080 wide (0..80)
   shadow: boolean;
+  frame: string; // border style id from frames.ts, or 'none'
+  frameColor: string;
   matrix: number[]; // color matrix from the look + adjustments
   vignette: number; // 0..100
   sharpen: number; // 0..100
@@ -142,13 +145,13 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
   const slideW = width / slides;
   const short = Math.min(slideW, height);
 
+  const pad = Math.round((short * state.padding) / 100);
   let photo = null;
   let backdrop = null;
   if (image) {
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    const pad = Math.round((short * state.padding) / 100);
     const { s, dw, dh, dx, dy } = fitLayout({
       ow: o.w,
       oh: o.h,
@@ -232,7 +235,34 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         <Fill color={state.color} />
       )}
       {photo}
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
+    </Group>
+  );
+}
+
+/** The chosen border style, drawn over the border band (see frames.ts). */
+function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number }) {
+  const shapes = frameShapes(props.style, props.width, props.height, props.pad);
+  return (
+    <Group>
+      {shapes.map((s, i) => {
+        const path = Skia.Path.MakeFromSVGString(s.d);
+        if (!path) return null;
+        return (
+          <Path
+            key={i}
+            path={path}
+            color={props.color}
+            style={s.mode}
+            strokeWidth={s.width ?? 0}
+            strokeJoin="round"
+            strokeCap="round"
+            opacity={s.alpha ?? 1}>
+            {s.dash ? <DashPathEffect intervals={s.dash} /> : null}
+          </Path>
+        );
+      })}
     </Group>
   );
 }

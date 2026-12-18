@@ -82,6 +82,7 @@ import {
   searchQuality,
 } from '@/features/sizes/targetSize';
 import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
+import { FRAME_STYLES } from '@/features/editor/frames';
 import {
   DEFAULT_DPI,
   DPI_OPTIONS,
@@ -151,6 +152,9 @@ type Doc = {
   padding: number;
   radius: number;
   shadow: boolean;
+  /** Border style id from features/editor/frames.ts, or 'none', and its colour. */
+  frame: string;
+  frameColor: string;
   look: string;
   adj: Adjustments;
   /** Text and stickers over the photo, bottom to top. */
@@ -181,6 +185,8 @@ const START: Doc = {
   padding: 6,
   radius: 0,
   shadow: true,
+  frame: 'none',
+  frameColor: BORDER_COLORS[0],
   look: 'original',
   adj: NO_ADJUSTMENTS,
   layers: [],
@@ -308,6 +314,8 @@ export default function Editor() {
     padding: doc.padding,
     radius: doc.radius,
     shadow: doc.shadow,
+    frame: doc.frame,
+    frameColor: doc.frameColor,
     matrix,
     vignette: adj.vignette,
     sharpen: adj.sharpen,
@@ -1075,6 +1083,36 @@ export default function Editor() {
               <Chip label="Shadow on" selected={doc.shadow} onPress={() => edit({ shadow: true }, 'shadow')} />
               <Chip label="Shadow off" selected={!doc.shadow} onPress={() => edit({ shadow: false }, 'shadow')} />
             </View>
+            <Label style={styles.gapTop}>Border style</Label>
+            <ChipRow>
+              <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit({ frame: 'none' }, 'frame')} />
+              {FRAME_STYLES.map((s) => (
+                <Chip
+                  key={s.id}
+                  label={s.name}
+                  selected={doc.frame === s.id}
+                  // A style is drawn in the border, so give it room if there is none.
+                  onPress={() => edit({ frame: s.id, ...(doc.padding < 4 ? { padding: 6 } : {}) }, 'frame')}
+                />
+              ))}
+            </ChipRow>
+            {doc.frame !== 'none' && (
+              <>
+                <Label style={styles.gapTop}>Style color</Label>
+                <View style={styles.row}>
+                  {BORDER_COLORS.map((c) => (
+                    <Pressable
+                      key={c}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Style color ${c}`}
+                      accessibilityState={{ selected: doc.frameColor === c }}
+                      onPress={() => edit({ frameColor: c }, 'frame-color')}
+                      style={[styles.swatch, { backgroundColor: c }, doc.frameColor === c && styles.swatchOn]}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
           </>
         )}
 
