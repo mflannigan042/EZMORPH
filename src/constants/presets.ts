@@ -42,6 +42,7 @@ const IG_FEED = 'https://www.facebook.com/business/help/430958953753149';
 const IG_STORIES = 'https://www.facebook.com/business/help/2222978001316177';
 const META_RATIOS = 'https://www.facebook.com/business/help/682655495435254';
 const META_MIN_PX = 'https://www.facebook.com/business/help/469767027114079';
+const X_ADS = 'https://help.x.com/en/business-and-advertising/creative-ad-specifications';
 const X_PHOTOS = 'https://help.x.com/en/managing-your-account/common-issues-when-uploading-profile-photo';
 const YT_THUMB = 'https://support.google.com/youtube/answer/72431';
 const YT_BRANDING = 'https://support.google.com/youtube/answer/10456525';
@@ -57,7 +58,7 @@ export const SIZE_PRESETS: SizePreset[] = [
   { id: 'story', name: 'Story / Reels / TikTok / Shorts', short: 'Story · TikTok', width: 1080, height: 1920, group: 'TikTok', popular: true, source: IG_STORIES, checked: CHECKED_ON },
   { id: 'ig-landscape', name: 'Instagram Landscape', short: 'IG Landscape', width: 1080, height: 566, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
   { id: 'youtube', name: 'YouTube Thumbnail', short: 'YouTube', width: 1280, height: 720, group: 'YouTube', popular: true, source: YT_THUMB, checked: CHECKED_ON },
-  { id: 'x-post', name: 'X Post', short: 'X Post', width: 1600, height: 900, group: 'X', popular: true },
+  { id: 'x-post', name: 'X Post', short: 'X Post', width: 1920, height: 1080, group: 'X', popular: true, source: X_ADS, checked: CHECKED_ON },
   { id: 'pinterest', name: 'Pinterest Pin', short: 'Pinterest', width: 1000, height: 1500, group: 'Pinterest', popular: true, source: PIN_SPECS, checked: CHECKED_ON },
   { id: 'facebook', name: 'Facebook Post', short: 'Facebook', width: 1200, height: 630, group: 'Facebook', popular: true, source: META_RATIOS, checked: CHECKED_ON },
   { id: 'linkedin', name: 'LinkedIn Post', short: 'LinkedIn', width: 1200, height: 627, group: 'LinkedIn', popular: true },
