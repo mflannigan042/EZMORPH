@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, Label, Wordmark } from '@/components/ui';
+import { Button, Chip, ChipRow, Label, Wordmark } from '@/components/ui';
 import {
   ALL_SIZES,
   BORDER_COLORS,
@@ -612,16 +612,12 @@ export default function Editor() {
         {tab === 'size' && (
           <>
             <Label>Fit to</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <ChipRow>
               {SIZE_GROUPS.map((g) => (
                 <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
               ))}
-            </ScrollView>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.row, styles.gapTop]}
-            >
+            </ChipRow>
+            <ChipRow style={styles.gapTop}>
               {sizesIn(sizeGroup).map((p) => (
                 <Chip
                   key={p.id}
@@ -637,14 +633,14 @@ export default function Editor() {
                 selected={preset.id === 'custom'}
                 onPress={() => edit({ presetId: 'custom' }, 'preset')}
               />
-            </ScrollView>
+            </ChipRow>
             {preset.maxKB ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
                 {preset.name} asks for a file under {formatBytes(preset.maxKB * 1024)}. Pick a limit below.
               </Text>
             ) : null}
             <Label style={styles.gapTop}>File size</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <ChipRow>
               <Chip label="No limit" selected={maxKB === null} onPress={() => setMaxKB(null)} />
               {KB_LIMITS.map((k) => (
                 <Chip
@@ -654,14 +650,14 @@ export default function Editor() {
                   onPress={() => setMaxKB(k)}
                 />
               ))}
-            </ScrollView>
+            </ChipRow>
             <Label style={styles.gapTop}>Carousel</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <ChipRow>
               <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
               {SLIDE_COUNTS.map((n) => (
                 <Chip key={n} label={`${n} slides`} selected={slides === n} onPress={() => edit({ slides: n }, 'slides')} />
               ))}
-            </ScrollView>
+            </ChipRow>
             {slides > 1 && (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
                 Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. Drag text
@@ -811,11 +807,11 @@ export default function Editor() {
         {tab === 'filter' && (
           <>
             <Label>Looks</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <ChipRow>
               {LOOKS.map((l) => (
                 <Chip key={l.id} label={l.name} selected={doc.look === l.id} onPress={() => edit({ look: l.id }, 'look')} />
               ))}
-            </ScrollView>
+            </ChipRow>
             <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />
             <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ contrast: v }, 'adj-contrast')} />
             <SliderRow label="Saturation" value={adj.saturation} min={-100} max={100} onChange={(v) => setAdj({ saturation: v }, 'adj-saturation')} />
@@ -1059,11 +1055,11 @@ function TextControls({
         style={[styles.input, styles.gapTop, { paddingVertical: Spacing.sm }]}
       />
       <Label style={styles.gapTop}>Font</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ChipRow>
         {TEXT_FONTS.map((f) => (
           <Chip key={f.id} label={f.name} selected={layer.fontId === f.id} onPress={() => update({ fontId: f.id }, `font-${f.id}`)} />
         ))}
-      </ScrollView>
+      </ChipRow>
       <SliderRow label="Size" value={layer.size} min={3} max={24} unit="%" onChange={(size) => update({ size }, 'size')} />
       <ColorRow label="Color" value={layer.color} onChange={(color) => update({ color }, `color-${color}`)} />
       <Label style={styles.gapTop}>Align</Label>

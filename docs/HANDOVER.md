@@ -6,6 +6,7 @@ Last updated: 17 December 2026.
 
 ## Latest
 
+- Fixed the hidden size tabs (branch `fix/size-chip-rows-web`). Six chip rows in the editor (size groups, presets, file size, carousel, looks, text fonts) were horizontal scrollers with no scrollbar. They now use `ChipRow` in `src/components/ui.tsx`: web pages 640 px or wider wrap the chips; narrower web pages scroll sideways with a visible scrollbar; phones are unchanged. Driven in a web browser at desktop and 375 px (all 12 tabs reachable, carousel 9 and 10 slides reachable with the wheel, no console errors). Type check, lint and 29 tests pass. The Size tab is now taller on desktop, so File size and Carousel sit below the fold of the 250 px panel and need a scroll.
 - Browser check of the size picker and under-N-KB export, 17 December (web build on localhost, Auth emulator, built-in browser because Claude in Chrome was not connected). Passed: 12 tabs and 56 entries (55 presets + Custom); 4K at "Under 100 KB" exported 3840×2160 at 102,082 bytes; a noisy photo that cannot fit showed "Could not get under 100 KB at this size. The smallest was 1.24 MB…" and still downloaded; App Icon at "Under 500 KB" exported 1024×1024 at 413,801 bytes; no page-level horizontal overflow at 375 px; no console errors. Not covered: the Pro paywall (the Firestore emulator needs Java, which is not installed, so Pro was forced by a temporary local patch that was reverted and never committed), real phones, Google Play.
 - Found: (1) the size tab row (12 tabs) is a horizontal scroller with no visible scrollbar, and a plain mouse wheel does not scroll it, so desktop mouse users cannot reach Chat & streaming, Marketplaces, Print and Screens. (2) "Under 100 KB" means 102,400 bytes (KiB); a site that enforces 100,000 bytes would reject a 102,082-byte file. (3) The count is 55 presets plus Custom (16 + 39), not "16 + 40".
 - `docs/teardown/PRD.md` is the main PRD from now on. Part A is the 90-line decision record (goals, plans, flow, build status, requirements), which wins over Part B, the Instasize teardown research. `docs/PRD.md` and the stray root `PRD.md` are deleted; `CLAUDE.md` points at the new file.
@@ -20,7 +21,7 @@ Last updated: 17 December 2026.
 
 ## Next
 
-The first unticked item in [ROADMAP.md](ROADMAP.md): fix the unreachable size tabs on desktop web. After that the next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
+The first unticked item in [ROADMAP.md](ROADMAP.md): decide what "100 KB" means (100,000 or 102,400 bytes). After that the next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
 
 ## Things that trip you up
 

@@ -1,11 +1,13 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type PressableProps,
   type StyleProp,
   type TextStyle,
@@ -105,6 +107,25 @@ export function Chip({
   );
 }
 
+/**
+ * A row of chips. Native apps scroll it sideways with the bar hidden. A wide
+ * web page wraps it, since a mouse wheel can't scroll a row and the tail goes
+ * unseen. A narrow web page scrolls it with the bar showing, so wrapping
+ * doesn't push the rest of the panel off screen.
+ */
+const WRAP_FROM_WIDTH = 640;
+
+export function ChipRow({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { width } = useWindowDimensions();
+  const web = Platform.OS === 'web';
+  if (web && width >= WRAP_FROM_WIDTH) return <View style={[styles.chipRow, style]}>{children}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={web} contentContainerStyle={[styles.chipRow, style]}>
+      {children}
+    </ScrollView>
+  );
+}
+
 export function Label({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return <Text style={[styles.label, style]}>{children}</Text>;
 }
@@ -129,6 +150,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.xl,
   },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   word: { color: Colors.cream, fontWeight: '700', letterSpacing: -0.3 },
   button: {

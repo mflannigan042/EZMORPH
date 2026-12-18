@@ -54,7 +54,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 
 | Story | State | Left for release 1 |
 | --- | --- | --- |
-| As a user I can size a photo for a platform without cropping (55 sizes in 12 tabs, and custom) | Built, driven in a web browser on 17 December (all 12 tabs, 56 entries with Custom) | Device test. The tab row can't be reached with a mouse wheel on desktop web. None of the 39 newer sizes is marked `checked` against its platform's help page |
+| As a user I can size a photo for a platform without cropping (55 sizes in 12 tabs, and custom) | Built, driven in a web browser on 17 December (all 12 tabs, 56 entries with Custom) | Device test. None of the 39 newer sizes is marked `checked` against its platform's help page |
 | As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB) | Built, unit-tested, driven in a web browser on 17 December (3840×2160 at 100 KB gave 102,082 bytes; an unreachable limit gave the "could not get under" message; 1024×1024 at 500 KB gave 413,801 bytes) | Device test. Decide whether "100 KB" means 100,000 or 102,400 bytes |
 | As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
