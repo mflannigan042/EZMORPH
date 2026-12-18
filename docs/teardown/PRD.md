@@ -1,11 +1,11 @@
-# EZMorph master PRD, from the Instasize teardown
+# EZMorph PRD
 
-> **How this fits the EZMorph repo.** This is the research PRD from the 17 December 2026 teardown of Instasize. It does not replace [`../PRD.md`](../PRD.md), the record of decisions already made, and where the two disagree `CLAUDE.md` and `../PRD.md` win. It was first written for a separate prototype called "Framewell", so some sections describe a different product. Read it with these corrections:
+> **This is the main PRD for EZMorph.** Part A is the record of decisions already made: goals, plans, flow, build status and requirements. Part B is the research from the 17 December 2026 teardown of Instasize. It was first written for a separate prototype called "Framewell", so some of it describes a different product. Where Part B disagrees with Part A or `CLAUDE.md`, they win. Read Part B with these corrections:
 >
-> | This document says | EZMorph actually does |
+> | Part B says | EZMorph actually does |
 > |---|---|
 > | Free core, no account, no card (sections 2, 3, 6, 12, 15, 17) | No free tier and no guest mode. Flow: onboarding, sign-in, paywall, editor. Monthly $9.99 (3-day trial), Yearly $80, Lifetime $150. |
-> | Plus tier, entitlement `plus`, $4.99/mo or $29.99/yr (sections 2, 3, 6, 14, 17) | One entitlement, `pro`. Monthly $9.99 (3-day trial), Yearly $80, Lifetime $150 once. See "Plans" in section 2. |
+> | Plus tier, entitlement `plus`, $4.99/mo or $29.99/yr (sections 2, 3, 6, 14, 17) | One entitlement, `pro`. Monthly $9.99 (3-day trial), Yearly $80, Lifetime $150 once. See "Plans" in Part A. |
 > | No backend in release 1 (sections 8, 10) | Firebase Auth, Firestore entitlements, Cloud Functions (Stripe, AI). |
 > | Static web export and SEO size pages (sections 8, 14, 17) | `web.output` is `single` (an SPA) because Skia needs CanvasKit, so public size pages would need a separate static site. |
 > | Skia risk and a canvas fallback (section 8.2) | Skia is already in use on web and phones. |
@@ -15,11 +15,106 @@
 >
 > Still valid and worth using: the competitor findings (sections 2, 9, 10, 11), the review analysis (section 15 and `PRD-appendix/reviews.md`), the weaknesses and opportunities (section 16), the Play Store and iOS launch plan (section 14), the code-cleanup checkpoints (section 17), and the size presets and "under N KB" export, which are now in the editor. Section 15 notes that Instasize's reviews hate paywalled basics and surprise charges. EZMorph's paywall-first model carries that risk, so treat clear pricing, a store-managed trial, and an easy cancel link as launch requirements.
 
+---
+
+## Part A. Decision record (authoritative)
+
+Written on 14 December 2026 from `CLAUDE.md`, the README and the code, and kept up to date since. It records decisions already made. Where it disagrees with `CLAUDE.md`, `CLAUDE.md` wins and this file gets fixed. Where Part B disagrees with Part A, Part A wins.
+
+### Overview
+
+EZMorph fits a photo to a social feed without cropping it, then styles it with borders, filters, text, stickers and AI tools. One Expo codebase builds the web, Android and iPhone apps.
+
+Slogan: "Easy Editing. Extraordinary Results." US only, English.
+
+### Goals
+
+- Release 1: the web app and the Android app on Google Play, with the AI tools in it.
+- Release 2: the iPhone app and Sign in with Apple, once the Apple Developer account is paid for.
+- Every user is a paying or trialing user. There is no free tier and no guest mode.
+- Ordinary editing stays on the device.
+
+### User flow
+
+Onboarding, sign-in, paywall, editor.
+
+### Plans
+
+| Plan | Price | Trial | AI edits a month |
+| --- | --- | --- | --- |
+| Monthly | $9.99 | 3 days | 60 |
+| Yearly | $80 | none | 60 |
+| Lifetime | $150 once | none | 30 |
+
+Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is given back. There is one entitlement, `pro`. The app checks the entitlement, never a product ID.
+
+### What's built and what's left
+
+Status on 17 December 2026. "Built" means the code exists; it doesn't mean it has been tested on a phone or deployed.
+
+| Story | State | Left for release 1 |
+| --- | --- | --- |
+| As a user I can size a photo for a platform without cropping (56 sizes in 12 tabs, and custom) | Built, not yet driven in a browser | Browser and device test. None of the 40 newer sizes is marked `checked` against its platform's help page |
+| As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB) | Built, unit-tested, not yet driven in a browser | Browser and device test |
+| As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
+| As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
+| As a user I can come back to a saved project | Built, tried on web | Device test |
+| As a user I can export or share a full-size JPG | Built | Device test |
+| As a user I can use AI Expand, background swap and object removal | Built, not tested with a live key | `GEMINI_API_KEY`, deploy, live test |
+| As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
+| As an Android user I can buy a plan | Stub that unlocks Pro without charging | RevenueCat and Google Play Billing |
+| As a user I can delete my account | Built | Deploy |
+| As a visitor I can read Terms, Privacy and Support | Built | Lawyer review |
+
+### Functional requirements
+
+- FR-1: The editor, projects and settings screens open only for a signed-in user with `pro`.
+- FR-2: `/terms`, `/privacy`, `/support` and `/delete-account` open signed out.
+- FR-3: Web Pro access is read from Firestore `entitlements/{uid}`, which only Cloud Functions write.
+- FR-4: Android purchases must write the same `entitlements/{uid}` fields (`pro`, `plan`, `status`), because the AI function reads them.
+- FR-5: AI allowances are counted on the server in `aiUsage/{uid}`.
+- FR-6: An AI result opens as a new project so the original stays.
+- FR-7: A photo sent for an AI edit is not stored after the result returns.
+- FR-8: Release 1 sign-in is Google, email and phone. Release 2 adds Apple.
+
+### Non-goals
+
+- A free tier or guest mode.
+- Markets outside the US, or other languages.
+- Ad trackers or selling data.
+- Anything in release 1 that needs an Apple Developer account.
+- Copying another app's names, screens, text or art.
+
+### Success measures
+
+Not set yet. Decide before launch (see Open questions).
+
+### Open questions
+
+- What numbers would count as a good launch (trial starts, trial-to-paid, refunds)?
+- The brand board says "Create, Transform, Inspire" and "More than editing. A new way to create." The app uses "Easy Editing. Extraordinary Results." Is the board's wording for marketing, or out of date?
+- Is `gemini-nano-banana-3` the right image model name? Only a live AI edit will tell.
+
+### Code cleanup checkpoints
+
+| Checkpoint | Trigger | Scope | Run by |
+| --- | --- | --- | --- |
+| Per feature | After a feature works | Diff of the changed files | Claude |
+| Pull request | Before every pull request | Diff, then tests | Claude |
+| Periodic | Every 10 commits or weekly | Whole tree | Claude |
+| Launch | Before launch and after the first deploy fix | Whole tree, lint, typecheck, tests, build | Claude, with a human reading auth and payment changes |
+| After generation | After a large generated change or SDK upgrade | Whole tree | Claude |
+
+Each run keeps behavior the same and runs the tests before and after.
+
+
+---
+
+## Part B. Instasize teardown research
+
 Reverse-engineered from instasize.com (captured 2026-12-17), the Instasize App Store and Google Play listings, a 50-review App Store sample and a 20-review Play sample. Labels: **Observed** (seen in code, headers or listings), **Inferred** (my reasoning, stated), **Decision** (our choice). "Not visible from the client" means server or native-app behaviour that the web bundle does not show; nothing was probed.
 
 Evidence paths are relative to this folder (`docs/teardown/`). The downloaded Instasize source files are not in the repo because they are third-party code; `MANIFEST.md` lists every file, size and URL so they can be fetched again.
-
----
 
 ## 1. Document control
 

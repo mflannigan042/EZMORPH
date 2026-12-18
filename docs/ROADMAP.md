@@ -4,7 +4,9 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 
 ## Release 1: web and Google Play
 
-- [ ] Review and merge the AI tools pull request
+- [x] Review and merge the AI tools pull request (PR 15, merged 15 December)
+- [ ] Drive the 56-size picker and the under-N-KB export in a browser (web build, local emulators)
+- [ ] Compare each of the 40 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Test one of each AI edit with the real key
