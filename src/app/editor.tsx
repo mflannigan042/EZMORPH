@@ -99,7 +99,10 @@ import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiU
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { aiResultUri } from '@/features/ai/resultUri';
-import { createProject, loadProject, saveProject } from '@/features/projects/store';
+import { useSharedPhoto } from '@/features/import/ShareIntent';
+import { checkSize } from '@/features/import/limits';
+import { useWebImport } from '@/features/import/webImport';
+import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
 import { AccountError } from '@/lib/account';
 import { useSession } from '@/lib/session';
 
@@ -264,12 +267,30 @@ export default function Editor() {
   const { user } = useSession();
   const owner = user?.id ?? null;
   const [source, setSource] = useState<string | number>(SAMPLE);
-  const image = useImage(source);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  // The photo and project that last opened fine, to go back to when a new photo can't be decoded.
+  const lastGood = useRef<{ source: string | number; projectId: string | null }>({ source: SAMPLE, projectId: null });
+  const projectIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    projectIdRef.current = projectId;
+  }, [projectId]);
+  const image = useImage(source, () => {
+    const back = lastGood.current;
+    const failed = projectIdRef.current;
+    if (owner && failed && failed !== back.projectId) deleteProject(owner, failed).catch(() => {});
+    setProjectId(back.projectId);
+    setSource(back.source);
+    router.setParams({ project: back.projectId ?? undefined });
+    setStatus('This photo couldn’t be opened. It may be too large or damaged. Your last photo is back on screen.');
+  });
   // The image that was showing when a new photo was chosen. Until a different one
   // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
   const [staleImage, setStaleImage] = useState<SkImage | null>(null);
   const imageReady = image !== null && image !== staleImage;
-  const [projectId, setProjectId] = useState<string | null>(null);
+  useEffect(() => {
+    if (imageReady) lastGood.current = { source, projectId };
+  }, [imageReady, source, projectId]);
 
   const history = useHistory<Doc>(START);
   const doc = history.value;
@@ -286,7 +307,6 @@ export default function Editor() {
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [customOn, setCustomOn] = useState(false);
   const [customText, setCustomText] = useState('');
-  const [status, setStatus] = useState<string | null>(null);
   const [aiOp, setAiOp] = useState<AiOp>('expand');
   const [aiText, setAiText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -607,10 +627,38 @@ export default function Editor() {
     }
   };
 
+  /** Opens a photo that arrived by drop, paste, share or file dialog, then shows its size warning if it has one. */
+  const openImported = async (uri: string, warning: string | null) => {
+    await openPhoto(uri);
+    if (warning) setStatus(warning);
+  };
+  const web = useWebImport(openImported, setStatus);
+  useSharedPhoto(openImported, setStatus);
+
+  /** A photo from the phone's library or camera, after checking it isn't too large to edit. */
+  const openPicked = async (result: ImagePicker.ImagePickerResult) => {
+    const asset = !result.canceled ? result.assets?.[0] : undefined;
+    if (!asset) return;
+    const check = checkSize(asset.width, asset.height);
+    if (check.level === 'reject') {
+      setStatus(check.message);
+      return;
+    }
+    await openImported(asset.uri, check.level === 'warn' ? check.message : null);
+  };
+
   const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    const uri = !result.canceled ? result.assets?.[0]?.uri : undefined;
-    if (uri) await openPhoto(uri);
+    if (Platform.OS === 'web') return web.choose();
+    await openPicked(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 }));
+  };
+
+  const takePhoto = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setStatus('EZMorph needs camera access to take a photo. You can allow it in your phone’s settings.');
+      return;
+    }
+    await openPicked(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 }));
   };
 
   // ---- AI tools ----
@@ -1322,6 +1370,9 @@ export default function Editor() {
       ) : null}
       <View style={styles.actions}>
         <Button label="Choose photo" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
+        {Platform.OS !== 'web' ? (
+          <Button label="Camera" variant="secondary" onPress={takePhoto} style={{ flex: 1 }} />
+        ) : null}
         {slides === 1 && canCopyImage() ? (
           <Button
             label="Copy"
@@ -1344,6 +1395,11 @@ export default function Editor() {
           }
         />
       </View>
+      {web.dragging ? (
+        <View pointerEvents="none" style={styles.dropZone}>
+          <Text style={styles.dropText}>Drop a photo to edit</Text>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1590,6 +1646,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     fontSize: 16,
   },
+  dropZone: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: Colors.ember,
+    backgroundColor: 'rgba(12,19,24,0.9)',
+  },
+  dropText: { color: Colors.cream, fontSize: 20, fontWeight: '700' },
   status: {
     color: Colors.cream,
     textAlign: 'center',

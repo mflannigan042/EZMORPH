@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
+import { ShareIntentRoot } from '@/features/import/ShareIntent';
 import { SessionProvider, useSession } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -69,15 +70,17 @@ function AppStack() {
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.ink }}>
-      <SafeAreaProvider>
-        <ThemeProvider value={navTheme}>
-          <SessionProvider>
-            <StatusBar style="light" />
-            <AppStack />
-          </SessionProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ShareIntentRoot>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.ink }}>
+        <SafeAreaProvider>
+          <ThemeProvider value={navTheme}>
+            <SessionProvider>
+              <StatusBar style="light" />
+              <AppStack />
+            </SessionProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ShareIntentRoot>
   );
 }

@@ -43,3 +43,4 @@
 | --- | --- | --- | --- | --- |
 | 18 December 2026 | Diff against `main` (custom size, fit, border styles) | After each feature, run by hand with the `code-cleanup` checklist (`deslop` not installed) | Removed unused edge normals in `frames.ts` and a duplicate fit type | Type check, lint and 60 tests pass |
 | 18 December 2026 | Diff against `main` (export test, copy button) | After each feature, by hand with the `code-cleanup` checklist (`deslop` not installed) | Nothing to remove; the phone stub mirrors the existing unused-argument style in `saveImage.ts` | Type check, lint and 66 tests pass |
+| 18 December 2026 | Diff against `main` (photo import, FR-1) | After each feature, run by hand with the `code-cleanup` checklist (`deslop` not installed) | Nothing to remove; lint's ref-during-render rule made three ref updates move into effects | Type check, lint and 44 tests pass |
