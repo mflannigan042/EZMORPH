@@ -36,3 +36,9 @@
 - [ ] `ezmorph.app` serves over HTTPS
 - [ ] Error reporting or a way to see function logs after launch
 - [ ] Google Play data safety form and listing complete
+
+## Code cleanup log
+
+| Date | Scope | Checkpoint | What changed | Result |
+| --- | --- | --- | --- | --- |
+| 18 December 2026 | Diff against `main` (custom size, fit, border styles) | After each feature, run by hand with the `code-cleanup` checklist (`deslop` not installed) | Removed unused edge normals in `frames.ts` and a duplicate fit type | Type check, lint and 60 tests pass |

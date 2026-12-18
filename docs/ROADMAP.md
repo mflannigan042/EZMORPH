@@ -11,6 +11,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] Enlarge (upscale) tool in the AI tab: 2x, 3x or 4x with Google's Vertex AI upscaler (`upscaleImage` function, model name and an off switch are deploy settings). Code and unit tests done; NOT yet run against Google
 - [ ] Owner: turn on the Vertex AI API, give the functions' service account the Vertex AI User role, check the price per image (steps in `docs/web-payments.md`, "Enlarge photos (Vertex AI)")
 - [ ] After deploy: enlarge a few real blurry photos and look at the results before advertising it. Check the Vertex AI data terms and the model's status (it is a preview model), then confirm or change the Privacy wording about Vertex AI
+- [x] Custom size units and DPI with lock ratio and swap (FR-3), drag, pinch and wheel to move and zoom the photo with a Centre button (FR-4), and 20 border styles (FR-5). Built 18 December, driven in Chrome; not yet tried on a phone
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
 - [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
