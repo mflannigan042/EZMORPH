@@ -38,6 +38,11 @@ export type SizeGroup = (typeof SIZE_GROUPS)[number];
 
 /** Date the sizes marked `checked` were compared with the pages below. */
 const CHECKED_ON = '2026-12-18';
+const IG_FEED = 'https://www.facebook.com/business/help/430958953753149';
+const IG_STORIES = 'https://www.facebook.com/business/help/2222978001316177';
+const META_RATIOS = 'https://www.facebook.com/business/help/682655495435254';
+const META_MIN_PX = 'https://www.facebook.com/business/help/469767027114079';
+const X_PHOTOS = 'https://help.x.com/en/managing-your-account/common-issues-when-uploading-profile-photo';
 const YT_THUMB = 'https://support.google.com/youtube/answer/72431';
 const YT_BRANDING = 'https://support.google.com/youtube/answer/10456525';
 const PIN_SPECS = 'https://help.pinterest.com/en/business/article/pinterest-product-specs';
@@ -47,17 +52,17 @@ const SHOPIFY_MEDIA = 'https://help.shopify.com/en/manual/products/product-media
 const SNAP_ADS = 'https://forbusiness.snapchat.com/advertising/ad-formats';
 
 export const SIZE_PRESETS: SizePreset[] = [
-  { id: 'ig-portrait', name: 'Instagram Portrait', short: 'IG Portrait', width: 1080, height: 1350, group: 'Instagram', popular: true },
-  { id: 'ig-square', name: 'Instagram Square', short: 'IG Square', width: 1080, height: 1080, group: 'Instagram', popular: true },
-  { id: 'story', name: 'Story / Reels / TikTok / Shorts', short: 'Story · TikTok', width: 1080, height: 1920, group: 'TikTok', popular: true },
-  { id: 'ig-landscape', name: 'Instagram Landscape', short: 'IG Landscape', width: 1080, height: 566, group: 'Instagram', popular: true },
+  { id: 'ig-portrait', name: 'Instagram Portrait', short: 'IG Portrait', width: 1080, height: 1350, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
+  { id: 'ig-square', name: 'Instagram Square', short: 'IG Square', width: 1080, height: 1080, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
+  { id: 'story', name: 'Story / Reels / TikTok / Shorts', short: 'Story · TikTok', width: 1080, height: 1920, group: 'TikTok', popular: true, source: IG_STORIES, checked: CHECKED_ON },
+  { id: 'ig-landscape', name: 'Instagram Landscape', short: 'IG Landscape', width: 1080, height: 566, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
   { id: 'youtube', name: 'YouTube Thumbnail', short: 'YouTube', width: 1280, height: 720, group: 'YouTube', popular: true, source: YT_THUMB, checked: CHECKED_ON },
   { id: 'x-post', name: 'X Post', short: 'X Post', width: 1600, height: 900, group: 'X', popular: true },
   { id: 'pinterest', name: 'Pinterest Pin', short: 'Pinterest', width: 1000, height: 1500, group: 'Pinterest', popular: true, source: PIN_SPECS, checked: CHECKED_ON },
-  { id: 'facebook', name: 'Facebook Post', short: 'Facebook', width: 1200, height: 630, group: 'Facebook', popular: true },
+  { id: 'facebook', name: 'Facebook Post', short: 'Facebook', width: 1200, height: 630, group: 'Facebook', popular: true, source: META_RATIOS, checked: CHECKED_ON },
   { id: 'linkedin', name: 'LinkedIn Post', short: 'LinkedIn', width: 1200, height: 627, group: 'LinkedIn', popular: true },
   { id: 'facebook-cover', name: 'Facebook Cover', short: 'FB Cover', width: 1640, height: 624, group: 'Facebook', popular: true },
-  { id: 'x-header', name: 'X Header', short: 'X Header', width: 1500, height: 500, group: 'X', popular: true },
+  { id: 'x-header', name: 'X Header', short: 'X Header', width: 1500, height: 500, group: 'X', popular: true, source: X_PHOTOS, checked: CHECKED_ON, safeZone: 'X says up to 60 px at the top and bottom of the header can be cropped, depending on the screen and browser.' },
   { id: 'linkedin-banner', name: 'LinkedIn Banner', short: 'LI Banner', width: 1584, height: 396, group: 'LinkedIn', popular: true, source: LI_BANNER, checked: CHECKED_ON },
   { id: 'youtube-banner', name: 'YouTube Channel Banner', short: 'YT Banner', width: 2560, height: 1440, group: 'YouTube', popular: true, source: YT_BRANDING, checked: CHECKED_ON, safeZone: 'YouTube lists a 1235 × 338 px safe area for text and logos. Keep them in the middle of the banner.' },
   { id: 'widescreen', name: 'Widescreen 16:9', short: '16:9', width: 1920, height: 1080, group: 'Screens', popular: true },
@@ -125,8 +130,8 @@ export function describeCheck(p: Pick<SizePreset, 'checked' | 'source'>): string
 export const MORE_SIZES: SizePreset[] = [
   more('ig-grid', 'Instagram', 'Instagram Grid 3:4', 'IG Grid', 1080, 1440, S.Instagram),
   more('ig-profile', 'Instagram', 'Instagram Profile Photo', 'IG Profile', 320, 320, S.Instagram),
-  more('fb-square', 'Facebook', 'Facebook Square Post', 'FB Square', 1080, 1080, S.Facebook),
-  more('fb-story', 'Facebook', 'Facebook Story', 'FB Story', 1080, 1920, S.Facebook),
+  more('fb-square', 'Facebook', 'Facebook Square Post', 'FB Square', 1080, 1080, META_MIN_PX, undefined, CHECKED_ON),
+  more('fb-story', 'Facebook', 'Facebook Story', 'FB Story', 1080, 1920, META_RATIOS, undefined, CHECKED_ON),
   more('fb-event', 'Facebook', 'Facebook Event Cover', 'FB Event', 1920, 1005, S.Facebook),
   more('fb-group', 'Facebook', 'Facebook Group Cover', 'FB Group', 1640, 856, S.Facebook),
   more('fb-profile', 'Facebook', 'Facebook Profile Photo', 'FB Profile', 170, 170, S.Facebook),
@@ -136,7 +141,7 @@ export const MORE_SIZES: SizePreset[] = [
   more('tt-profile', 'TikTok', 'TikTok Profile Photo', 'TT Profile', 200, 200, S.TikTok),
   more('pin-square', 'Pinterest', 'Pinterest Square Pin', 'Pin Square', 1000, 1000, S.Pinterest),
   more('pin-long', 'Pinterest', 'Pinterest Long Pin', 'Pin Long', 1000, 2100, S.Pinterest),
-  more('x-profile', 'X', 'X Profile Photo', 'X Profile', 400, 400, S.X),
+  more('x-profile', 'X', 'X Profile Photo', 'X Profile', 400, 400, X_PHOTOS, undefined, CHECKED_ON),
   more('li-square', 'LinkedIn', 'LinkedIn Square Post', 'LI Square', 1200, 1200, S.LinkedIn),
   more('li-company', 'LinkedIn', 'LinkedIn Company Cover', 'LI Company', 1128, 191, S.LinkedIn),
   more('li-profile', 'LinkedIn', 'LinkedIn Profile Photo', 'LI Profile', 400, 400, S.LinkedIn),
