@@ -6,7 +6,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 
 - [x] Review and merge the AI tools pull request (PR 15, merged 15 December)
 - [x] Drive the size picker and the under-N-KB export in a web browser (17 December; results in HANDOVER)
-- [ ] Fix: the 12 size tabs can't be reached with a mouse wheel on desktop web (4 tabs are hidden with no scrollbar)
+- [x] Fix: the size tabs and other chip rows can't be reached with a mouse wheel on desktop web (done 18 December: `ChipRow` wraps on web pages 640 px or wider)
 - [ ] Decide what "100 KB" means (100,000 or 102,400 bytes) and make the label and the limit agree
 - [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
