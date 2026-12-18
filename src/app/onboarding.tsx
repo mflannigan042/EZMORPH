@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, LogoMark, Screen, Wordmark } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
+import { LOOKS } from '@/features/editor/looks';
 import { useSession } from '@/lib/session';
 
 const SLIDES = [
@@ -13,7 +14,8 @@ const SLIDES = [
   },
   {
     title: 'Borders, filters and text.',
-    body: 'Blur or color borders, 30+ looks and clean captions make every post look finished.',
+    // Counted from the real list so this copy can't drift from the app.
+    body: `Blur or color borders, ${LOOKS.length} looks and clean captions make every post look finished.`,
   },
   {
     title: 'AI that fills the frame.',

@@ -32,6 +32,28 @@ export function searchQuality(
   }
 }
 
+/**
+ * The same search as `searchQuality`, for an `encode` that does real work: `beforeEach` runs before every
+ * attempt, so the caller can let the screen update and stop the search (by throwing) when the user cancels.
+ */
+export async function searchQualityAsync(
+  encode: (quality: number) => number,
+  maxBytes: number,
+  { start = 92, step = 8, floor = 40 }: { start?: number; step?: number; floor?: number } = {},
+  beforeEach: () => Promise<void> = async () => {},
+): Promise<SizeSearch> {
+  if (maxBytes <= 0) throw new Error('maxBytes must be greater than zero');
+  if (step <= 0) throw new Error('step must be greater than zero');
+  let quality = Math.max(floor, Math.min(100, start));
+  for (;;) {
+    await beforeEach();
+    const bytes = encode(quality);
+    if (bytes <= maxBytes) return { quality, bytes, ok: true };
+    if (quality <= floor) return { quality, bytes, ok: false };
+    quality = Math.max(floor, quality - step);
+  }
+}
+
 /** A "KB" in EZMorph is 1,024 bytes, so "100 KB" means at most 102,400 bytes and "1 MB" is 1,024 KB. */
 export const BYTES_PER_KB = 1024;
 
@@ -67,4 +89,29 @@ export function describeExport(args: { bytes: number; quality: number | null; fu
   text += '.';
   if (fullBytes !== null && fullBytes > bytes) text += ` Full quality would be ${formatBytes(fullBytes)}.`;
   return text;
+}
+
+/**
+ * What a size check tells the user before anything is saved: the file's pixels and format, its size, and
+ * whether it meets the limit. `total` is the size of every file together for a carousel.
+ */
+export function describeEstimate(args: {
+  width: number;
+  height: number;
+  slides: number;
+  format: string;
+  bytes: number;
+  quality: number | null;
+  fullBytes: number | null;
+  total: number;
+  limitKB: number | null;
+  missed: boolean;
+}): string {
+  const { width, height, slides, format, bytes, quality, fullBytes, total, limitKB, missed } = args;
+  const px = `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} px`;
+  const what = slides > 1 ? `${slides} ${format} files of ${px} each` : `a ${px} ${format}`;
+  const sizeText = slides > 1 ? `${formatBytes(total)} in all` : describeExport({ bytes, quality, fullBytes });
+  const limit =
+    limitKB === null ? '' : missed ? ` That is over your ${formatKB(limitKB)} limit; choose a smaller size to go lower.` : ` That fits under ${formatKB(limitKB)}.`;
+  return `This would save ${what}, ${sizeText}${slides > 1 ? '.' : ''}${limit} Nothing was saved.`;
 }

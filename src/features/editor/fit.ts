@@ -2,7 +2,11 @@
  * Where the photo sits in the frame. Pure maths (no Skia, no React) so the
  * preview, the export and the touch handling all agree and can be tested.
  */
-export type FitKind = 'contain' | 'cover';
+/**
+ * contain: the whole photo inside the frame. cover: the photo fills the frame and the edges are cropped.
+ * stretch: the photo is pulled to the exact frame shape, so it is squashed or stretched out of proportion.
+ */
+export type FitKind = 'contain' | 'cover' | 'stretch';
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;
@@ -37,8 +41,11 @@ export type FitInput = {
 };
 
 export type FitLayout = {
-  /** Output pixels per photo pixel. */
+  /** Output pixels per photo pixel. For Stretch the two axes differ; this is the mean of them. */
   s: number;
+  /** Output pixels per photo pixel across and down. Equal to `s` unless the fit is Stretch. */
+  sx: number;
+  sy: number;
   dw: number;
   dh: number;
   /** Top-left of the photo in the output. */
@@ -53,13 +60,17 @@ export function fitLayout({ ow, oh, width, height, pad, fit, zoom, panX, panY }:
   const aw = width - 2 * pad;
   const ah = height - 2 * pad;
   const base = fit === 'contain' ? Math.min(aw / ow, ah / oh) : Math.max(aw / ow, ah / oh);
-  const s = base * zoom;
-  const dw = ow * s;
-  const dh = oh * s;
+  const sx = (fit === 'stretch' ? aw / ow : base) * zoom;
+  const sy = (fit === 'stretch' ? ah / oh : base) * zoom;
+  const s = (sx + sy) / 2;
+  const dw = ow * sx;
+  const dh = oh * sy;
   const overflowX = Math.max(0, (dw - aw) / 2);
   const overflowY = Math.max(0, (dh - ah) / 2);
   return {
     s,
+    sx,
+    sy,
     dw,
     dh,
     dx: (width - dw) / 2 + clamp(panX, -1, 1) * overflowX,
