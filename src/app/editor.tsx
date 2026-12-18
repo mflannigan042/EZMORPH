@@ -81,6 +81,17 @@ import {
   parseCustomKB,
   searchQuality,
 } from '@/features/sizes/targetSize';
+import {
+  DEFAULT_DPI,
+  DPI_OPTIONS,
+  SIZE_UNITS,
+  formatUnit,
+  parseSizeText,
+  setSide,
+  swapSize,
+  toPx,
+  type SizeUnit,
+} from '@/features/sizes/customSize';
 import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
@@ -124,6 +135,11 @@ type Doc = {
   presetId: string;
   customW: number;
   customH: number;
+  /** How the custom size is typed and shown. The size itself is always kept in pixels. */
+  customUnit: SizeUnit;
+  customDpi: number;
+  /** Width / height while "Lock ratio" is on, otherwise null. */
+  customRatio: number | null;
   fit: FitMode;
   zoom: number;
   background: Background;
@@ -149,6 +165,9 @@ const START: Doc = {
   presetId: SIZE_PRESETS[0].id,
   customW: 1080,
   customH: 1080,
+  customUnit: 'px',
+  customDpi: DEFAULT_DPI,
+  customRatio: null,
   fit: 'contain',
   zoom: 1,
   background: 'blur',
@@ -226,8 +245,6 @@ async function makeThumb(
   });
   return img ? `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}` : null;
 }
-
-const clampSize = (n: number) => Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, Math.round(n) || CUSTOM_MIN));
 
 export default function Editor() {
   const router = useRouter();
@@ -809,22 +826,62 @@ export default function Editor() {
               </Text>
             )}
             {preset.id === 'custom' && (
-              <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
-                <SizeInput
-                  label="Width"
-                  value={doc.customW}
-                  onCommit={(customW) => edit({ customW }, `custom-w-${Date.now()}`)}
-                />
-                <Text style={styles.times}>×</Text>
-                <SizeInput
-                  label="Height"
-                  value={doc.customH}
-                  onCommit={(customH) => edit({ customH }, `custom-h-${Date.now()}`)}
-                />
-                <Text style={styles.hint}>
-                  px, {CUSTOM_MIN}–{CUSTOM_MAX}
+              <>
+                <Label style={styles.gapTop}>Units</Label>
+                <View style={styles.row}>
+                  {SIZE_UNITS.map((u) => (
+                    <Chip key={u} label={u} selected={doc.customUnit === u} onPress={() => edit({ customUnit: u }, 'custom-unit')} />
+                  ))}
+                  {doc.customUnit !== 'px' &&
+                    DPI_OPTIONS.map((d) => (
+                      <Chip key={d} label={`${d} DPI`} selected={doc.customDpi === d} onPress={() => edit({ customDpi: d }, 'custom-dpi')} />
+                    ))}
+                </View>
+                <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
+                  <SizeInput
+                    label="Width"
+                    valuePx={doc.customW}
+                    unit={doc.customUnit}
+                    dpi={doc.customDpi}
+                    onCommit={(px) => {
+                      const s = setSide('w', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
+                      edit({ customW: s.w, customH: s.h }, `custom-w-${Date.now()}`);
+                    }}
+                  />
+                  <Text style={styles.times}>×</Text>
+                  <SizeInput
+                    label="Height"
+                    valuePx={doc.customH}
+                    unit={doc.customUnit}
+                    dpi={doc.customDpi}
+                    onCommit={(px) => {
+                      const s = setSide('h', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
+                      edit({ customW: s.w, customH: s.h }, `custom-h-${Date.now()}`);
+                    }}
+                  />
+                </View>
+                <View style={[styles.row, styles.gapTop]}>
+                  <Chip
+                    label={doc.customRatio === null ? 'Lock ratio' : 'Ratio locked'}
+                    selected={doc.customRatio !== null}
+                    onPress={() => edit({ customRatio: doc.customRatio === null ? doc.customW / doc.customH : null }, 'custom-lock')}
+                  />
+                  <Chip
+                    label="⇄ Swap"
+                    selected={false}
+                    onPress={() => {
+                      const s = swapSize({ w: doc.customW, h: doc.customH });
+                      edit(
+                        { customW: s.w, customH: s.h, customRatio: doc.customRatio === null ? null : 1 / doc.customRatio },
+                        `custom-swap-${Date.now()}`,
+                      );
+                    }}
+                  />
+                </View>
+                <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                  Exports at {doc.customW} × {doc.customH} px. Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
                 </Text>
-              </View>
+              </>
             )}
             <Label style={styles.gapTop}>Photo fit</Label>
             <View style={styles.row}>
@@ -1152,27 +1209,46 @@ export default function Editor() {
   );
 }
 
-/** Number field for a custom size. Saves (within limits) when the field loses focus or Enter is pressed. */
-function SizeInput({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+/**
+ * Number field for a custom size, typed in px, in or cm. Reports whole pixels (the limits are applied by
+ * the caller) when the field loses focus or Enter is pressed. Text that isn't a number, or that shows the
+ * same size again, changes nothing and the field goes back to the current value.
+ */
+function SizeInput({
+  label,
+  valuePx,
+  unit,
+  dpi,
+  onCommit,
+}: {
+  label: string;
+  valuePx: number;
+  unit: SizeUnit;
+  dpi: number;
+  onCommit: (px: number) => void;
+}) {
+  const shown = formatUnit(valuePx, unit, dpi);
+  // Re-mount when the value changes elsewhere (undo, limits, unit), so the field shows it.
+  const [version, setVersion] = useState(0);
   const commit = (text: string) => {
-    const next = clampSize(Number(text.replace(/[^0-9]/g, '')));
-    if (next !== value) onCommit(next);
+    const n = parseSizeText(text, unit);
+    if (n !== null && text.trim().replace(',', '.') !== shown) onCommit(toPx(n, unit, dpi));
+    setVersion((v) => v + 1);
   };
   return (
     <View style={{ gap: Spacing.xs }}>
-      <Label style={{ marginBottom: 0 }}>{label}</Label>
+      <Label style={{ marginBottom: 0 }}>{`${label} (${unit})`}</Label>
       <TextInput
-        // Re-mount when the value changes elsewhere (undo, limits), so the field shows it.
-        key={value}
-        accessibilityLabel={`Custom ${label.toLowerCase()} in pixels`}
-        defaultValue={String(value)}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        maxLength={4}
+        key={`${shown}-${version}`}
+        accessibilityLabel={`Custom ${label.toLowerCase()} in ${unit === 'px' ? 'pixels' : unit === 'in' ? 'inches' : 'centimetres'}`}
+        defaultValue={shown}
+        keyboardType={unit === 'px' ? 'number-pad' : 'decimal-pad'}
+        inputMode={unit === 'px' ? 'numeric' : 'decimal'}
+        maxLength={7}
         returnKeyType="done"
         onEndEditing={(e) => commit(e.nativeEvent.text)}
         onSubmitEditing={(e) => commit(e.nativeEvent.text)}
-        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? String(value))}
+        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? shown)}
         style={[styles.input, styles.sizeInput]}
       />
     </View>
