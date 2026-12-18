@@ -1,19 +1,22 @@
+import { EXPORT_FORMATS, type ExportFormat } from './exportFormat';
+
 export type SaveResult = { saved: boolean; shared: boolean; message: string };
 
-function toBlob(base64: string): Blob {
+function toBlob(base64: string, mime = 'image/jpeg'): Blob {
   const bytes = atob(base64);
   const buffer = new Uint8Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) buffer[i] = bytes.charCodeAt(i);
-  return new Blob([buffer], { type: 'image/jpeg' });
+  return new Blob([buffer], { type: mime });
 }
 
 /**
  * Web: on phones that support sharing files (most mobile browsers), open the
- * share sheet; everywhere else, download the JPG.
+ * share sheet; everywhere else, download the image.
  */
-export async function saveAndShare(base64: string, fileName: string): Promise<SaveResult> {
-  const blob = toBlob(base64);
-  const file = new File([blob], fileName, { type: 'image/jpeg' });
+export async function saveAndShare(base64: string, fileName: string, format: ExportFormat = 'jpg'): Promise<SaveResult> {
+  const { mime } = EXPORT_FORMATS[format];
+  const blob = toBlob(base64, mime);
+  const file = new File([blob], fileName, { type: mime });
 
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
@@ -49,8 +52,12 @@ function download(blob: Blob, fileName: string) {
  * otherwise download them one after another (the browser may ask to allow
  * several downloads).
  */
-export async function saveAndShareMany(items: { base64: string; fileName: string }[]): Promise<SaveResult> {
-  const files = items.map((i) => new File([toBlob(i.base64)], i.fileName, { type: 'image/jpeg' }));
+export async function saveAndShareMany(
+  items: { base64: string; fileName: string }[],
+  format: ExportFormat = 'jpg',
+): Promise<SaveResult> {
+  const { mime } = EXPORT_FORMATS[format];
+  const files = items.map((i) => new File([toBlob(i.base64, mime)], i.fileName, { type: mime }));
 
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;

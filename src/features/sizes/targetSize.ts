@@ -47,3 +47,24 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
+
+export const MIN_CUSTOM_KB = 10;
+export const MAX_CUSTOM_KB = 20_480;
+
+/** A typed limit in KB, or null when it isn't a whole number from 10 to 20,480 (20 MB). */
+export function parseCustomKB(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d{1,5}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= MIN_CUSTOM_KB && n <= MAX_CUSTOM_KB ? n : null;
+}
+
+/** "412 KB at quality 76. Full quality would be 1.90 MB." for the status line after an export. */
+export function describeExport(args: { bytes: number; quality: number | null; fullBytes: number | null }): string {
+  const { bytes, quality, fullBytes } = args;
+  let text = formatBytes(bytes);
+  if (quality !== null) text += ` at quality ${quality}`;
+  text += '.';
+  if (fullBytes !== null && fullBytes > bytes) text += ` Full quality would be ${formatBytes(fullBytes)}.`;
+  return text;
+}

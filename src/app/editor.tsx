@@ -63,7 +63,24 @@ import {
 } from '@/features/editor/layers';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
-import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality } from '@/features/sizes/targetSize';
+import {
+  DEFAULT_QUALITY,
+  EXPORT_FORMATS,
+  FORMAT_ORDER,
+  MIN_QUALITY,
+  type ExportFormat,
+} from '@/features/editor/exportFormat';
+import {
+  MAX_CUSTOM_KB,
+  MIN_CUSTOM_KB,
+  base64Bytes,
+  describeExport,
+  formatBytes,
+  formatKB,
+  kbToBytes,
+  parseCustomKB,
+  searchQuality,
+} from '@/features/sizes/targetSize';
 import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, type AiOp, type AiUsage } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
@@ -229,6 +246,11 @@ export default function Editor() {
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
   const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
   const [maxKB, setMaxKB] = useState<number | null>(null);
+  /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
+  const [format, setFormat] = useState<ExportFormat>('jpg');
+  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [customOn, setCustomOn] = useState(false);
+  const [customText, setCustomText] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [aiOp, setAiOp] = useState<AiOp>('expand');
   const [aiText, setAiText] = useState('');
@@ -315,42 +337,68 @@ export default function Editor() {
   /** Render the edit again at the preset's exact pixel size, then save and share it. */
   const exportPhoto = async () => {
     if (!image || exporting) return;
+    if (customOn && maxKB === null) {
+      setStatus(`Enter a file-size limit in KB, from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')}, or pick another limit.`);
+      return;
+    }
     setExporting(true);
     setStatus(null);
     try {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
       let missed: string | null = null;
-      /** JPG at the usual quality, or the highest quality that fits the chosen limit. */
+      const fmt = EXPORT_FORMATS[format];
+      const skiaFormat = ImageFormat[fmt.skia];
+      const info = { bytes: 0, quality: null as number | null, fullBytes: null as number | null };
+      /** The chosen format at the chosen quality, or the highest quality that fits the limit. PNG is lossless. */
       const encode = (img: { encodeToBase64: (f: ImageFormat, q: number) => string }) => {
-        if (!maxKB) return img.encodeToBase64(ImageFormat.JPEG, 92);
+        if (!fmt.lossy) {
+          const b64 = img.encodeToBase64(skiaFormat, 100);
+          info.bytes = base64Bytes(b64);
+          return b64;
+        }
         const cache = new Map<number, string>();
         const at = (q: number) => {
-          const b64 = cache.get(q) ?? img.encodeToBase64(ImageFormat.JPEG, q);
+          const b64 = cache.get(q) ?? img.encodeToBase64(skiaFormat, q);
           cache.set(q, b64);
           return b64;
         };
-        const r = searchQuality((q) => base64Bytes(at(q)), kbToBytes(maxKB));
-        if (!r.ok) {
-          missed = `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
+        let chosen = quality;
+        if (maxKB) {
+          const r = searchQuality((q) => base64Bytes(at(q)), kbToBytes(maxKB), {
+            start: quality,
+            floor: Math.min(MIN_QUALITY, quality),
+          });
+          chosen = r.quality;
+          if (!r.ok) {
+            missed = `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
+          }
         }
-        return at(r.quality);
+        const b64 = at(chosen);
+        info.bytes = base64Bytes(b64);
+        info.quality = chosen;
+        if (chosen < 100) info.fullBytes = base64Bytes(at(100));
+        return b64;
       };
       if (slides > 1) {
         // Render one slide at a time at its own size, so memory stays at one slide's worth.
         const items: { base64: string; fileName: string }[] = [];
+        let total = 0;
         for (let i = 0; i < slides; i++) {
           const slide = await drawAsImage(
             <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} fonts={fonts} />,
             { width: preset.width, height: preset.height },
           );
           if (!slide) throw new Error('Rendering failed');
+          const b64 = encode(slide);
+          total += info.bytes;
           items.push({
-            base64: encode(slide),
-            fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.jpg`,
+            base64: b64,
+            fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.${fmt.ext}`,
           });
         }
-        const result = await saveAndShareMany(items);
-        setStatus(missed ? `${missed} ${result.message}` : result.message);
+        const result = await saveAndShareMany(items, format);
+        const note = `${fmt.label}, ${formatBytes(total)} in all.`;
+        setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
         return;
       }
       const full = await drawAsImage(
@@ -359,8 +407,9 @@ export default function Editor() {
       );
       if (!full) throw new Error('Rendering failed');
       const base64 = encode(full);
-      const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.jpg`);
-      setStatus(missed ? `${missed} ${result.message}` : result.message);
+      const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.${fmt.ext}`, format);
+      const note = `${fmt.label}, ${describeExport(info)}`;
+      setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
     } catch {
       setStatus('Export didn’t work. Try again, or choose a smaller photo.');
     } finally {
@@ -640,21 +689,75 @@ export default function Editor() {
                 {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Pick a limit below.
               </Text>
             ) : null}
-            <Label style={styles.gapTop}>File size</Label>
+            <Label style={styles.gapTop}>Format</Label>
             <ChipRow>
-              <Chip label="No limit" selected={maxKB === null} onPress={() => setMaxKB(null)} />
-              {KB_LIMITS.map((k) => (
-                <Chip
-                  key={k}
-                  label={`Under ${formatKB(k)}`}
-                  selected={maxKB === k}
-                  onPress={() => setMaxKB(k)}
-                />
+              {FORMAT_ORDER.map((f) => (
+                <Chip key={f} label={EXPORT_FORMATS[f].label} selected={format === f} onPress={() => setFormat(f)} />
               ))}
             </ChipRow>
-            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-              A KB here is 1,024 bytes, so “Under 100 KB” means up to 102,400 bytes.
-            </Text>
+            {EXPORT_FORMATS[format].lossy ? (
+              <>
+                <SliderRow label="Quality" value={quality} min={MIN_QUALITY} max={100} unit="%" onChange={(v) => setQuality(Math.round(v))} />
+                <Label style={styles.gapTop}>File size</Label>
+                <ChipRow>
+                  <Chip
+                    label="No limit"
+                    selected={maxKB === null && !customOn}
+                    onPress={() => {
+                      setCustomOn(false);
+                      setMaxKB(null);
+                    }}
+                  />
+                  {KB_LIMITS.map((k) => (
+                    <Chip
+                      key={k}
+                      label={`Under ${formatKB(k)}`}
+                      selected={!customOn && maxKB === k}
+                      onPress={() => {
+                        setCustomOn(false);
+                        setMaxKB(k);
+                      }}
+                    />
+                  ))}
+                  <Chip
+                    label="Custom"
+                    selected={customOn}
+                    onPress={() => {
+                      setCustomOn(true);
+                      setMaxKB(parseCustomKB(customText));
+                    }}
+                  />
+                </ChipRow>
+                {customOn ? (
+                  <TextInput
+                    value={customText}
+                    onChangeText={(t) => {
+                      const digits = t.replace(/\D/g, '').slice(0, 5);
+                      setCustomText(digits);
+                      setMaxKB(parseCustomKB(digits));
+                    }}
+                    placeholder={`Limit in KB, for example 250`}
+                    placeholderTextColor={Colors.muted}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    style={[styles.input, styles.gapTop]}
+                    accessibilityLabel="File-size limit in KB"
+                  />
+                ) : null}
+                <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                  {customOn && maxKB === null
+                    ? `Enter a whole number from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')} KB. `
+                    : ''}
+                  A KB here is 1,024 bytes, so “Under 100 KB” means up to 102,400 bytes. With a limit, quality drops
+                  only as far as needed, up to the Quality setting.
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                PNG keeps every pixel, so it has no quality setting and can’t be squeezed under a file-size limit. Use
+                JPG or WebP for a smaller file.
+              </Text>
+            )}
             <Label style={styles.gapTop}>Carousel</Label>
             <ChipRow>
               <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />

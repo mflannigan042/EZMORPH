@@ -78,6 +78,8 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 - FR-8: Release 1 sign-in is Google, email and phone. Release 2 adds Apple.
 - FR-9: A user can report an offensive or harmful AI result inside the app (Google Play requires this). The report is text only (tool, reason, short note), never the photo, and is deleted with the account.
 - FR-10: A "KB" is 1,024 bytes, so "under 100 KB" means at most 102,400 bytes.
+- FR-11: Compress. Export format is JPG, WebP or PNG. JPG and WebP have a quality slider (40 to 100) and an optional file-size limit (presets or a typed 10 to 20,480 KB); with a limit, quality drops only as far as needed. PNG is lossless, so it has no quality or limit. After an export the app shows the file size and what full quality would have been. All on the device.
+- FR-12: Upscale and de-blur (planned): a dedicated upscaler on Google Vertex AI, as a Pro AI tool.
 
 ### Non-goals
 
