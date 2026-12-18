@@ -26,7 +26,7 @@ Both are off when empty. A Sentry DSN and a PostHog project key are not secrets.
 | `EXPO_PUBLIC_SENTRY_DSN` | Crash and error reports (Sentry) |
 | `EXPO_PUBLIC_POSTHOG_KEY` | Usage statistics (PostHog EU), behind the consent prompt |
 | `EXPO_PUBLIC_POSTHOG_HOST` | Optional. Defaults to `https://eu.i.posthog.com` |
-| `SENTRY_AUTH_TOKEN` | Secret, for uploading source maps. Not wired yet |
+| `SENTRY_AUTH_TOKEN` | Secret, for uploading source maps (`npm run export:web:release`, and an EAS variable for Android builds). Never commit it |
 
 ## Local only
 
