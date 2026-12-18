@@ -34,7 +34,7 @@
 - [ ] Firestore rules deployed
 - [ ] Stripe live keys, prices and webhook set
 - [ ] `ezmorph.app` serves over HTTPS
-- [ ] Error reporting or a way to see function logs after launch. Built (Sentry, `docs/monitoring.md`); open until the DSN is set, source maps are uploaded and an alert exists
+- [ ] Error reporting or a way to see function logs after launch. Built (Sentry, `docs/monitoring.md`); open until the DSN is set in the real builds, source maps are uploaded and an alert exists
 - [ ] Google Play data safety form and listing complete
 
 ## Code cleanup log

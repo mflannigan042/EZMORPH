@@ -58,6 +58,7 @@
     "setup-skia-web": "setup-skia-web public",
     "postinstall": "setup-skia-web public",
     "export:web": "expo export --platform web && node scripts/seo-pages.mjs",
+    "export:web:release": "expo export --platform web --source-maps && node scripts/seo-pages.mjs && SENTRY_ORG=ezmorph-app SENTRY_PROJECT=ezmorph sentry-expo-upload-sourcemaps dist && node -e \"require('node:fs').readdirSync('dist/_expo/static/js/web').filter(f=>f.endsWith('.map')).forEach(f=>require('node:fs').rmSync('dist/_expo/static/js/web/'+f))\"",
     "test": "node --test \"src/**/*.test.ts\""
   },
   "private": true
