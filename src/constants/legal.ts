@@ -6,7 +6,7 @@
 export const OWNER_NAME = 'Michael Flannigan';
 export const SUPPORT_EMAIL = 'support@ezmorph.app';
 export const GOVERNING_STATE = 'Minnesota';
-export const LEGAL_UPDATED = 'December 10, 2026';
+export const LEGAL_UPDATED = 'December 18, 2026';
 
 /** Public web address of the app, used for links in the store listings. */
 export const SITE_URL = 'https://ezmorph.app';

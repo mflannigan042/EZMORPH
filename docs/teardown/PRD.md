@@ -74,7 +74,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 - FR-4: Android purchases must write the same `entitlements/{uid}` fields (`pro`, `plan`, `status`), because the AI function reads them.
 - FR-5: AI allowances are counted on the server in `aiUsage/{uid}`.
 - FR-6: An AI result opens as a new project so the original stays.
-- FR-7: A photo sent for an AI edit is not stored after the result returns.
+- FR-7: A photo sent for an AI edit is not stored by us after the result returns. Google's Gemini API keeps it for a limited time for misuse checks, and does not use it to improve its products only while the key's Google Cloud project has Cloud Billing on.
 - FR-8: Release 1 sign-in is Google, email and phone. Release 2 adds Apple.
 
 ### Non-goals

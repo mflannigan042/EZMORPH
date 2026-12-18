@@ -19,7 +19,7 @@ Start with `docs/HANDOVER.md` and `docs/CONSTRAINTS.md`. Plan and status: `docs/
 - AI tools (AI Expand, background swap, object removal) ship at launch via Gemini image models called from the `aiEdit` Cloud Function (`functions/src/ai.ts`, rules in `aiRules.ts`). Monthly allowance: 60 AI edits (30 on Lifetime, 5 during the trial), counted server-side in Firestore `aiUsage/{uid}`; a failed edit is refunded. The app talks to it through `src/features/ai/`. The AI result opens as a new project so the original stays.
 - Launch market: US only, English.
 - Everything is original: never copy Instasize names, screens, copy or assets.
-- The Privacy Policy promises: ordinary editing stays on the device; photos sent for AI edits are used only for that edit and never stored after the result returns; no ad trackers; no selling data. Keep new features consistent with `src/content/legal.ts` (or update it and `LEGAL_UPDATED` in `src/constants/legal.ts`).
+- The Privacy Policy promises: ordinary editing stays on the device; photos sent for AI edits are used only for that edit and we never store them (Google's Gemini API keeps them for a limited time to check for misuse, and does not use them to improve its products only while the key's Google Cloud project has Cloud Billing on); no ad trackers; no selling data. Keep new features consistent with `src/content/legal.ts` (or update it and `LEGAL_UPDATED` in `src/constants/legal.ts`).
 - Public routes (`/terms`, `/privacy`, `/support`, `/delete-account`) sit outside the `Stack.Protected` guards and must stay reachable signed out.
 
 ## Code layout
