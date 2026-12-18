@@ -7,9 +7,9 @@ FR numbers below are Part B's (the Instasize research section of the PRD), not P
 ## Features
 
 - [ ] **FR-1 Import.** Only the photo-library picker exists. Missing: drag and drop, paste, camera, share into the app, HEIC decoding on web, the 100 MP limit with a 40 MP warning, and an out-of-memory message. `app.json` asks for the camera permission but no code uses the camera. Build the camera button or drop the permission, because Play review flags unused permissions.
-- [ ] **FR-3 Custom size.** Pixels only. Missing: inches and cm with DPI, lock ratio, swap width and height.
-- [ ] **FR-4 Fit.** "No crop" and "Fill frame" with position sliders and zoom. Missing: drag or pinch to pan, a one-tap centre.
-- [ ] **FR-5 Borders.** Colour, gradient, blur, width, corner radius, shadow. Missing: the 20 hand-made border styles.
+- [x] **FR-3 Custom size.** Built on 18 December: px, in and cm with 72, 150 or 300 DPI, lock ratio, swap. Driven in Chrome (1234 × 567 px exported at exactly 1234 × 567). Not checked on a phone keyboard.
+- [x] **FR-4 Fit.** Built on 18 December: drag to move the photo, two-finger pinch and mouse wheel to zoom, a Centre photo button. Drag, wheel and Centre driven in Chrome. Pinch and touch drag are not tested on a real phone.
+- [x] **FR-5 Borders.** Built on 18 December: 20 original styles in a Border style row with a colour picker. All 20 exported at 1080 × 1080 in Chrome and looked at. Not checked on a phone.
 - [ ] **FR-8 Export.** Format, quality and file-size limit are done (PR 26). Not verified: GPS data is stripped and EXIF orientation is applied (Skia re-encodes the image, so both probably hold; test with a phone photo). The PRD allows an optional step that shrinks dimensions when a limit can't be met; `DECISIONS.md` says never shrink. Change the PRD to match.
 - [ ] **FR-9 Save and share.** No copy to clipboard on web.
 - [ ] **FR-10 Reset.** No "reset to original" with a confirm found. Undo is 60 steps (PRD says 30).

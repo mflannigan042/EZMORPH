@@ -36,20 +36,26 @@ import type { ReactNode } from 'react';
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
+import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
+import { frameShapes } from '@/features/editor/frames';
 import { concat } from '@/features/editor/looks';
 
 export type Background = 'blur' | 'color' | 'gradient';
-export type FitMode = 'contain' | 'cover';
+export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
 export type EditState = {
   fit: FitMode;
   zoom: number; // 0.5..2
+  panX: number; // -1..1: where the photo sits across its overflow (0 = centred), see fit.ts
+  panY: number;
   background: Background;
   color: string;
   padding: number; // border width, % of the shorter side (0..25)
   radius: number; // corner radius in px at 1080 wide (0..80)
   shadow: boolean;
+  frame: string; // border style id from frames.ts, or 'none'
+  frameColor: string;
   matrix: number[]; // color matrix from the look + adjustments
   vignette: number; // 0..100
   sharpen: number; // 0..100
@@ -80,12 +86,7 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   const ow = turned ? ih : iw;
   const oh = turned ? iw : ih;
 
-  let cw = ow;
-  let ch = oh;
-  if (st.crop) {
-    if (ow / oh > st.crop) cw = oh * st.crop;
-    else ch = ow / st.crop;
-  }
+  const { w: cw, h: ch } = croppedSize(iw, ih, st.rotation, st.crop);
   const cx = ((ow - cw) / 2) * (1 + st.cropX / 100);
   const cy = ((oh - ch) / 2) * (1 + st.cropY / 100);
 
@@ -144,21 +145,24 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
   const slideW = width / slides;
   const short = Math.min(slideW, height);
 
+  const pad = Math.round((short * state.padding) / 100);
   let photo = null;
   let backdrop = null;
   if (image) {
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    const pad = Math.round((short * state.padding) / 100);
-    const aw = width - 2 * pad;
-    const ah = height - 2 * pad;
-    const base = state.fit === 'contain' ? Math.min(aw / o.w, ah / o.h) : Math.max(aw / o.w, ah / o.h);
-    const s = base * state.zoom;
-    const dw = o.w * s;
-    const dh = o.h * s;
-    const dx = (width - dw) / 2;
-    const dy = (height - dh) / 2;
+    const { s, dw, dh, dx, dy } = fitLayout({
+      ow: o.w,
+      oh: o.h,
+      width,
+      height,
+      pad,
+      fit: state.fit,
+      zoom: state.zoom,
+      panX: state.panX,
+      panY: state.panY,
+    });
     // The visible photo box never spills into the border.
     const bx = Math.max(dx, pad);
     const by = Math.max(dy, pad);
@@ -231,7 +235,34 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         <Fill color={state.color} />
       )}
       {photo}
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
+    </Group>
+  );
+}
+
+/** The chosen border style, drawn over the border band (see frames.ts). */
+function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number }) {
+  const shapes = frameShapes(props.style, props.width, props.height, props.pad);
+  return (
+    <Group>
+      {shapes.map((s, i) => {
+        const path = Skia.Path.MakeFromSVGString(s.d);
+        if (!path) return null;
+        return (
+          <Path
+            key={i}
+            path={path}
+            color={props.color}
+            style={s.mode}
+            strokeWidth={s.width ?? 0}
+            strokeJoin="round"
+            strokeCap="round"
+            opacity={s.alpha ?? 1}>
+            {s.dash ? <DashPathEffect intervals={s.dash} /> : null}
+          </Path>
+        );
+      })}
     </Group>
   );
 }

@@ -16,4 +16,7 @@ Add a row when a choice is made that someone might later undo by mistake.
 | `web.output` is `single` | Static rendering would run Skia without CanvasKit |
 | Dark theme only | One brand look on every platform |
 | Preset sizes carry a `source` link and are not `checked` until someone verifies them | A wrong platform size would be published as fact |
+| A custom size is stored in pixels; inches and cm are only for typing and reading | An export is always whole pixels, so 1234 × 567 can't drift through unit rounding |
+| Photo pan is stored as -1 to 1 of the photo's overflow, not in pixels | It stays in range when the zoom, border or output size changes, and the preview matches the export |
+| Border styles are plain SVG path data scaled by the border width | The preview and the full-size export draw the same picture, and the shapes can be unit tested without Skia |
 | "Under N KB" export lowers quality only (92 down to 40) and never shrinks the picture | The output keeps the exact pixel size the user chose; if it can't fit, the app says so |

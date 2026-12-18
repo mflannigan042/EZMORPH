@@ -10,7 +10,7 @@ import {
 } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
   Pressable,
@@ -81,6 +81,19 @@ import {
   parseCustomKB,
   searchQuality,
 } from '@/features/sizes/targetSize';
+import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
+import { FRAME_STYLES } from '@/features/editor/frames';
+import {
+  DEFAULT_DPI,
+  DPI_OPTIONS,
+  SIZE_UNITS,
+  formatUnit,
+  parseSizeText,
+  setSide,
+  swapSize,
+  toPx,
+  type SizeUnit,
+} from '@/features/sizes/customSize';
 import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
@@ -124,13 +137,24 @@ type Doc = {
   presetId: string;
   customW: number;
   customH: number;
+  /** How the custom size is typed and shown. The size itself is always kept in pixels. */
+  customUnit: SizeUnit;
+  customDpi: number;
+  /** Width / height while "Lock ratio" is on, otherwise null. */
+  customRatio: number | null;
   fit: FitMode;
   zoom: number;
+  /** Where the photo sits across its overflow, -1..1, 0 = centred (see features/editor/fit.ts). */
+  panX: number;
+  panY: number;
   background: Background;
   color: string;
   padding: number;
   radius: number;
   shadow: boolean;
+  /** Border style id from features/editor/frames.ts, or 'none', and its colour. */
+  frame: string;
+  frameColor: string;
   look: string;
   adj: Adjustments;
   /** Text and stickers over the photo, bottom to top. */
@@ -149,13 +173,20 @@ const START: Doc = {
   presetId: SIZE_PRESETS[0].id,
   customW: 1080,
   customH: 1080,
+  customUnit: 'px',
+  customDpi: DEFAULT_DPI,
+  customRatio: null,
   fit: 'contain',
   zoom: 1,
+  panX: 0,
+  panY: 0,
   background: 'blur',
   color: BORDER_COLORS[0],
   padding: 6,
   radius: 0,
   shadow: true,
+  frame: 'none',
+  frameColor: BORDER_COLORS[0],
   look: 'original',
   adj: NO_ADJUSTMENTS,
   layers: [],
@@ -227,8 +258,6 @@ async function makeThumb(
   return img ? `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}` : null;
 }
 
-const clampSize = (n: number) => Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, Math.round(n) || CUSTOM_MIN));
-
 export default function Editor() {
   const router = useRouter();
   const params = useLocalSearchParams<{ project?: string }>();
@@ -278,11 +307,15 @@ export default function Editor() {
   const state: EditState = {
     fit: doc.fit,
     zoom: doc.zoom,
+    panX: doc.panX,
+    panY: doc.panY,
     background: doc.background,
     color: doc.color,
     padding: doc.padding,
     radius: doc.radius,
     shadow: doc.shadow,
+    frame: doc.frame,
+    frameColor: doc.frameColor,
     matrix,
     vignette: adj.vignette,
     sharpen: adj.sharpen,
@@ -434,6 +467,38 @@ export default function Editor() {
   const selectedBox = selected ? (boxes[layers.indexOf(selected)] ?? null) : null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
+  // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
+  const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
+  const photoFit = cropped
+    ? fitLayout({
+        ow: cropped.w,
+        oh: cropped.h,
+        width: pw,
+        height: ph,
+        pad: Math.round((Math.min(pw / slides, ph) * doc.padding) / 100),
+        fit: doc.fit,
+        zoom: doc.zoom,
+        panX: doc.panX,
+        panY: doc.panY,
+      })
+    : null;
+  const photoDrag = useRef<{ x: number; y: number; panX: number; panY: number; dist: number; zoom: number } | null>(null);
+  const overlayRef = useRef<ComponentRef<typeof View>>(null);
+  const zoomNow = useRef(doc.zoom);
+  useEffect(() => {
+    zoomNow.current = doc.zoom;
+  }, [doc.zoom]);
+  useEffect(() => {
+    const el = overlayRef.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      edit({ zoom: pinchZoom(zoomNow.current, 1, Math.exp(-e.deltaY / 400)) }, 'zoom');
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [edit]);
+
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox({ w: Math.floor(width - 32), h: Math.floor(height - 32) });
@@ -559,7 +624,7 @@ export default function Editor() {
       });
       setAiUsage({ used: result.used, limit: result.limit });
       await openPhoto(await aiResultUri(result.image, result.mimeType));
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
     } catch (err) {
       setStatus(err instanceof AccountError ? err.message : 'Enlarging didn’t work. Try again.');
@@ -593,7 +658,7 @@ export default function Editor() {
       setAiUsage({ used: result.used, limit: result.limit });
       await openPhoto(await aiResultUri(result.image, result.mimeType));
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
     } catch (err) {
       setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
@@ -656,13 +721,19 @@ export default function Editor() {
           {Array.from({ length: slides - 1 }, (_, i) => (
             <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
           ))}
-          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, touches pass through. */}
+          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
           <View
+            ref={overlayRef}
             style={StyleSheet.absoluteFill}
+            accessibilityHint="Drag to move the photo. Pinch or scroll to zoom."
             onStartShouldSetResponder={(e) => {
               const { locationX: x, locationY: y } = e.nativeEvent;
               const i = hitTest(boxes, x, y, 8);
-              if (i === null) return false;
+              if (i === null) {
+                if (!photoFit) return false;
+                photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
+                return true;
+              }
               const l = layers[i];
               drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
               setSelectedId(l.id);
@@ -671,13 +742,33 @@ export default function Editor() {
             }}
             onResponderTerminationRequest={() => false}
             onResponderMove={(e) => {
+              const { locationX: x, locationY: y, touches } = e.nativeEvent;
+              const p = photoDrag.current;
+              if (p && photoFit) {
+                if (touches.length >= 2) {
+                  const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+                  if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
+                  else edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
+                } else if (p.dist) {
+                  // One finger lifted after a pinch: carry on panning from where it is now.
+                  Object.assign(p, { dist: 0, x, y, panX: doc.panX, panY: doc.panY });
+                } else {
+                  edit(
+                    {
+                      panX: panFromDrag(p.panX, x - p.x, photoFit.overflowX),
+                      panY: panFromDrag(p.panY, y - p.y, photoFit.overflowY),
+                    },
+                    'pan',
+                  );
+                }
+                return;
+              }
               const d = drag.current;
               if (!d) return;
-              const { locationX: x, locationY: y } = e.nativeEvent;
               updateLayer(d.id, { x: clamp01((x + d.dx) / pw), y: clamp01((y + d.dy) / ph) }, 'drag');
             }}
-            onResponderRelease={() => (drag.current = null)}
-            onResponderTerminate={() => (drag.current = null)}
+            onResponderRelease={() => (drag.current = photoDrag.current = null)}
+            onResponderTerminate={() => (drag.current = photoDrag.current = null)}
           />
         </View>
       </View>
@@ -809,22 +900,62 @@ export default function Editor() {
               </Text>
             )}
             {preset.id === 'custom' && (
-              <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
-                <SizeInput
-                  label="Width"
-                  value={doc.customW}
-                  onCommit={(customW) => edit({ customW }, `custom-w-${Date.now()}`)}
-                />
-                <Text style={styles.times}>×</Text>
-                <SizeInput
-                  label="Height"
-                  value={doc.customH}
-                  onCommit={(customH) => edit({ customH }, `custom-h-${Date.now()}`)}
-                />
-                <Text style={styles.hint}>
-                  px, {CUSTOM_MIN}–{CUSTOM_MAX}
+              <>
+                <Label style={styles.gapTop}>Units</Label>
+                <View style={styles.row}>
+                  {SIZE_UNITS.map((u) => (
+                    <Chip key={u} label={u} selected={doc.customUnit === u} onPress={() => edit({ customUnit: u }, 'custom-unit')} />
+                  ))}
+                  {doc.customUnit !== 'px' &&
+                    DPI_OPTIONS.map((d) => (
+                      <Chip key={d} label={`${d} DPI`} selected={doc.customDpi === d} onPress={() => edit({ customDpi: d }, 'custom-dpi')} />
+                    ))}
+                </View>
+                <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
+                  <SizeInput
+                    label="Width"
+                    valuePx={doc.customW}
+                    unit={doc.customUnit}
+                    dpi={doc.customDpi}
+                    onCommit={(px) => {
+                      const s = setSide('w', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
+                      edit({ customW: s.w, customH: s.h }, `custom-w-${Date.now()}`);
+                    }}
+                  />
+                  <Text style={styles.times}>×</Text>
+                  <SizeInput
+                    label="Height"
+                    valuePx={doc.customH}
+                    unit={doc.customUnit}
+                    dpi={doc.customDpi}
+                    onCommit={(px) => {
+                      const s = setSide('h', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
+                      edit({ customW: s.w, customH: s.h }, `custom-h-${Date.now()}`);
+                    }}
+                  />
+                </View>
+                <View style={[styles.row, styles.gapTop]}>
+                  <Chip
+                    label={doc.customRatio === null ? 'Lock ratio' : 'Ratio locked'}
+                    selected={doc.customRatio !== null}
+                    onPress={() => edit({ customRatio: doc.customRatio === null ? doc.customW / doc.customH : null }, 'custom-lock')}
+                  />
+                  <Chip
+                    label="⇄ Swap"
+                    selected={false}
+                    onPress={() => {
+                      const s = swapSize({ w: doc.customW, h: doc.customH });
+                      edit(
+                        { customW: s.w, customH: s.h, customRatio: doc.customRatio === null ? null : 1 / doc.customRatio },
+                        `custom-swap-${Date.now()}`,
+                      );
+                    }}
+                  />
+                </View>
+                <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                  Exports at {doc.customW} × {doc.customH} px. Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
                 </Text>
-              </View>
+              </>
             )}
             <Label style={styles.gapTop}>Photo fit</Label>
             <View style={styles.row}>
@@ -839,6 +970,13 @@ export default function Editor() {
               unit="%"
               onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
             />
+            <View style={styles.row}>
+              <Chip label="Centre photo" selected={false} onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
+            </View>
+            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+              Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the frame:
+              Fill frame, or No crop zoomed in.
+            </Text>
           </>
         )}
 
@@ -945,6 +1083,36 @@ export default function Editor() {
               <Chip label="Shadow on" selected={doc.shadow} onPress={() => edit({ shadow: true }, 'shadow')} />
               <Chip label="Shadow off" selected={!doc.shadow} onPress={() => edit({ shadow: false }, 'shadow')} />
             </View>
+            <Label style={styles.gapTop}>Border style</Label>
+            <ChipRow>
+              <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit({ frame: 'none' }, 'frame')} />
+              {FRAME_STYLES.map((s) => (
+                <Chip
+                  key={s.id}
+                  label={s.name}
+                  selected={doc.frame === s.id}
+                  // A style is drawn in the border, so give it room if there is none.
+                  onPress={() => edit({ frame: s.id, ...(doc.padding < 4 ? { padding: 6 } : {}) }, 'frame')}
+                />
+              ))}
+            </ChipRow>
+            {doc.frame !== 'none' && (
+              <>
+                <Label style={styles.gapTop}>Style color</Label>
+                <View style={styles.row}>
+                  {BORDER_COLORS.map((c) => (
+                    <Pressable
+                      key={c}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Style color ${c}`}
+                      accessibilityState={{ selected: doc.frameColor === c }}
+                      onPress={() => edit({ frameColor: c }, 'frame-color')}
+                      style={[styles.swatch, { backgroundColor: c }, doc.frameColor === c && styles.swatchOn]}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
           </>
         )}
 
@@ -1152,27 +1320,46 @@ export default function Editor() {
   );
 }
 
-/** Number field for a custom size. Saves (within limits) when the field loses focus or Enter is pressed. */
-function SizeInput({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+/**
+ * Number field for a custom size, typed in px, in or cm. Reports whole pixels (the limits are applied by
+ * the caller) when the field loses focus or Enter is pressed. Text that isn't a number, or that shows the
+ * same size again, changes nothing and the field goes back to the current value.
+ */
+function SizeInput({
+  label,
+  valuePx,
+  unit,
+  dpi,
+  onCommit,
+}: {
+  label: string;
+  valuePx: number;
+  unit: SizeUnit;
+  dpi: number;
+  onCommit: (px: number) => void;
+}) {
+  const shown = formatUnit(valuePx, unit, dpi);
+  // Re-mount when the value changes elsewhere (undo, limits, unit), so the field shows it.
+  const [version, setVersion] = useState(0);
   const commit = (text: string) => {
-    const next = clampSize(Number(text.replace(/[^0-9]/g, '')));
-    if (next !== value) onCommit(next);
+    const n = parseSizeText(text, unit);
+    if (n !== null && text.trim().replace(',', '.') !== shown) onCommit(toPx(n, unit, dpi));
+    setVersion((v) => v + 1);
   };
   return (
     <View style={{ gap: Spacing.xs }}>
-      <Label style={{ marginBottom: 0 }}>{label}</Label>
+      <Label style={{ marginBottom: 0 }}>{`${label} (${unit})`}</Label>
       <TextInput
-        // Re-mount when the value changes elsewhere (undo, limits), so the field shows it.
-        key={value}
-        accessibilityLabel={`Custom ${label.toLowerCase()} in pixels`}
-        defaultValue={String(value)}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        maxLength={4}
+        key={`${shown}-${version}`}
+        accessibilityLabel={`Custom ${label.toLowerCase()} in ${unit === 'px' ? 'pixels' : unit === 'in' ? 'inches' : 'centimetres'}`}
+        defaultValue={shown}
+        keyboardType={unit === 'px' ? 'number-pad' : 'decimal-pad'}
+        inputMode={unit === 'px' ? 'numeric' : 'decimal'}
+        maxLength={7}
         returnKeyType="done"
         onEndEditing={(e) => commit(e.nativeEvent.text)}
         onSubmitEditing={(e) => commit(e.nativeEvent.text)}
-        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? String(value))}
+        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? shown)}
         style={[styles.input, styles.sizeInput]}
       />
     </View>
