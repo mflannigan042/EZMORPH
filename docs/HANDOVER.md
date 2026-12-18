@@ -6,19 +6,21 @@ Last updated: 17 December 2026.
 
 ## Latest
 
+- Browser check of the size picker and under-N-KB export, 17 December (web build on localhost, Auth emulator, built-in browser because Claude in Chrome was not connected). Passed: 12 tabs and 56 entries (55 presets + Custom); 4K at "Under 100 KB" exported 3840×2160 at 102,082 bytes; a noisy photo that cannot fit showed "Could not get under 100 KB at this size. The smallest was 1.24 MB…" and still downloaded; App Icon at "Under 500 KB" exported 1024×1024 at 413,801 bytes; no page-level horizontal overflow at 375 px; no console errors. Not covered: the Pro paywall (the Firestore emulator needs Java, which is not installed, so Pro was forced by a temporary local patch that was reverted and never committed), real phones, Google Play.
+- Found: (1) the size tab row (12 tabs) is a horizontal scroller with no visible scrollbar, and a plain mouse wheel does not scroll it, so desktop mouse users cannot reach Chat & streaming, Marketplaces, Print and Screens. (2) "Under 100 KB" means 102,400 bytes (KiB); a site that enforces 100,000 bytes would reject a 102,082-byte file. (3) The count is 55 presets plus Custom (16 + 39), not "16 + 40".
 - `docs/teardown/PRD.md` is the main PRD from now on. Part A is the 90-line decision record (goals, plans, flow, build status, requirements), which wins over Part B, the Instasize teardown research. `docs/PRD.md` and the stray root `PRD.md` are deleted; `CLAUDE.md` points at the new file.
 - The AI tools pull request (15) is merged into `main`. They still have not run against a real Gemini key.
 - `docs/teardown/PRD.md` now uses EZMorph's real plans (Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150) and entitlement `pro`. It also holds the release goals, non-goals, access and billing requirements (AB-1 to AB-8), build status and open questions from the product requirements.
-- Added `docs/teardown/` (PRD, notes, manifest, appendix) from the Instasize teardown. It opens with a table of where it differs from EZMorph's real rules. PR #17 (40 more sizes, under-N-KB export) is merged.
-- Branch `feat/exact-sizes-and-kb` (from the Instasize teardown in `C:\Boss-Claude\Projects\Framewell`): the size picker now has 12 tabs and 56 sizes (16 original + 40 new for platforms, marketplaces, print and screens, in `src/constants/presets.ts`), and Export can aim for a file size ("Under 100 KB / 200 KB / 500 KB / 1 MB") by lowering JPG quality in steps of 8 down to 40, and says plainly when it cannot get under the limit (`src/features/sizes/targetSize.ts`). Tests added. Type check, lint and 29 tests pass. Not yet driven in a browser or on a phone because the editor is behind sign-in and the paywall.
-- None of the 40 new sizes is marked `checked`. Compare each with its platform help page and add the date before calling it official.
+- Added `docs/teardown/` (PRD, notes, manifest, appendix) from the Instasize teardown. It opens with a table of where it differs from EZMorph's real rules. PR #17 (39 more sizes, under-N-KB export) is merged.
+- Branch `feat/exact-sizes-and-kb` (from the Instasize teardown in `C:\Boss-Claude\Projects\Framewell`): the size picker now has 12 tabs and 55 sizes plus Custom (16 original + 39 new for platforms, marketplaces, print and screens, in `src/constants/presets.ts`), and Export can aim for a file size ("Under 100 KB / 200 KB / 500 KB / 1 MB") by lowering JPG quality in steps of 8 down to 40, and says plainly when it cannot get under the limit (`src/features/sizes/targetSize.ts`). Tests added. Type check, lint and 29 tests pass. Driven in a web browser on 17 December (see above); not yet on a phone.
+- None of the 39 new sizes is marked `checked`. Compare each with its platform help page and add the date before calling it official.
 - Model decision (17 Dec): keep EZMORPH's paywall-first flow. Framewell's "free core, no account" idea was not adopted. The Instasize reviews hate exactly this, so revisit after launch data.
 - Added the planning docs in `docs/` and moved the brand board to `docs/brand/`.
 - `main` passes type check, lint and 29 tests (checked 17 December).
 
 ## Next
 
-The first unticked item in [ROADMAP.md](ROADMAP.md): drive the new size picker and under-N-KB export in a browser. After that the next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
+The first unticked item in [ROADMAP.md](ROADMAP.md): fix the unreachable size tabs on desktop web. After that the next code-only step is replacing the Android billing stub with RevenueCat; everything else up to that point needs the owner's accounts or keys.
 
 ## Things that trip you up
 
