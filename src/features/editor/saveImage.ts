@@ -2,10 +2,12 @@ import { File, Paths } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 
+import { EXPORT_FORMATS, type ExportFormat } from './exportFormat';
+
 export type SaveResult = { saved: boolean; shared: boolean; message: string };
 
 /**
- * iOS and Android: write the JPG to a temporary file, save it to the photo
+ * iOS and Android: write the image to a temporary file, save it to the photo
  * library, then open the share sheet so the user can post it straight away.
  */
 async function writeTemp(base64: string, fileName: string): Promise<File> {
@@ -21,7 +23,11 @@ async function writeTemp(base64: string, fileName: string): Promise<File> {
  * (first slide first, so it sorts first when picking photos to post). The
  * share sheet takes one file, so slides are saved rather than shared.
  */
-export async function saveAndShareMany(items: { base64: string; fileName: string }[]): Promise<SaveResult> {
+// The format is only used on the web; here each slide's file name already carries it.
+export async function saveAndShareMany(
+  items: { base64: string; fileName: string }[],
+  _format?: ExportFormat,
+): Promise<SaveResult> {
   const permission = await requestPermissionsAsync(true);
   if (permission.status !== 'granted') {
     return {
@@ -37,7 +43,8 @@ export async function saveAndShareMany(items: { base64: string; fileName: string
   return { saved: true, shared: false, message: `Saved ${items.length} slides to your photos, in posting order.` };
 }
 
-export async function saveAndShare(base64: string, fileName: string): Promise<SaveResult> {
+export async function saveAndShare(base64: string, fileName: string, format: ExportFormat = 'jpg'): Promise<SaveResult> {
+  const { mime, uti } = EXPORT_FORMATS[format];
   const file = await writeTemp(base64, fileName);
 
   let saved = false;
@@ -49,7 +56,7 @@ export async function saveAndShare(base64: string, fileName: string): Promise<Sa
 
   let shared = false;
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(file.uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Share your photo' });
+    await Sharing.shareAsync(file.uri, { mimeType: mime, UTI: uti, dialogTitle: 'Share your photo' });
     shared = true;
   }
 

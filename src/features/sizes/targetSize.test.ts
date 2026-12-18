@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality } from './targetSize.ts';
+import { base64Bytes, describeExport, formatBytes, formatKB, kbToBytes, parseCustomKB, searchQuality } from './targetSize.ts';
 
 // Fake encoder: 1000 bytes per quality percent.
 const encode = (q: number) => q * 1000;
@@ -53,4 +53,20 @@ test('limits read as KB, and 1,024 KB reads as 1 MB', () => {
   assert.equal(formatKB(500), '500 KB');
   assert.equal(formatKB(1024), '1 MB');
   assert.equal(formatKB(10240), '10 MB');
+});
+
+test('a custom limit is a whole number of KB from 10 to 20,480', () => {
+  assert.equal(parseCustomKB('250'), 250);
+  assert.equal(parseCustomKB(' 10 '), 10);
+  assert.equal(parseCustomKB('20480'), 20_480);
+  for (const bad of ['', '9', '20481', '2.5', '-5', '1e3', 'abc', '100 KB', '000000']) {
+    assert.equal(parseCustomKB(bad), null, bad);
+  }
+});
+
+test('the export message gives the size, the quality, and what full quality would have been', () => {
+  assert.equal(describeExport({ bytes: 412 * 1024, quality: 76, fullBytes: 1.9 * 1024 * 1024 }), '412 KB at quality 76. Full quality would be 1.90 MB.');
+  assert.equal(describeExport({ bytes: 2048, quality: null, fullBytes: null }), '2.0 KB.');
+  // No comparison when the full-quality file isn't any bigger.
+  assert.equal(describeExport({ bytes: 5000, quality: 100, fullBytes: 5000 }), '4.9 KB at quality 100.');
 });
