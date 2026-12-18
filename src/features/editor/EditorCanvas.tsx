@@ -31,7 +31,7 @@ import {
   type SkTypefaceFontProvider,
   type Transforms3d,
 } from '@shopify/react-native-skia';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
@@ -40,7 +40,8 @@ import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { concat } from '@/features/editor/looks';
 
-export type Background = 'blur' | 'color' | 'gradient';
+/** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
+export type Background = 'blur' | 'color' | 'gradient' | 'transparent';
 export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -73,8 +74,8 @@ type Oriented = {
   /** Size of the rotated, cropped photo, in source pixels. */
   w: number;
   h: number;
-  /** Draws the source image so the oriented crop lands at (x, y) scaled by s. */
-  transform: (x: number, y: number, s: number) => Transforms3d;
+  /** Draws the source image so the oriented crop lands at (x, y), scaled by sx across and sy down. */
+  transform: (x: number, y: number, sx: number, sy?: number) => Transforms3d;
 };
 
 /**
@@ -107,10 +108,11 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   return {
     w: cw,
     h: ch,
-    transform: (x, y, s) => [
+    transform: (x, y, sx, sy = sx) => [
       { translateX: x },
       { translateY: y },
-      { scale: s },
+      { scaleX: sx },
+      { scaleY: sy },
       { translateX: -cx },
       { translateY: -cy },
       ...flip,
@@ -152,7 +154,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    const { s, dw, dh, dx, dy } = fitLayout({
+    const { s, sx, sy, dw, dh, dx, dy } = fitLayout({
       ow: o.w,
       oh: o.h,
       width,
@@ -178,7 +180,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
           </RoundedRect>
         ) : null}
         <Group clip={rrect(rect(bx, by, bw, bh), r, r)}>
-          <Group transform={o.transform(dx, dy, s)}>
+          <Group transform={o.transform(dx, dy, sx, sy)}>
             {state.sharpen > 0 ? (
               // Sharpen radius is set in output pixels, so preview and export are the same picture.
               <Rect x={0} y={0} width={iw} height={ih}>
@@ -225,20 +227,25 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
 
   return (
     <Group>
-      {backdrop ? (
-        backdrop
-      ) : state.background === 'gradient' ? (
-        <Rect x={0} y={0} width={width} height={height}>
-          <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
-        </Rect>
-      ) : (
-        <Fill color={state.color} />
-      )}
+      {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
       {photo}
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
     </Group>
   );
+}
+
+/** Colour, gradient or nothing (transparent) behind the photo, for every background except blur. */
+function FlatBackground({ state, width, height }: { state: EditState; width: number; height: number }) {
+  if (state.background === 'transparent') return null;
+  if (state.background === 'gradient') {
+    return (
+      <Rect x={0} y={0} width={width} height={height}>
+        <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
+      </Rect>
+    );
+  }
+  return <Fill color={state.color} />;
 }
 
 /** The chosen border style, drawn over the border band (see frames.ts). */
@@ -456,6 +463,24 @@ export function SlideScene({ index, ...props }: SceneProps & { index: number }) 
   );
 }
 
+/** Grey squares on white, so a transparent background is visible in the preview. Never part of an export. */
+function Checkerboard({ width, height }: { width: number; height: number }) {
+  const dark = useMemo(() => {
+    const cell = 10;
+    let d = '';
+    for (let row = 0; row * cell < height; row++) {
+      for (let col = row % 2; col * cell < width; col += 2) d += `M${col * cell} ${row * cell}h${cell}v${cell}h${-cell}Z`;
+    }
+    return Skia.Path.MakeFromSVGString(d || 'M0 0');
+  }, [width, height]);
+  return (
+    <Group>
+      <Rect x={0} y={0} width={width} height={height} color="#FFFFFF" />
+      {dark ? <Path path={dark} color="#D4D8DB" /> : null}
+    </Group>
+  );
+}
+
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
 export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const { selected, ...scene } = props;
@@ -463,6 +488,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
+      {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>

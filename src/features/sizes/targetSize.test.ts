@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { base64Bytes, describeExport, formatBytes, formatKB, kbToBytes, parseCustomKB, searchQuality } from './targetSize.ts';
+import {
+  base64Bytes,
+  describeEstimate,
+  describeExport,
+  formatBytes,
+  formatKB,
+  kbToBytes,
+  parseCustomKB,
+  searchQuality,
+  searchQualityAsync,
+} from './targetSize.ts';
 
 // Fake encoder: 1000 bytes per quality percent.
 const encode = (q: number) => q * 1000;
@@ -69,4 +79,46 @@ test('the export message gives the size, the quality, and what full quality woul
   assert.equal(describeExport({ bytes: 2048, quality: null, fullBytes: null }), '2.0 KB.');
   // No comparison when the full-quality file isn't any bigger.
   assert.equal(describeExport({ bytes: 5000, quality: 100, fullBytes: 5000 }), '4.9 KB at quality 100.');
+});
+
+test('the async search gives the same answers as the sync one', async () => {
+  for (const max of [200_000, 70_000, 10_000]) {
+    assert.deepEqual(await searchQualityAsync(encode, max), searchQuality(encode, max));
+  }
+});
+
+test('the async search runs the hook before every attempt, and the hook can stop it', async () => {
+  let calls = 0;
+  await searchQualityAsync(encode, 70_000, {}, async () => {
+    calls += 1;
+  });
+  assert.equal(calls, 4); // 92, 84, 76, 68
+  let tried = 0;
+  await assert.rejects(
+    searchQualityAsync(
+      (q) => {
+        tried += 1;
+        return encode(q);
+      },
+      10_000,
+      {},
+      async () => {
+        if (tried === 2) throw new Error('canceled');
+      },
+    ),
+    /canceled/,
+  );
+  assert.equal(tried, 2);
+});
+
+test('the size check says what would be saved and whether it fits', () => {
+  const base = { width: 1080, height: 1350, slides: 1, format: 'JPG', bytes: 84 * 1024, quality: 76, fullBytes: 190 * 1024, total: 84 * 1024, limitKB: 100, missed: false };
+  assert.equal(
+    describeEstimate(base),
+    'This would save a 1,080 × 1,350 px JPG, 84 KB at quality 76. Full quality would be 190 KB. That fits under 100 KB. Nothing was saved.',
+  );
+  assert.match(describeEstimate({ ...base, missed: true, bytes: 300 * 1024, total: 300 * 1024 }), /over your 100 KB limit/);
+  assert.match(describeEstimate({ ...base, limitKB: null }), /Full quality would be 190 KB\. Nothing was saved\.$/);
+  const carousel = describeEstimate({ ...base, slides: 3, total: 250 * 1024, limitKB: null });
+  assert.match(carousel, /3 JPG files of 1,080 × 1,350 px each, 250 KB in all\. Nothing was saved\./);
 });

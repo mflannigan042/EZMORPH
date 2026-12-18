@@ -70,3 +70,27 @@ test('the cropped photo size follows rotation and crop ratio', () => {
   assert.deepEqual(croppedSize(3000, 4000, 0, 1), { w: 3000, h: 3000 });
   assert.deepEqual(croppedSize(4000, 3000, 270, 16 / 9), { w: 3000, h: 3000 * 9 / 16 });
 });
+
+test('Stretch pulls the photo to the exact frame, with a different scale on each axis', () => {
+  const l = fitLayout({ ...base, fit: 'stretch' });
+  assert.deepEqual([l.sx, l.sy], [1, 2]);
+  assert.deepEqual([l.dw, l.dh, l.dx, l.dy], [1000, 1000, 0, 0]);
+  assert.deepEqual([l.overflowX, l.overflowY], [0, 0]);
+});
+
+test('Stretch leaves the border band clear and still zooms and pans', () => {
+  const l = fitLayout({ ...base, fit: 'stretch', pad: 100 });
+  assert.deepEqual([l.dw, l.dh, l.dx, l.dy], [800, 800, 100, 100]);
+  const zoomed = fitLayout({ ...base, fit: 'stretch', zoom: 1.5, panX: 1 });
+  assert.equal(zoomed.dw, 1500);
+  assert.equal(zoomed.overflowX, 250);
+  assert.equal(zoomed.dx, -250 + 250);
+});
+
+test('Other fits keep the same scale on both axes', () => {
+  for (const fit of ['contain', 'cover'] as const) {
+    const l = fitLayout({ ...base, fit });
+    assert.equal(l.sx, l.sy);
+    assert.equal(l.s, l.sx);
+  }
+});

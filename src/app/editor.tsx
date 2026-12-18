@@ -10,7 +10,7 @@ import {
 } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement } from 'react';
 import {
   Platform,
   Pressable,
@@ -30,6 +30,7 @@ import {
   CUSTOM_MAX,
   CUSTOM_MIN,
   KB_LIMITS,
+  describeCheck,
   SIZE_GROUPS,
   SIZE_PRESETS,
   sizesIn,
@@ -68,18 +69,21 @@ import {
   EXPORT_FORMATS,
   FORMAT_ORDER,
   MIN_QUALITY,
+  needsWhiteFill,
   type ExportFormat,
 } from '@/features/editor/exportFormat';
+import { ExportCanceled, ExportError, describeExportError } from '@/features/editor/exportErrors';
 import {
   MAX_CUSTOM_KB,
   MIN_CUSTOM_KB,
   base64Bytes,
+  describeEstimate,
   describeExport,
   formatBytes,
   formatKB,
   kbToBytes,
   parseCustomKB,
-  searchQuality,
+  searchQualityAsync,
 } from '@/features/sizes/targetSize';
 import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
 import { FRAME_STYLES } from '@/features/editor/frames';
@@ -235,6 +239,9 @@ const SAVE_DELAY_MS = 600;
 /** Longest side of a project's preview thumbnail, in pixels. */
 const THUMB_PX = 360;
 
+/** The current time, read only inside event handlers (not while rendering). */
+const nowMs = () => Date.now();
+
 /** Saved settings over today's defaults, so projects saved by older versions still open. */
 function restoreDoc(saved: unknown): Doc {
   if (!saved || typeof saved !== 'object') return START;
@@ -254,7 +261,9 @@ async function makeThumb(
   const s = THUMB_PX / Math.max(width, height);
   const w = Math.max(1, Math.round(width * s));
   const h = Math.max(1, Math.round(height * s));
-  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={state} fonts={fonts} />, {
+  // A thumbnail is a JPG, which has no transparency, so a transparent background is shown on white.
+  const flat: EditState = state.background === 'transparent' ? { ...state, background: 'color', color: '#FFFFFF' } : state;
+  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={flat} fonts={fonts} />, {
     width: w,
     height: h,
   });
@@ -306,6 +315,11 @@ export default function Editor() {
   const [tab, setTab] = useState<Tab>('size');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
+  /** While exporting: making the file (can be canceled) or saving it (can't). */
+  const [exportStep, setExportStep] = useState<'making' | 'saving' | null>(null);
+  const cancelExport = useRef(false);
+  /** Result of Check file size. Only shown while nothing it depends on has changed (see exportKey). */
+  const [estimate, setEstimate] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
   const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
   const [maxKB, setMaxKB] = useState<number | null>(null);
@@ -356,6 +370,9 @@ export default function Editor() {
     slides: doc.slides,
   };
   const slides = doc.slides;
+  /** Everything an export depends on. A size check is shown only while this is unchanged. */
+  const exportKey = JSON.stringify([doc, source, format, quality, maxKB]);
+  const freshEstimate = estimate && estimate.key === exportKey ? estimate.text : null;
   const fullW = preset.width * slides;
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
 
@@ -403,92 +420,176 @@ export default function Editor() {
 
   /** Remembers the export so the Projects screen can list it under Recent exports. */
   const markExported = () => {
-    if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: Date.now() }).catch(() => {});
+    if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: nowMs() }).catch(() => {});
   };
 
-  /** Render the edit again at the preset's exact pixel size, then save and share it. */
-  const exportPhoto = async () => {
-    if (!image || exporting) return;
-    if (customOn && maxKB === null) {
-      setStatus(`Enter a file-size limit in KB, from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')}, or pick another limit.`);
-      return;
-    }
-    setExporting(true);
-    setStatus(null);
-    try {
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      let missed: string | null = null;
-      const fmt = EXPORT_FORMATS[format];
-      const skiaFormat = ImageFormat[fmt.skia];
-      const info = { bytes: 0, quality: null as number | null, fullBytes: null as number | null };
-      /** The chosen format at the chosen quality, or the highest quality that fits the limit. PNG is lossless. */
-      const encode = (img: { encodeToBase64: (f: ImageFormat, q: number) => string }) => {
+  /** Lets the screen update, then stops the export if Cancel was pressed. Runs between the steps of an export. */
+  const checkpoint = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (cancelExport.current) throw new ExportCanceled();
+  };
+
+  /**
+   * Draws the edit at the preset's exact pixel size and makes the file(s), without saving. Export saves the
+   * result; Check file size only reports it. Each step can be stopped with Cancel, and a failure says which
+   * step it was (drawing, making the file).
+   */
+  const renderExport = async () => {
+    if (!image) throw new ExportError('draw', new Error('No photo'));
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+    const fmt = EXPORT_FORMATS[format];
+    const skiaFormat = ImageFormat[fmt.skia];
+    // JPG can't be transparent: a transparent background becomes white (PNG and WebP keep it).
+    const drawState: EditState = needsWhiteFill(state.background, format)
+      ? { ...state, background: 'color', color: '#FFFFFF' }
+      : state;
+    let missed = false;
+    const info = { bytes: 0, quality: null as number | null, fullBytes: null as number | null };
+
+    /** The chosen format at the chosen quality, or the highest quality that fits the limit. PNG is lossless. */
+    const encode = async (img: { encodeToBase64: (f: ImageFormat, q: number) => string }) => {
+      try {
+        await checkpoint();
         if (!fmt.lossy) {
           const b64 = img.encodeToBase64(skiaFormat, 100);
+          if (!b64) throw new Error('The encoder returned nothing');
           info.bytes = base64Bytes(b64);
           return b64;
         }
         const cache = new Map<number, string>();
         const at = (q: number) => {
-          const b64 = cache.get(q) ?? img.encodeToBase64(skiaFormat, q);
-          cache.set(q, b64);
+          let b64 = cache.get(q);
+          if (b64 === undefined) {
+            b64 = img.encodeToBase64(skiaFormat, q);
+            if (!b64) throw new Error('The encoder returned nothing');
+            cache.set(q, b64);
+          }
           return b64;
         };
         let chosen = quality;
         if (maxKB) {
-          const r = searchQuality((q) => base64Bytes(at(q)), kbToBytes(maxKB), {
-            start: quality,
-            floor: Math.min(MIN_QUALITY, quality),
-          });
+          const r = await searchQualityAsync(
+            (q) => base64Bytes(at(q)),
+            kbToBytes(maxKB),
+            { start: quality, floor: Math.min(MIN_QUALITY, quality) },
+            checkpoint,
+          );
           chosen = r.quality;
-          if (!r.ok) {
-            missed = `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
-          }
+          if (!r.ok) missed = true;
         }
         const b64 = at(chosen);
         info.bytes = base64Bytes(b64);
         info.quality = chosen;
-        if (chosen < 100) info.fullBytes = base64Bytes(at(100));
-        return b64;
-      };
-      if (slides > 1) {
-        // Render one slide at a time at its own size, so memory stays at one slide's worth.
-        const items: { base64: string; fileName: string }[] = [];
-        let total = 0;
-        for (let i = 0; i < slides; i++) {
-          const slide = await drawAsImage(
-            <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} fonts={fonts} />,
-            { width: preset.width, height: preset.height },
-          );
-          if (!slide) throw new Error('Rendering failed');
-          const b64 = encode(slide);
-          total += info.bytes;
-          items.push({
-            base64: b64,
-            fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.${fmt.ext}`,
-          });
+        if (chosen < 100) {
+          await checkpoint();
+          info.fullBytes = base64Bytes(at(100));
         }
-        const result = await saveAndShareMany(items, format);
-        markExported();
-        const note = `${fmt.label}, ${formatBytes(total)} in all.`;
-        setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
+        return b64;
+      } catch (err) {
+        throw err instanceof ExportCanceled ? err : new ExportError('encode', err);
+      }
+    };
+    const draw = async (scene: ReactElement) => {
+      await checkpoint();
+      try {
+        const out = await drawAsImage(scene, { width: preset.width, height: preset.height });
+        if (!out) throw new Error('Rendering failed');
+        return out;
+      } catch (err) {
+        throw err instanceof ExportCanceled ? err : new ExportError('draw', err);
+      }
+    };
+
+    const items: { base64: string; fileName: string }[] = [];
+    let total = 0;
+    if (slides > 1) {
+      // Render one slide at a time at its own size, so memory stays at one slide's worth.
+      for (let i = 0; i < slides; i++) {
+        const slide = await draw(
+          <SlideScene index={i} image={image} width={fullW} height={preset.height} state={drawState} fonts={fonts} />,
+        );
+        const b64 = await encode(slide);
+        total += info.bytes;
+        items.push({
+          base64: b64,
+          fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.${fmt.ext}`,
+        });
+      }
+    } else {
+      const full = await draw(
+        <EditorScene image={image} width={preset.width} height={preset.height} state={drawState} fonts={fonts} />,
+      );
+      const b64 = await encode(full);
+      total = info.bytes;
+      items.push({ base64: b64, fileName: `EZMorph-${preset.id}-${stamp}.${fmt.ext}` });
+    }
+    await checkpoint();
+    return { items, info, total, missed, whiteFilled: drawState !== state };
+  };
+
+  /** Export: make the file(s) and save or share them. Check file size: make them and only report the size. */
+  const runExport = async (mode: 'save' | 'check') => {
+    if (!image || exporting) return;
+    if (customOn && maxKB === null) {
+      setStatus(`Enter a file-size limit in KB, from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')}, or pick another limit.`);
+      return;
+    }
+    cancelExport.current = false;
+    setExporting(true);
+    setExportStep('making');
+    setStatus(null);
+    const fmt = EXPORT_FORMATS[format];
+    try {
+      const r = await renderExport();
+      const missedText = r.missed && maxKB
+        ? `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.info.bytes)}. Choose a smaller size to go lower.`
+        : null;
+      const filled = r.whiteFilled ? ' The transparent background is filled with white because JPG can’t be transparent. Use PNG or WebP to keep it.' : '';
+      if (mode === 'check') {
+        setEstimate({
+          key: exportKey,
+          text:
+            describeEstimate({
+              width: preset.width,
+              height: preset.height,
+              slides,
+              format: fmt.label,
+              bytes: r.info.bytes,
+              quality: r.info.quality,
+              fullBytes: r.info.fullBytes,
+              total: r.total,
+              limitKB: maxKB,
+              missed: r.missed,
+            }) + filled,
+        });
         return;
       }
-      const full = await drawAsImage(
-        <EditorScene image={image} width={preset.width} height={preset.height} state={state} fonts={fonts} />,
-        { width: preset.width, height: preset.height },
-      );
-      if (!full) throw new Error('Rendering failed');
-      const base64 = encode(full);
-      const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.${fmt.ext}`, format);
+      setExportStep('saving');
+      let result;
+      try {
+        result = slides > 1 ? await saveAndShareMany(r.items, format) : await saveAndShare(r.items[0].base64, r.items[0].fileName, format);
+      } catch (err) {
+        throw new ExportError('save', err);
+      }
       markExported();
-      const note = `${fmt.label}, ${describeExport(info)}`;
-      setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
-    } catch {
-      setStatus('Export didn’t work. Try again, or choose a smaller photo.');
+      const note = slides > 1 ? `${fmt.label}, ${formatBytes(r.total)} in all.` : `${fmt.label}, ${describeExport(r.info)}`;
+      setStatus([missedText, result.message, note].filter(Boolean).join(' ') + filled);
+    } catch (err) {
+      if (err instanceof ExportCanceled) {
+        setStatus(mode === 'check' ? 'Size check canceled.' : 'Export canceled. Nothing was saved.');
+      } else {
+        setStatus(describeExportError(err, { width: preset.width, height: preset.height, format: fmt.label }));
+      }
     } finally {
       setExporting(false);
+      setExportStep(null);
     }
+  };
+  const exportPhoto = async () => {
+    await runExport('save');
+  };
+  const checkFileSize = async () => {
+    await runExport('check');
   };
 
   /** Web: put the edit on the clipboard as a PNG at the preset's exact size. */
@@ -910,6 +1011,12 @@ export default function Editor() {
                 onPress={() => edit({ presetId: 'custom' }, 'preset')}
               />
             </ChipRow>
+            {preset.safeZone ? (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>Safe zone: {preset.safeZone}</Text>
+            ) : null}
+            {describeCheck(preset) ? (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.xs }]}>{describeCheck(preset)}</Text>
+            ) : null}
             {preset.maxKB ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
                 {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Pick a limit below.
@@ -984,6 +1091,24 @@ export default function Editor() {
                 JPG or WebP for a smaller file.
               </Text>
             )}
+            <Label style={styles.gapTop}>Your export</Label>
+            <Text style={[styles.hint, { paddingBottom: 0 }]}>
+              {slides > 1 ? `${slides} files of ` : ''}
+              {preset.width} × {preset.height} px, {EXPORT_FORMATS[format].label}
+              {EXPORT_FORMATS[format].lossy ? `, quality up to ${quality}%` : ', lossless'}
+              {maxKB && EXPORT_FORMATS[format].lossy ? `, under ${formatKB(maxKB)}` : ''}.
+            </Text>
+            <View style={[styles.row, styles.gapTop]}>
+              <Chip
+                label={exporting && exportStep === 'making' ? 'Checking…' : 'Check file size'}
+                selected={false}
+                onPress={checkFileSize}
+              />
+            </View>
+            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]} accessibilityLiveRegion="polite">
+              {freshEstimate ??
+                'The exact file size isn’t known until the picture is made. Check file size makes it without saving anything.'}
+            </Text>
             <Label style={styles.gapTop}>Carousel</Label>
             <ChipRow>
               <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
@@ -1059,7 +1184,14 @@ export default function Editor() {
             <View style={styles.row}>
               <Chip label="No crop" selected={doc.fit === 'contain'} onPress={() => edit({ fit: 'contain' }, 'fit')} />
               <Chip label="Fill frame" selected={doc.fit === 'cover'} onPress={() => edit({ fit: 'cover' }, 'fit')} />
+              <Chip label="Stretch" selected={doc.fit === 'stretch'} onPress={() => edit({ fit: 'stretch' }, 'fit')} />
             </View>
+            {doc.fit === 'stretch' ? (
+              <Text style={[styles.hint, { paddingBottom: 0 }]}>
+                Stretch pulls the photo to the exact shape of the frame, so people and objects look squashed or
+                stretched. Pick No crop or Fill frame to keep the photo in proportion.
+              </Text>
+            ) : null}
             <SliderRow
               label="Zoom"
               value={doc.zoom * 100}
@@ -1073,7 +1205,7 @@ export default function Editor() {
             </View>
             <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
               Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the frame:
-              Fill frame, or No crop zoomed in.
+              Fill frame, or No crop or Stretch zoomed in.
             </Text>
           </>
         )}
@@ -1150,7 +1282,19 @@ export default function Editor() {
                 selected={doc.background === 'gradient'}
                 onPress={() => edit({ background: 'gradient' }, 'bg')}
               />
+              <Chip
+                label="Transparent"
+                selected={doc.background === 'transparent'}
+                onPress={() => edit({ background: 'transparent' }, 'bg')}
+              />
             </View>
+            {doc.background === 'transparent' ? (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                The checkerboard shows what will be see-through. PNG and WebP keep it.{' '}
+                {format === 'jpg' ? 'JPG can’t be transparent, so a JPG export fills it with white. ' : ''}
+                Anywhere the photo doesn’t cover, such as the border and any empty edges, stays see-through.
+              </Text>
+            ) : null}
             <Label style={styles.gapTop}>Color</Label>
             <View style={styles.row}>
               {BORDER_COLORS.map((c) => (
@@ -1415,8 +1559,19 @@ export default function Editor() {
             accessibilityHint={`Copies a ${preset.width} by ${preset.height} PNG to the clipboard`}
           />
         ) : null}
+        {exporting && exportStep === 'making' ? (
+          <Button
+            label="Cancel"
+            variant="secondary"
+            onPress={() => {
+              cancelExport.current = true;
+            }}
+            style={{ flex: 1 }}
+            accessibilityHint="Stops making the file. Nothing is saved."
+          />
+        ) : null}
         <Button
-          label={exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export'}
+          label={exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export'}
           disabled={!image || exporting}
           onPress={exportPhoto}
           style={{ flex: 1 }}
