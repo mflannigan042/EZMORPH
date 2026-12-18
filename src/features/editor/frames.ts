@@ -50,16 +50,13 @@ const ring = ({ W, H }: Geo, o: number): Edge[] => [
 const lengthOf = (e: Edge) => Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
 const segments = (e: Edge, step: number) => Math.max(1, Math.round(lengthOf(e) / step));
 
-/** Evenly spaced points along the edges, each side starting at its first corner, with its outward direction. */
-function pointsAlong(edges: Edge[], step: number): { x: number; y: number; nx: number; ny: number }[] {
+/** Evenly spaced points along the edges, each side starting at its first corner. */
+function pointsAlong(edges: Edge[], step: number): { x: number; y: number }[] {
   return edges.flatMap((e) => {
     const n = segments(e, step);
-    const len = lengthOf(e);
     return Array.from({ length: n }, (_, i) => ({
       x: e.x0 + ((e.x1 - e.x0) * i) / n,
       y: e.y0 + ((e.y1 - e.y0) * i) / n,
-      nx: (e.y1 - e.y0) / len,
-      ny: -(e.x1 - e.x0) / len,
     }));
   });
 }

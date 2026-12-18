@@ -36,12 +36,12 @@ import type { ReactNode } from 'react';
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
-import { croppedSize, fitLayout } from '@/features/editor/fit';
+import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { concat } from '@/features/editor/looks';
 
 export type Background = 'blur' | 'color' | 'gradient';
-export type FitMode = 'contain' | 'cover';
+export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
 export type EditState = {
