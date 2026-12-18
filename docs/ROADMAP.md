@@ -13,6 +13,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] After deploy: enlarge a few real blurry photos and look at the results before advertising it. Check the Vertex AI data terms and the model's status (it is a preview model), then confirm or change the Privacy wording about Vertex AI
 - [x] Custom size units and DPI with lock ratio and swap (FR-3), drag, pinch and wheel to move and zoom the photo with a Centre button (FR-4), and 20 border styles (FR-5). Built 18 December, driven in Chrome; not yet tried on a phone
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
+- [x] Photo import (FR-1): drag and drop, paste, file dialog, HEIC on web, Camera button, Android share-in, 100 MP limit and 40 MP warning, "couldn't be opened" message. Web driven in Chrome; camera and share-in untested (need a phone and a new development build)
 - [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules

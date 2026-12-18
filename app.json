@@ -52,6 +52,15 @@
         }
       ],
       [
+        "expo-share-intent",
+        {
+          "disableIOS": true,
+          "androidIntentFilters": [
+            "image/*"
+          ]
+        }
+      ],
+      [
         "./plugins/withFirebaseBom.js",
         {
           "bom": "34.19.0"
