@@ -1,0 +1,60 @@
+# Gaps against the PRD
+
+What `docs/teardown/PRD.md` asks for that the build does not do yet, found by reading the PRD, the roadmap, the handover and the checklist against the code on 18 December 2026. "Not built" means it was not found in `src/`. Nothing here was run on a phone. Tick or delete a line when it is done, and keep `ROADMAP.md` as the order of work.
+
+FR numbers below are Part B's (the Instasize research section of the PRD), not Part A's.
+
+## Features
+
+- [ ] **FR-1 Import.** Only the photo-library picker exists. Missing: drag and drop, paste, camera, share into the app, HEIC decoding on web, the 100 MP limit with a 40 MP warning, and an out-of-memory message. `app.json` asks for the camera permission but no code uses the camera. Build the camera button or drop the permission, because Play review flags unused permissions.
+- [ ] **FR-3 Custom size.** Pixels only. Missing: inches and cm with DPI, lock ratio, swap width and height.
+- [ ] **FR-4 Fit.** "No crop" and "Fill frame" with position sliders and zoom. Missing: drag or pinch to pan, a one-tap centre.
+- [ ] **FR-5 Borders.** Colour, gradient, blur, width, corner radius, shadow. Missing: the 20 hand-made border styles.
+- [ ] **FR-8 Export.** Format, quality and file-size limit are done (PR 26). Not verified: GPS data is stripped and EXIF orientation is applied (Skia re-encodes the image, so both probably hold; test with a phone photo). The PRD allows an optional step that shrinks dimensions when a limit can't be met; `DECISIONS.md` says never shrink. Change the PRD to match.
+- [ ] **FR-9 Save and share.** No copy to clipboard on web.
+- [ ] **FR-10 Reset.** No "reset to original" with a confirm found. Undo is 60 steps (PRD says 30).
+- [ ] **FR-11 Recents.** The Projects screen stands in for a strip of the last 12 exports with "edit again". It has no cap on how many projects are kept.
+- [ ] **FR-12 to 14.** Batch resize, on-device background removal, upscale and de-blur. Upscale is in progress (Vertex AI); the other two are deferred with no roadmap line.
+- [ ] **FR-15 Purchases.** RevenueCat is not installed. On phones, "Restore purchases" runs the buy stub, which unlocks Pro without charging.
+- [ ] **FR-16 Settings.** Missing: default format, strip-metadata toggle, delete local data.
+- [ ] **FR-17 Size pages.** `/sizes/[platform]` and `/compress/[kb]` SEO pages do not exist, and `public/` has no `robots.txt` or sitemap. The app is a single-page app, so these need a separate static site. Nobody has planned one and the roadmap has no line for it.
+- [ ] **FR-18 Consent and analytics.** There is no analytics, so no consent is needed. It also means the PRD's success measures can't be measured.
+
+## Across the whole app
+
+- [ ] **Error reporting.** Sentry is not installed. The checklist item for it is open, and "crash-free sessions" is a PRD release gate with no way to measure it.
+- [ ] **Success numbers.** Trial starts, trial-to-paid and refunds targets were never set.
+- [ ] **Accessibility.** The PRD wants keyboard crop handles, screen-reader text for crop size, reduced motion and 44 px targets. No accessibility audit is on record and no reduced-motion handling was found.
+- [ ] **Performance and offline.** Budgets (150 KB JS before interaction, a 3 s export of a 12 MP photo on a mid-range Android, at most two full-size bitmaps) and offline use were never measured.
+- [ ] **Audits with no record.** Hallmark audit and `sloplint --render`, the `security-review` pass before the Play test, and a code-cleanup log (`CHECKLIST.md` has no section for one).
+- [ ] **Sample photos.** One (`assets/images/sample.jpg`), where the PRD says four with credits.
+- [ ] **Licences.** "Sticker art, fonts and marketing images are original or licensed" is unchecked.
+- [ ] **Size checks.** None of the 55 presets is marked `checked` (the roadmap says only the 39 newer ones).
+- [ ] **Wrong copy.** Onboarding says "30+ looks". The code has 15.
+
+## Release steps with no roadmap line
+
+- [ ] **Play closed test.** 12 testers for 14 days is the longest lead time. Nothing covers recruiting testers or starting the clock.
+- [ ] **Play listing.** 512 px icon, 1024×500 feature graphic, 1080×1920 screenshots, short and long description (through `human-writing`), content rating, target audience, and the account-deletion URL in the data safety form.
+- [ ] **Play subscriptions.** Monthly with a 3-day trial offer, yearly, and a one-time lifetime product, linked to RevenueCat.
+- [ ] **Production Android build.** No step for the signed `.aab` (`eas build -p android --profile production`).
+- [ ] **Name check.** Trademark check for "EZMorph".
+- [ ] **Live web launch checks.** Search Console, a three-width Chrome pass, and Hallmark and sloplint on `ezmorph.app`.
+
+## Open questions still unanswered
+
+- What numbers count as a good launch?
+- Spanish and Portuguese at launch, or English only?
+- Ship a Plus tool before launch?
+- Which slogan wins, the brand board's or the app's?
+- Is `gemini-nano-banana-3` a real model name? No AI edit has run with a real key.
+- `mflannigan042/EZMORPH` is public, and the Firebase client config files are committed. Confirm that is intended.
+
+## The docs contradict themselves
+
+- [ ] The PRD numbers FR-1 to FR-10 twice (Part A and Part B), and AB-1 to AB-8 repeat Part A.
+- [ ] PRD Part B's status table still says "16 sizes".
+- [ ] `PRD-appendix/presets.md` is named in the PRD but does not exist.
+- [ ] `HANDOVER.md` says "Last updated 17 December" but records 18 December work.
+- [ ] `ROADMAP.md` leaves "Deploy the web app to ezmorph.app" unchecked, though hosting was deployed on 18 December.
+- [ ] 13 remote branches show as unmerged, mostly left over from squash merges. Check each before deleting.
