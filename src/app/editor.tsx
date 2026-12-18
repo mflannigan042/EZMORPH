@@ -954,7 +954,7 @@ export default function Editor() {
             />
             <Text style={styles.hint}>
               {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
-              Your photo is sent to our AI partner for this edit only and isn’t kept. A failed edit isn’t counted.
+              Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.
             </Text>
           </>
         )}

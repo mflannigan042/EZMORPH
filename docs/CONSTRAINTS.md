@@ -14,6 +14,6 @@
 
 ## Keep true
 
-- The Privacy Policy promises that ordinary editing stays on the device, AI photos are not stored, there are no ad trackers and no data is sold. A feature that changes any of that must update `src/content/legal.ts` and `LEGAL_UPDATED` in `src/constants/legal.ts`.
+- The Privacy Policy promises that ordinary editing stays on the device, AI photos are not stored by us (Google keeps them briefly for misuse checks), there are no ad trackers and no data is sold. A feature that changes any of that must update `src/content/legal.ts` and `LEGAL_UPDATED` in `src/constants/legal.ts`.
 - New UI uses the tokens in `src/constants/theme.ts`.
 - iOS keeps `useFrameworks: "dynamic"`.

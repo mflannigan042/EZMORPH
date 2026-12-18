@@ -4,7 +4,10 @@ import { GOVERNING_STATE, OWNER_NAME, SUPPORT_EMAIL } from '@/constants/legal';
  * Text of the Terms of Service, Privacy Policy and Support pages.
  * Plain language, written for EZMorph's actual setup: Firebase sign-in and
  * database, Stripe (Managed Payments) on the web, Apple and Google in-app
- * purchases on phones, and Google's Gemini models (Vertex AI) for AI edits.
+ * purchases on phones, and Google's Gemini API (called with an API key from
+ * functions/src/ai.ts, not Vertex AI) for AI edits. The "does not use them to
+ * improve its products" line holds only while that key's Google Cloud project
+ * has Cloud Billing on (Gemini API Additional Terms, paid services).
  * Keep it in step with the product when any of those change, and have it
  * reviewed by a lawyer before launch.
  */
@@ -14,7 +17,7 @@ export type LegalBlock = { heading?: string; paragraphs?: string[]; bullets?: st
 export const TERMS: LegalBlock[] = [
   {
     paragraphs: [
-      `These Terms of Service ("Terms") are an agreement between you and ${OWNER_NAME}, who operates EZMorph ("EZMorph", "we", "us"). They cover the EZMorph apps for iPhone and Android and the EZMorph website (together, the "Service"). By creating an account or using the Service, you agree to these Terms and to our Privacy Policy. If you don't agree, please don't use the Service.`,
+      `These Terms of Service ("Terms") are an agreement between you and ${OWNER_NAME}, who operates EZMorph ("EZMorph", "we", "us"). They cover the EZMorph app for Android, the EZMorph app for iPhone once it is available, and the EZMorph website (together, the "Service"). By creating an account or using the Service, you agree to these Terms and to our Privacy Policy. If you don't agree, please don't use the Service.`,
     ],
   },
   {
@@ -53,7 +56,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '4. AI edits',
     paragraphs: [
-      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap and object removal): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them.',
+      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap and object removal): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini service, which may block or review requests that break Google’s usage rules.',
     ],
   },
   {
@@ -122,7 +125,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'Information we collect',
     bullets: [
-      'Account details: your name, email address or phone number, and the sign-in method you use (Apple, Google, email or phone). Sign-in is handled by Google Firebase Authentication.',
+      'Account details: your name, email address or phone number, and the sign-in method you use (Google, email or phone, and Apple once the iPhone app is available). Sign-in is handled by Google Firebase Authentication. If you sign in with a phone number, Google sends you a verification code by text message, and your carrier’s rates may apply.',
       'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google’s Gemini models to create the result.',
@@ -132,7 +135,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'Your photos',
     paragraphs: [
-      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit and are not kept after the result is returned to you. Google processes them on our behalf under its cloud terms and does not use them to train its models. We never sell your photos or use them for advertising.',
+      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit, and we do not store them after the result is returned to you. Google’s Gemini API processes them on our behalf under Google’s paid-services terms, which say Google does not use them to improve its products. Google does keep the photo, your instructions and the result for a limited time, only to detect misuse and meet legal requirements. We never sell your photos or use them for advertising.',
     ],
   },
   {
