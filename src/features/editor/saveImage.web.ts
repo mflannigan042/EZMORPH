@@ -79,3 +79,25 @@ export async function saveAndShareMany(
   }
   return { saved: true, shared: false, message: `Downloaded ${files.length} slides, numbered in posting order.` };
 }
+
+export type CopyResult = { copied: boolean; message: string };
+
+/** True where the browser can put an image on the clipboard (secure page, ClipboardItem available). */
+export function canCopyImage(): boolean {
+  return typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.clipboard?.write;
+}
+
+/**
+ * Web: copy a PNG to the clipboard. Browsers only accept PNG here, so the caller passes a PNG.
+ * It takes the still-rendering image as a promise because the copy must start inside the click, before
+ * the render finishes, or Safari and Chrome refuse it.
+ */
+export async function copyImage(pngBase64: Promise<string>): Promise<CopyResult> {
+  try {
+    const blob = pngBase64.then((b64) => toBlob(b64, 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return { copied: true, message: 'Copied as a PNG. Paste it into a post or message.' };
+  } catch {
+    return { copied: false, message: 'Your browser didn’t allow copying. Use Export to save the file.' };
+  }
+}

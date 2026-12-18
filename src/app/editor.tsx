@@ -62,7 +62,7 @@ import {
   type TextShape,
 } from '@/features/editor/layers';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
-import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
+import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import {
   DEFAULT_QUALITY,
   EXPORT_FORMATS,
@@ -455,6 +455,24 @@ export default function Editor() {
     } finally {
       setExporting(false);
     }
+  };
+
+  /** Web: put the edit on the clipboard as a PNG at the preset's exact size. */
+  const copyPhoto = () => {
+    if (!image || exporting) return;
+    setExporting(true);
+    setStatus(null);
+    // Start the copy inside the click and hand it the render as a promise, or the browser refuses it.
+    const png = drawAsImage(
+      <EditorScene image={image} width={preset.width} height={preset.height} state={state} fonts={fonts} />,
+      { width: preset.width, height: preset.height },
+    ).then((full) => {
+      if (!full) throw new Error('Rendering failed');
+      return full.encodeToBase64(ImageFormat.PNG, 100);
+    });
+    copyImage(png)
+      .then((r) => setStatus(r.message))
+      .finally(() => setExporting(false));
   };
 
   // Fit the chosen output shape (all slides of a carousel) inside the space available for the preview.
@@ -1304,6 +1322,16 @@ export default function Editor() {
       ) : null}
       <View style={styles.actions}>
         <Button label="Choose photo" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
+        {slides === 1 && canCopyImage() ? (
+          <Button
+            label="Copy"
+            variant="secondary"
+            disabled={!image || exporting}
+            onPress={copyPhoto}
+            style={{ flex: 1 }}
+            accessibilityHint={`Copies a ${preset.width} by ${preset.height} PNG to the clipboard`}
+          />
+        ) : null}
         <Button
           label={exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export'}
           disabled={!image || exporting}
@@ -1312,7 +1340,7 @@ export default function Editor() {
           accessibilityHint={
             slides > 1
               ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
-              : `Saves a ${preset.width} by ${preset.height} JPG and opens sharing`
+              : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`
           }
         />
       </View>

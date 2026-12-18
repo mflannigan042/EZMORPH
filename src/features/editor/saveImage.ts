@@ -68,3 +68,14 @@ export async function saveAndShare(base64: string, fileName: string, format: Exp
       : 'Photo access is off, so it wasn’t saved to your photos. Turn it on in Settings to save automatically.',
   };
 }
+
+export type CopyResult = { copied: boolean; message: string };
+
+/** Copying an image is a web feature (FR-9); on phones the share sheet from Export covers it. */
+export function canCopyImage(): boolean {
+  return false;
+}
+
+export async function copyImage(_pngBase64: Promise<string>): Promise<CopyResult> {
+  return { copied: false, message: 'Copying is only available on the web. Use Export to share the photo.' };
+}
