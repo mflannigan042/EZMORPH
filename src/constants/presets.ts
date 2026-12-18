@@ -137,7 +137,7 @@ export const MORE_SIZES: SizePreset[] = [
   more('fb-profile', 'Facebook', 'Facebook Profile Photo', 'FB Profile', 170, 170, S.Facebook),
   more('yt-profile', 'YouTube', 'YouTube Channel Icon', 'YT Icon', 800, 800, S.YouTube),
   more('yt-shorts', 'YouTube', 'YouTube Shorts Cover', 'Shorts', 1080, 1920, S.YouTube),
-  more('snap-story', 'Snapchat', 'Snapchat Snap / Story', 'Snap · Story', 1080, 1920, SNAP_ADS),
+  more('snap-story', 'Snapchat', 'Snapchat Snap / Story', 'Snap · Story', 1080, 1920, SNAP_ADS, undefined, CHECKED_ON),
   more('tt-profile', 'TikTok', 'TikTok Profile Photo', 'TT Profile', 200, 200, S.TikTok),
   more('pin-square', 'Pinterest', 'Pinterest Square Pin', 'Pin Square', 1000, 1000, S.Pinterest),
   more('pin-long', 'Pinterest', 'Pinterest Long Pin', 'Pin Long', 1000, 2100, S.Pinterest),
