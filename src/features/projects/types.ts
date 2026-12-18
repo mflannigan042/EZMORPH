@@ -7,6 +7,8 @@ export type ProjectMeta = {
   thumb: string | null;
   /** Short description, such as "IG Portrait · 3 slides". */
   label: string;
+  /** When the photo was last exported (ms), or missing if it never was. Drives the Recent exports row. */
+  exportedAt?: number;
 };
 
 export type LoadedProject = {
@@ -17,7 +19,7 @@ export type LoadedProject = {
   imageUri: string;
 };
 
-export type ProjectUpdate = { doc: unknown; thumb?: string | null; label?: string };
+export type ProjectUpdate = { doc: unknown; thumb?: string | null; label?: string; exportedAt?: number };
 
 export function newProjectId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
