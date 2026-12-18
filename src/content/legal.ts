@@ -56,7 +56,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '4. AI edits',
     paragraphs: [
-      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap and object removal): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini service, which may block or review requests that break Google’s usage rules.',
+      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap and object removal): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini service, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
     ],
   },
   {
@@ -128,6 +128,7 @@ export const PRIVACY: LegalBlock[] = [
       'Account details: your name, email address or phone number, and the sign-in method you use (Google, email or phone, and Apple once the iPhone app is available). Sign-in is handled by Google Firebase Authentication. If you sign in with a phone number, Google sends you a verification code by text message, and your carrier’s rates may apply.',
       'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
+      'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google’s Gemini models to create the result.',
       'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse.',
     ],
@@ -166,7 +167,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'How long we keep it',
     paragraphs: [
-      'We keep your account information while your account is open. When you delete your account, we delete your account, plan and usage records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
+      'We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
     ],
   },
   {

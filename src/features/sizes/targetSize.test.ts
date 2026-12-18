@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { base64Bytes, formatBytes, searchQuality } from './targetSize.ts';
+import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality } from './targetSize.ts';
 
 // Fake encoder: 1000 bytes per quality percent.
 const encode = (q: number) => q * 1000;
@@ -41,4 +41,16 @@ test('formatBytes picks a sensible unit', () => {
   assert.equal(formatBytes(2048), '2.0 KB');
   assert.equal(formatBytes(150 * 1024), '150 KB');
   assert.equal(formatBytes(3 * 1024 * 1024), '3.00 MB');
+});
+
+test('a KB is 1,024 bytes, so 100 KB is 102,400 bytes', () => {
+  assert.equal(kbToBytes(100), 102_400);
+  assert.equal(kbToBytes(1024), 1_048_576);
+});
+
+test('limits read as KB, and 1,024 KB reads as 1 MB', () => {
+  assert.equal(formatKB(100), '100 KB');
+  assert.equal(formatKB(500), '500 KB');
+  assert.equal(formatKB(1024), '1 MB');
+  assert.equal(formatKB(10240), '10 MB');
 });

@@ -130,8 +130,8 @@ export function sizesIn(group: SizeGroup): SizePreset[] {
   return group === 'Popular' ? SIZE_PRESETS.filter((p) => p.popular) : ALL_SIZES.filter((p) => p.group === group);
 }
 
-/** File-size limits offered on export, in KB. */
-export const KB_LIMITS = [100, 200, 500, 1000] as const;
+/** File-size limits offered on export, in KB of 1,024 bytes (so 1024 is 1 MB). */
+export const KB_LIMITS = [100, 200, 500, 1024] as const;
 
 /** Limits for a custom output size, in pixels. */
 export const CUSTOM_MIN = 64;
