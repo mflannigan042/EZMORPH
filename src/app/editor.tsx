@@ -107,6 +107,7 @@ import { useSharedPhoto } from '@/features/import/ShareIntent';
 import { checkSize } from '@/features/import/limits';
 import { useWebImport } from '@/features/import/webImport';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
+import { sliderKeyValue } from '@/features/editor/sliderKeys';
 import { readDefaultFormat } from '@/features/settings/localData';
 import { AccountError } from '@/lib/account';
 import { useSession } from '@/lib/session';
@@ -853,7 +854,7 @@ export default function Editor() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView role="main" style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.top}>
         <Wordmark size={20} />
         <View style={styles.topActions}>
@@ -911,9 +912,8 @@ export default function Editor() {
           accessibilityLabel="Reset all edits"
           accessibilityState={{ disabled: isOriginal }}
           disabled={isOriginal}
-          hitSlop={14}
           onPress={() => setConfirmReset(true)}
-          style={isOriginal ? styles.iconBtnOff : undefined}>
+          style={[styles.resetBtn, isOriginal && styles.iconBtnOff]}>
           <Text style={styles.resetLink}>Reset</Text>
         </Pressable>
       </View>
@@ -976,18 +976,22 @@ export default function Editor() {
         </View>
       </View>
 
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => (
-          <Pressable
-            key={t.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t.id }}
-            onPress={() => setTab(t.id)}
-            style={[styles.tab, tab === t.id && styles.tabOn]}>
-            <Text style={[styles.tabText, tab === t.id && { color: Colors.cream }]}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {/* Scrolls sideways on a narrow screen instead of squeezing a tab below 44 px. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabsContent}>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {TABS.map((t) => (
+            <Pressable
+              key={t.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t.id }}
+              aria-selected={tab === t.id}
+              onPress={() => setTab(t.id)}
+              style={[styles.tab, tab === t.id && styles.tabOn]}>
+              <Text style={[styles.tabText, tab === t.id && { color: Colors.cream }]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelInner}>
         {tab === 'size' && (
@@ -1750,6 +1754,24 @@ function SliderRow({
       </View>
       <Slider
         accessibilityLabel={label}
+        style={styles.slider}
+        accessibilityValue={{ min, max, now: shown, text: `${shown}${unit}` }}
+        // react-native-web's slider has no keyboard support, so add the ARIA values, a tab stop and the arrow keys.
+        {...(Platform.OS === 'web'
+          ? ({
+              'aria-valuemin': min,
+              'aria-valuemax': max,
+              'aria-valuenow': shown,
+              'aria-valuetext': `${shown}${unit}`,
+              tabIndex: 0,
+              onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+                const next = sliderKeyValue(e.key, value, min, max, 1);
+                if (next === null) return;
+                e.preventDefault();
+                onChange(next);
+              },
+            } as object)
+          : null)}
         minimumValue={min}
         maximumValue={max}
         step={1}
@@ -1790,6 +1812,8 @@ const styles = StyleSheet.create({
   hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm, paddingBottom: Spacing.xs },
+  // 44 px target; the negative margin keeps the row as tall as before.
+  resetBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', marginVertical: -14 },
   resetLink: { color: Colors.cream, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   metaName: { color: Colors.cream, fontWeight: '700', fontSize: 13 },
   metaDims: { color: Colors.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
@@ -1805,11 +1829,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.cream,
     opacity: 0.8,
   },
-  tabs: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.line },
+  tabsScroll: { flexGrow: 0 },
+  tabsContent: { flexGrow: 1 },
+  tabs: { flexGrow: 1, flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.line },
   tab: {
     flexGrow: 1,
     minHeight: 46,
-    paddingHorizontal: Spacing.xs,
+    minWidth: 48,
+    paddingHorizontal: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 2,
@@ -1821,19 +1848,20 @@ const styles = StyleSheet.create({
   panelInner: { padding: Spacing.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gapTop: { marginTop: Spacing.lg },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: Colors.line },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.line },
   swatchOn: { borderColor: Colors.emberHot, transform: [{ scale: 1.08 }] },
   stickerBtn: {
     width: 48,
     height: 48,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.edge,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stickerGlyph: { color: Colors.cream, fontSize: 22 },
   emojiGlyph: { fontSize: 26 },
+  slider: { height: 44 }, // 44 px target; the track and thumb stay centred in it
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   aiText: { color: Colors.muted, lineHeight: 21 },
@@ -1841,7 +1869,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.edge,
     backgroundColor: Colors.ink,
     color: Colors.cream,
     paddingHorizontal: Spacing.md,

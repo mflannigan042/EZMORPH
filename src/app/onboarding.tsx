@@ -44,7 +44,7 @@ export default function Onboarding() {
         <Text style={styles.title}>{slide.title}</Text>
         <Text style={styles.body}>{slide.body}</Text>
       </View>
-      <View style={styles.dots} accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
+      <View style={styles.dots} role="img" aria-label={`Step ${index + 1} of ${SLIDES.length}`}>
         {SLIDES.map((s, i) => (
           <View key={s.title} style={[styles.dot, i === index && styles.dotOn]} />
         ))}

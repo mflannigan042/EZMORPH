@@ -36,13 +36,14 @@ Start with `docs/HANDOVER.md` and `docs/CONSTRAINTS.md`. Plan and status: `docs/
 ## Web
 
 - `index.web.tsx` loads Skia's CanvasKit before rendering. `postinstall` copies `canvaskit.wasm` into `public/` (git-ignored).
-- `web.output` is `single` (SPA); static rendering would run Skia code without CanvasKit.
+- `web.output` is `single` (SPA); static rendering would run Skia code without CanvasKit. In that mode Expo Router's `+html.tsx` is not used, so `scripts/seo-pages.mjs` (run by `npm run export:web`) writes the per-page titles, manifest link, JSON-LD and focus and reduced-motion CSS into `dist/` using `src/content/seoHtml.ts`. Titles and descriptions of public pages live in `src/content/pageMeta.ts`; add a new public route there.
+- Accessibility: keep touch targets at 44 px, use `Colors` tokens (a test checks contrast), and read `docs/ACCESSIBILITY.md` before adding controls.
 
 ## Commands
 
 - `npm run web` / `npm run ios` / `npm run android` to develop
 - `npm run typecheck`, `npx expo lint` and `npm test` before every commit (plus `npm --prefix functions run build` and `npm --prefix functions test` when `functions/` changes). GitHub runs the same checks on every pull request (`.github/workflows/checks.yml`).
-- `npm run export:web` builds the web app into `dist/`
+- `npm run export:web` builds the web app into `dist/` and writes the page titles and tags (`scripts/seo-pages.mjs`)
 
 ## Identifiers
 

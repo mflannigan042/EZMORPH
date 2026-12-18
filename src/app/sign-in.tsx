@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.edge,
     backgroundColor: Colors.panel,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,

@@ -16,6 +16,9 @@ export const Colors = {
   muted: '#93A4AC', // secondary text
   onEmber: '#1A1008', // text on orange buttons
   danger: '#E5675C',
+  edge: '#62767F', // borders of inputs and other controls that need 3:1 against the panel (WCAG 1.4.11)
+  selected: '#2A2A22', // background of a selected chip
+  planSelected: '#1F2420', // background of the selected plan on the paywall
 } as const;
 
 export const Spacing = {
