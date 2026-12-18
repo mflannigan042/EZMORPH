@@ -9,6 +9,7 @@
 > | Static web export and SEO size pages (sections 8, 14, 17) | `web.output` is `single` (an SPA) because Skia needs CanvasKit, so public size pages would need a separate static site. |
 > | Skia risk and a canvas fallback (section 8.2) | Skia is already in use on web and phones. |
 > | RevenueCat "later" (section 8.2) | Same plan: Stripe on web, Google Play Billing through RevenueCat on Android. |
+> | Light and dark themes, orange accent, Fraunces/Inter fonts (section 7.2, `PRD-appendix/tokens.md`) | Dark theme only, with the brand tokens in `src/constants/theme.ts` and `docs/brand/`. Keep the no-purple rule. |
 > | Name and bundle ids are placeholders | `com.ezmorph.app` for iOS and Android. |
 >
 > Still valid and worth using: the competitor findings (sections 2, 9, 10, 11), the review analysis (section 15 and `PRD-appendix/reviews.md`), the weaknesses and opportunities (section 16), the Play Store and iOS launch plan (section 14), the code-cleanup checkpoints (section 17), and the size presets and "under N KB" export, which are now in the editor. Section 15 notes that Instasize's reviews hate paywalled basics and surprise charges. EZMorph's paywall-first model carries that risk, so treat clear pricing, a store-managed trial, and an easy cancel link as launch requirements.
