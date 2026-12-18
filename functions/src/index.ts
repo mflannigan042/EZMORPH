@@ -28,6 +28,7 @@ import { deleteReportsFor } from './report.js';
 
 export { aiEdit, getAiUsage } from './ai.js';
 export { reportAiResult } from './report.js';
+export { revenuecatWebhook, syncPlayEntitlement } from './revenuecat.js';
 export { upscaleImage } from './upscale.js';
 
 /** Accepts only return URLs on EZMorph's own web origins, so Checkout can't be used as an open redirect. */

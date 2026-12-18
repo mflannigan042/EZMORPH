@@ -19,7 +19,7 @@ Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Custo
 | Pro access the app reads | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
 | Stripe customer link, Lifetime record | Firestore `billing/{uid}` (server only) |
 | Security rules | `firestore.rules` |
-| App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is the phone preview stub) |
+| App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is RevenueCat for phones, see [android-billing.md](android-billing.md)) |
 
 Plans are found by price **lookup key**, so test and live mode need no code changes:
 

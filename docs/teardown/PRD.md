@@ -58,7 +58,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 | As a user I can export or share a full-size JPG | Built | Device test |
 | As a user I can use AI Expand, background swap and object removal | Built, not tested with a live key | `GEMINI_API_KEY`, deploy, live test |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
-| As an Android user I can buy a plan | Stub that unlocks Pro without charging | RevenueCat and Google Play Billing |
+| As an Android user I can buy a plan | Built (RevenueCat, `revenuecatWebhook`), not run against Google Play | Play Console products, RevenueCat project, keys, deploy, test on a phone (`docs/android-billing.md`) |
 | As a user I can delete my account | Built | Deploy |
 | As a visitor I can read Terms, Privacy and Support | Built | Lawyer review |
 
@@ -315,7 +315,7 @@ Next.js App Router with Turbopack chunks (`self.__next_f`, `turbopack-*.js`), Re
 | Pure logic | Plain TypeScript with no UI imports in `src/features/*` and `src/constants/` (fit maths, size presets, size search, units, layers, history) | Unit-tested with `node --test` and runs the same everywhere. |
 | State | One editor document behind an undo/redo history hook (`useHistory`); session and Pro state in `src/lib/session.tsx` | No state library needed. |
 | Storage | Saved projects on the device: IndexedDB on web, files on phones (`src/features/projects`) | Photos stay on the device. |
-| Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, not wired yet (a stub unlocks Pro without charging and must not ship). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
+| Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, code built and writing the same `entitlements/{uid}`, not yet run against Google Play (a release build with no RevenueCat key sells nothing). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
 | Backend | Firebase: Auth (Google, email, phone), Firestore (`entitlements`, `aiUsage`, billing records), Cloud Functions (checkout, portal, webhook, account deletion, AI edits, Enlarge, AI reports) | Only Cloud Functions write entitlements, and the AI key stays off the device. |
 | Analytics | PostHog (EU cloud) through a small client (`src/lib/analytics/`), behind a consent choice, nine events, no photo data. Off until `EXPO_PUBLIC_POSTHOG_KEY` is set. | Few, anonymous events measure the success numbers. See `docs/monitoring.md`. |
 | Hosting | Firebase Hosting serves the web export (`dist`) with a rewrite to `index.html` | Single-page app. |
@@ -399,7 +399,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 | Service | Original | EZMorph |
 |---|---|---|
 | Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | PostHog EU behind a consent choice, nine anonymous events (built, off until the key is set) |
-| Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, not wired); Apple later |
+| Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, built, untested against Google); Apple later |
 | Auth | Better Auth | Firebase Auth: Google, email, phone (Apple in release 2) |
 | Fonts/icons | Inter, Font Awesome 6 Pro, Lucide | Self-hosted OFL fonts; own icon set |
 | Storage | Firebase | Firestore for entitlements, usage and reports; no photo storage |

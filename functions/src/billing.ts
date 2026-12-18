@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 
 import { BILLING, ENTITLEMENTS, db, stripe } from './config.js';
 import { ACCESS_STATUSES, entitlementFrom, type Entitlement } from './entitlement.js';
+import { shouldWriteEntitlement } from './revenuecatRules.js';
 
 export type EntitlementDoc = Entitlement & { updatedAt: FieldValue };
 
@@ -55,7 +56,13 @@ export async function syncEntitlement(uid: string, customerId: string): Promise<
     updatedAt: FieldValue.serverTimestamp(),
   };
 
-  await db.collection(ENTITLEMENTS).doc(uid).set(doc);
+  const ref = db.collection(ENTITLEMENTS).doc(uid);
+  // Stripe finding no Pro must not switch off Pro that Google Play granted (see shouldWriteEntitlement).
+  if (!shouldWriteEntitlement((await ref.get()).data(), doc)) {
+    logger.info('Kept the Pro access granted by another store', { uid });
+    return doc;
+  }
+  await ref.set(doc);
   logger.info('Entitlement synced', { uid, pro: doc.pro, plan: doc.plan, status: doc.status });
   return doc;
 }

@@ -263,7 +263,7 @@ const TITLES: Record<Mode, string> = {
 };
 
 const BODIES: Record<Mode, string> = {
-  choose: 'Your account keeps your plan and saved styles in sync on iPhone, Android and the web.',
+  choose: 'Your account keeps your plan and saved styles in sync on Android and the web.',
   email: 'We’ll email you a link that signs you in. No password needed.',
   'email-sent': 'We sent a sign-in link. Open it on this device to continue. It may take a minute to arrive.',
   'email-confirm': 'Enter the email address the sign-in link was sent to.',

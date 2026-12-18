@@ -15,6 +15,7 @@ import {
 } from '@/features/settings/localData';
 import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics';
 import { billing, type Entitlement } from '@/lib/billing';
+import { manageNote } from '@/lib/billing/copy';
 import { reportError } from '@/lib/monitoring';
 import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -167,6 +168,9 @@ export default function Settings() {
           disabled={opening}
         />
       )}
+      {manageNote(entitlement, IS_WEB ? 'web' : 'android') && (
+        <Text style={styles.sub}>{manageNote(entitlement, IS_WEB ? 'web' : 'android')}</Text>
+      )}
       {error && <Text style={styles.error}>{error}</Text>}
 
       {!IS_WEB && (
@@ -252,7 +256,7 @@ export default function Settings() {
       <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
       <LegalLinks />
       {billing.isPreview ? (
-        <PreviewNote>Preview build: plans on phones connect to the store once the store accounts exist.</PreviewNote>
+        <PreviewNote>Preview build: no RevenueCat key is set, so plans are simulated here and never charged.</PreviewNote>
       ) : null}
     </Screen>
   );
