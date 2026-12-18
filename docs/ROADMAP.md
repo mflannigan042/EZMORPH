@@ -8,7 +8,9 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] Drive the size picker and the under-N-KB export in a web browser (17 December; results in HANDOVER)
 - [x] Fix: the size tabs and other chip rows can't be reached with a mouse wheel on desktop web (done 18 December: `ChipRow` wraps on web pages 640 px or wider)
 - [x] Compress: export format (JPG, WebP, PNG), a quality slider (40 to 100) and a custom file-size limit (10 to 20,480 KB), with the exported size and the full-quality size shown after export. Runs on the device
-- [ ] Upscale and de-blur photos with a dedicated upscaler on Google Vertex AI (Imagen upscale): needs Vertex AI turned on for the project, a function that calls it, an allowance rule, and Privacy and Terms wording
+- [x] Enlarge (upscale) tool in the AI tab: 2x, 3x or 4x with Google's Vertex AI upscaler (`upscaleImage` function, model name and an off switch are deploy settings). Code and unit tests done; NOT yet run against Google
+- [ ] Owner: turn on the Vertex AI API, give the functions' service account the Vertex AI User role, check the price per image (steps in `docs/web-payments.md`, "Enlarge photos (Vertex AI)")
+- [ ] After deploy: enlarge a few real blurry photos and look at the results before advertising it. Check the Vertex AI data terms and the model's status (it is a preview model), then confirm or change the Privacy wording about Vertex AI
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
 - [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database

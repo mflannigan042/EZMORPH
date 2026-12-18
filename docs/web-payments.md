@@ -61,6 +61,19 @@ Still to do in Firebase (project `ezmorph-a56a4`):
 
 Checkout only sends people back to these web addresses: `https://ezmorph.app`, `https://www.ezmorph.app`, `https://ezmorph-a56a4.web.app`, `https://ezmorph-a56a4.firebaseapp.com` and `http://localhost:8081`. To add another, change `WEB_ORIGINS` (the deploy asks for it, or edit `functions/.env`).
 
+## Enlarge photos (Vertex AI)
+
+The Enlarge tool in the AI tab calls Google's Imagen upscale model on Vertex AI from the `upscaleImage` function. It uses the function's own Google account, so there is no key to paste.
+
+1. Turn on billing (the Blaze plan covers it) and enable the **Vertex AI API**: https://console.cloud.google.com/apis/enableflow?apiid=aiplatform.googleapis.com&project=ezmorph-a56a4
+2. Give the functions' service account the **Vertex AI User** role. In Google Cloud console, IAM, find `PROJECT_NUMBER-compute@developer.gserviceaccount.com` (the project number is 668785497274) and add the role `Vertex AI User`. (Functions v2 run as that account unless you chose another one.)
+3. Check the price per image in the console (Vertex AI, Imagen pricing). It was not in Google's docs when this was built.
+4. Settings, set at deploy time or in `functions/.env`:
+   - `UPSCALE_MODEL`, default `imagen-4.0-upscale-preview`. It is a **preview** model: if enlarging starts failing with "model not found" in the function logs, Google renamed or retired it. Change this value and redeploy.
+   - `VERTEX_LOCATION`, default `us-central1`.
+   - `UPSCALE_ENABLED`, default `true`. Set to `false` and redeploy to switch enlarging off without an app update (users see "isn't available right now" and are not charged).
+5. After deploying, enlarge a few real blurry photos and look at the results.
+
 ## Custom domain
 
 The site lives at **https://ezmorph.app** (registered at Namecheap; email for the domain runs on Zoho, so leave its MX, SPF and DKIM records alone). DNS: `A @ 199.36.158.100`, `A www 199.36.158.100`, plus the `TXT @` verification value the Firebase console shows under Hosting → Add custom domain. Add `www.ezmorph.app` as a second custom domain that redirects to `ezmorph.app`.

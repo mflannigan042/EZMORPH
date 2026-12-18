@@ -7,7 +7,9 @@ import { GOVERNING_STATE, OWNER_NAME, SUPPORT_EMAIL } from '@/constants/legal';
  * purchases on phones, and Google's Gemini API (called with an API key from
  * functions/src/ai.ts, not Vertex AI) for AI edits. The "does not use them to
  * improve its products" line holds only while that key's Google Cloud project
- * has Cloud Billing on (Gemini API Additional Terms, paid services).
+ * has Cloud Billing on (Gemini API Additional Terms, paid services). Enlarging photos
+ * goes to Vertex AI (functions/src/upscale.ts); the text makes no "not used to improve
+ * products" claim for it, because that has not been checked against Vertex AI's terms.
  * Keep it in step with the product when any of those change, and have it
  * reviewed by a lawyer before launch.
  */
@@ -56,7 +58,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '4. AI edits',
     paragraphs: [
-      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap and object removal): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini service, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
+      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap, object removal and enlarging a photo): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
     ],
   },
   {
@@ -129,14 +131,14 @@ export const PRIVACY: LegalBlock[] = [
       'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
-      'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google’s Gemini models to create the result.',
+      'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',
       'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse.',
     ],
   },
   {
     heading: 'Your photos',
     paragraphs: [
-      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit, and we do not store them after the result is returned to you. Google’s Gemini API processes them on our behalf under Google’s paid-services terms, which say Google does not use them to improve its products. Google does keep the photo, your instructions and the result for a limited time, only to detect misuse and meet legal requirements. We never sell your photos or use them for advertising.',
+      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit, and we do not store them after the result is returned to you. Google’s Gemini API processes them on our behalf under Google’s paid-services terms, which say Google does not use them to improve its products. Google does keep the photo, your instructions and the result for a limited time, only to detect misuse and meet legal requirements. Enlarging a photo is processed by Google Cloud’s Vertex AI instead, also on our behalf, and Google may likewise keep the photo and the result for a limited time to detect misuse and meet legal requirements. We never sell your photos or use them for advertising.',
     ],
   },
   {
@@ -154,7 +156,7 @@ export const PRIVACY: LegalBlock[] = [
       'We share information only with service providers that run parts of EZMorph for us, and only what they need:',
     ],
     bullets: [
-      'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, and Gemini models for AI edits.',
+      'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits.',
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
     ],
