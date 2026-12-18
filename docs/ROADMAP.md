@@ -12,6 +12,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Owner: turn on the Vertex AI API, give the functions' service account the Vertex AI User role, check the price per image (steps in `docs/web-payments.md`, "Enlarge photos (Vertex AI)")
 - [ ] After deploy: enlarge a few real blurry photos and look at the results before advertising it. Check the Vertex AI data terms and the model's status (it is a preview model), then confirm or change the Privacy wording about Vertex AI
 - [x] Custom size units and DPI with lock ratio and swap (FR-3), drag, pinch and wheel to move and zoom the photo with a Centre button (FR-4), and 20 border styles (FR-5). Built 18 December, driven in Chrome; not yet tried on a phone
+- [x] Export checks and copy (FR-8, FR-9): a test for EXIF orientation and metadata stripping, the PRD no longer promises shrinking, and a Copy button on web. Built 18 December, driven in Chrome; not yet tried on a phone, Safari or Firefox
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
 - [x] Photo import (FR-1): drag and drop, paste, file dialog, HEIC on web, Camera button, Android share-in, 100 MP limit and 40 MP warning, "couldn't be opened" message. Web driven in Chrome; camera and share-in untested (need a phone and a new development build)
 - [x] Reset all edits with a confirm (FR-10) and a Recent exports row on Projects with Edit again (FR-11). Web driven in Chrome; not tested on a phone
