@@ -82,7 +82,8 @@ import {
   searchQuality,
 } from '@/features/sizes/targetSize';
 import { useHistory } from '@/features/editor/useHistory';
-import { closestAspect, getAiUsage, runAiEdit, type AiOp, type AiUsage } from '@/features/ai';
+import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
+import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { createProject, loadProject, saveProject } from '@/features/projects/store';
@@ -185,6 +186,11 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     blurb: 'Erases something from the photo and fills in the space.',
     field: { label: 'What should be removed?', placeholder: 'The red car on the left' },
   },
+  {
+    id: 'upscale',
+    label: 'Enlarge',
+    blurb: 'Makes your photo bigger with more pixels, using Google’s AI upscaler. Best for small or low-resolution photos. It adds size and detail, but it won’t fix every blur.',
+  },
 ];
 /** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
 const AI_SEND_PX = 2048;
@@ -255,6 +261,7 @@ export default function Editor() {
   const [aiOp, setAiOp] = useState<AiOp>('expand');
   const [aiText, setAiText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
 
   const fonts = useFonts(FONT_SOURCES);
@@ -532,8 +539,38 @@ export default function Editor() {
       .catch(() => setAiUsage(null));
   }, [tab]);
 
+  /** Photo size, and the enlargement factors that stay within the upscaler's 17 megapixel limit. */
+  const photoW = image?.width() ?? 0;
+  const photoH = image?.height() ?? 0;
+  const upscaleFactors = factorsFor(photoW, photoH);
+  const chosenFactor = upscaleFactors.includes(upscaleFactor) ? upscaleFactor : upscaleFactors[0];
+
+  /** Enlarges the photo with the Vertex AI upscaler. The result opens as a new project, like the other AI tools. */
+  const runUpscale = async () => {
+    if (!image || aiBusy || !chosenFactor) return;
+    setAiBusy(true);
+    setStatus(null);
+    try {
+      const result = await upscalePhoto({
+        image: image.encodeToBase64(ImageFormat.JPEG, 95),
+        width: photoW,
+        height: photoH,
+        factor: chosenFactor,
+      });
+      setAiUsage({ used: result.used, limit: result.limit });
+      await openPhoto(await aiResultUri(result.image, result.mimeType));
+      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 }, 'ai-reset');
+      setStatus('Done. Your original photo is still in Projects.');
+    } catch (err) {
+      setStatus(err instanceof AccountError ? err.message : 'Enlarging didn’t work. Try again.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   /** Sends the photo to the AI. The result opens as a new project, so the original stays in Projects. */
   const runAi = async () => {
+    if (aiOp === 'upscale') return runUpscale();
     if (!image || aiBusy) return;
     const text = aiText.trim();
     if (aiOp !== 'expand' && !text) {
@@ -1054,14 +1091,38 @@ export default function Editor() {
                 />
               </>
             )}
+            {aiOp === 'upscale' &&
+              (upscaleFactors.length > 0 ? (
+                <>
+                  <Label>Enlarge by</Label>
+                  <ChipRow>
+                    {UPSCALE_FACTORS.filter((f) => upscaleFactors.includes(f.id)).map((f) => (
+                      <Chip key={f.id} label={f.label} selected={chosenFactor === f.id} onPress={() => setUpscaleFactor(f.id)} />
+                    ))}
+                  </ChipRow>
+                  {chosenFactor ? (
+                    <Text style={styles.hint}>
+                      {photoW} × {photoH} becomes {photoW * scaleOf(chosenFactor)} × {photoH * scaleOf(chosenFactor)}.
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={styles.hint}>
+                  {image
+                    ? `This photo is already large (${((photoW * photoH) / 1_000_000).toFixed(1)} megapixels). Enlarging works on photos up to about ${MAX_ENLARGEABLE_MP} megapixels.`
+                    : 'Choose a photo first.'}
+                </Text>
+              ))}
             <Button
-              label={aiBusy ? 'Working… this can take a minute' : 'Apply with AI'}
+              label={aiBusy ? 'Working… this can take a minute' : aiOp === 'upscale' ? 'Enlarge photo' : 'Apply with AI'}
               onPress={runAi}
-              disabled={!image || aiBusy}
+              disabled={!image || aiBusy || (aiOp === 'upscale' && !chosenFactor)}
             />
             <Text style={styles.hint}>
               {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
-              Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.
+              {aiOp === 'upscale'
+                ? 'Your photo is sent to Google Cloud’s Vertex AI to be enlarged. We don’t store it, and Google may keep it for a limited time to check for misuse. This uses one AI edit, and a failed one isn’t counted.'
+                : 'Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.'}
             </Text>
             <ReportAiResult op={aiOp} />
           </>
@@ -1082,7 +1143,7 @@ export default function Editor() {
           style={{ flex: 1 }}
           accessibilityHint={
             slides > 1
-              ? `Saves ${slides} JPGs, each ${preset.width} by ${preset.height}, in posting order`
+              ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
               : `Saves a ${preset.width} by ${preset.height} JPG and opens sharing`
           }
         />

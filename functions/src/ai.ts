@@ -32,7 +32,7 @@ const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interaction
 const usageRef = (uid: string) => db.collection(USAGE).doc(uid);
 
 /** Pro access and this month's allowance for a signed-in user. */
-async function allowanceFor(uid: string): Promise<{ limit: number; used: number }> {
+export async function allowanceFor(uid: string): Promise<{ limit: number; used: number }> {
   const ent = await db.collection(ENTITLEMENTS).doc(uid).get();
   if (ent.get('pro') !== true) throw new HttpsError('permission-denied', 'AI tools are part of EZMorph Pro.');
   const limit = monthlyLimit(ent.get('plan') as string | null, ent.get('status') as string | null);
@@ -41,7 +41,7 @@ async function allowanceFor(uid: string): Promise<{ limit: number; used: number 
 }
 
 /** Takes one edit from this month's allowance inside a transaction, so two requests can't share the last one. */
-async function takeOne(uid: string, limit: number, month: string): Promise<number> {
+export async function takeOne(uid: string, limit: number, month: string): Promise<number> {
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(usageRef(uid));
     const r = reserve(snap.data() as Partial<Usage> | undefined, month, limit);
@@ -53,7 +53,7 @@ async function takeOne(uid: string, limit: number, month: string): Promise<numbe
   });
 }
 
-async function giveBack(uid: string, month: string): Promise<void> {
+export async function giveBack(uid: string, month: string): Promise<void> {
   await db
     .runTransaction(async (tx) => {
       const snap = await tx.get(usageRef(uid));

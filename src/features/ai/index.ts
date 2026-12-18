@@ -1,8 +1,13 @@
 import { callFunction } from '@/lib/account';
 
+import type { UpscaleFactor } from './upscale';
+
 export { closestAspect } from './aspect';
 
-export type AiOp = 'expand' | 'background' | 'remove';
+/** The AI edits that go through `aiEdit` (Gemini). */
+export type AiEditOp = 'expand' | 'background' | 'remove';
+/** Every tool in the AI tab. `upscale` runs on Vertex AI through `upscaleImage`. */
+export type AiOp = AiEditOp | 'upscale';
 export type AiUsage = { used: number; limit: number };
 
 const NOT_DEPLOYED = 'AI tools aren’t available yet. Please try again later.';
@@ -17,7 +22,7 @@ export function getAiUsage(): Promise<AiUsage> {
  * `aspect` is the shape the result should have (see `closestAspect`).
  */
 export function runAiEdit(args: {
-  op: AiOp;
+  op: AiEditOp;
   image: string;
   aspect: string;
   prompt?: string;
@@ -43,4 +48,17 @@ export function reportAiResult(args: {
   note?: string;
 }): Promise<{ received: boolean }> {
   return callFunction('reportAiResult', args, 'Reporting isn’t available yet. Please email support instead.');
+}
+
+/**
+ * Enlarges the photo 2x, 3x or 4x with Google's Vertex AI upscaler and returns the bigger picture as
+ * base64. `width` and `height` are the photo's size in pixels. It takes one AI edit from the allowance.
+ */
+export function upscalePhoto(args: {
+  image: string;
+  width: number;
+  height: number;
+  factor: UpscaleFactor;
+}): Promise<{ image: string; mimeType: string; used: number; limit: number }> {
+  return callFunction('upscaleImage', { ...args, mimeType: 'image/jpeg' }, 'Enlarging photos isn’t available yet. Please try again later.');
 }

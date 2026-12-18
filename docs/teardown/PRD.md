@@ -79,7 +79,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 - FR-9: A user can report an offensive or harmful AI result inside the app (Google Play requires this). The report is text only (tool, reason, short note), never the photo, and is deleted with the account.
 - FR-10: A "KB" is 1,024 bytes, so "under 100 KB" means at most 102,400 bytes.
 - FR-11: Compress. Export format is JPG, WebP or PNG. JPG and WebP have a quality slider (40 to 100) and an optional file-size limit (presets or a typed 10 to 20,480 KB); with a limit, quality drops only as far as needed. PNG is lossless, so it has no quality or limit. After an export the app shows the file size and what full quality would have been. All on the device.
-- FR-12: Upscale and de-blur (planned): a dedicated upscaler on Google Vertex AI, as a Pro AI tool.
+- FR-12: Enlarge: the AI tab can enlarge a photo 2x, 3x or 4x (result up to 17 megapixels) with Google's Vertex AI upscaler. It makes a photo bigger with more pixels and detail; it is not promised to fix blur. It takes one AI edit from the allowance, a failed one is given back, the model name is a deploy setting (it is a preview model) and an off switch hides it without an app update. The result opens as a new project.
 
 ### Non-goals
 

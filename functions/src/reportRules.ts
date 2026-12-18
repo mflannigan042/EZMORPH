@@ -3,7 +3,7 @@
  * A report is text only: the photo is never sent, so the "we don't store your photos" promise holds.
  */
 
-export const REPORT_OPS = ['expand', 'background', 'remove'] as const;
+export const REPORT_OPS = ['expand', 'background', 'remove', 'upscale'] as const;
 export const REPORT_REASONS = ['sexual', 'harmful', 'misleading', 'rights', 'other'] as const;
 export const MAX_NOTE_CHARS = 500;
 /** Reports one person can send per UTC day. Stops a script from filling the database. */
