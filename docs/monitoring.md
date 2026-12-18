@@ -29,7 +29,7 @@ What was added on 18 December 2026, how it works, and what the owner still has t
   EXPO_PUBLIC_SENTRY_DSN=... EXPO_PUBLIC_POSTHOG_KEY=... SENTRY_AUTH_TOKEN=... npm run export:web:release
   firebase deploy --only hosting
   ```
-  Or run the **Web release build** workflow (GitHub, Actions tab, "Run workflow"; `.github/workflows/web-release.yml`). It needs three repository secrets, `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_POSTHOG_KEY` and `SENTRY_AUTH_TOKEN` (Settings, Secrets and variables, Actions), stops early if one is missing, uploads the source maps, checks no `.map` file is left, and keeps the site as a 7-day download named `ezmorph-web`. It does not deploy. The workflow has not been run yet.
+  Or run the **Web release build** workflow (GitHub, Actions tab, "Run workflow"; `.github/workflows/web-release.yml`). It needs three repository secrets, `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_POSTHOG_KEY` and `SENTRY_AUTH_TOKEN` (Settings, Secrets and variables, Actions), stops early if one is missing, uploads the source maps, checks no `.map` file is left, and keeps the site as a 7-day download named `ezmorph-web`. It does not deploy. It was run once on 18 December 2026 with the three secrets set and finished successfully (source maps uploaded, artifact produced); the artifact has not been deployed yet.
   Not done yet: the live site was built without these settings, so it has no crash reports or analytics until it is rebuilt and deployed with them.
 - Never use a PostHog `phs_` (secret) or `phx_` (personal) key in a build setting: those are not for apps.
 
