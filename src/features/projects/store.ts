@@ -81,11 +81,12 @@ export async function createProject(owner: string, sourceUri: string, update: Pr
   }
 }
 
-export async function saveProject(owner: string, id: string, update: ProjectUpdate): Promise<void> {
+/** Saves the edit. Resolves false when the project no longer exists (deleted meanwhile), so nothing was saved. */
+export async function saveProject(owner: string, id: string, update: ProjectUpdate): Promise<boolean> {
   const dir = projectDir(owner, id);
-  if (!dir.exists) return; // Deleted meanwhile.
+  if (!dir.exists) return false;
   const current = await readProjectFile(dir);
-  if (!current) return;
+  if (!current) return false;
   await writeProjectFile(dir, {
     ...current,
     doc: update.doc,
@@ -97,6 +98,7 @@ export async function saveProject(owner: string, id: string, update: ProjectUpda
       exportedAt: update.exportedAt ?? current.meta.exportedAt,
     },
   });
+  return true;
 }
 
 export async function loadProject(owner: string, id: string): Promise<LoadedProject | null> {

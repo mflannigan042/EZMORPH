@@ -35,7 +35,9 @@ export default function Paywall() {
   const [plan, setPlan] = useState<PlanId>('monthly');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { purchase, signOut } = useSession();
+  const [restoring, setRestoring] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { purchase, restorePurchases, signOut } = useSession();
   const router = useRouter();
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
   const confirming = checkout === 'success';
@@ -51,6 +53,22 @@ export default function Paywall() {
     } catch (err) {
       setError(billingErrorMessage(err));
       setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    setError(null);
+    setNotice(null);
+    setRestoring(true);
+    try {
+      const result = await restorePurchases();
+      // When Pro is found the session guard moves on to the editor by itself.
+      if (result === 'none')
+        setNotice('No purchase found on this account. If you paid with another account, sign out and sign in with that one.');
+    } catch {
+      setError('Couldn’t check your purchases. Check your connection and try again.');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -117,7 +135,8 @@ export default function Paywall() {
         })}
       </View>
 
-      {checkout === 'canceled' && !error && (
+      {notice && !error && <Text style={styles.info}>{notice}</Text>}
+      {checkout === 'canceled' && !error && !notice && (
         <Text style={styles.info}>Checkout canceled. You haven’t been charged.</Text>
       )}
       {error && (
@@ -128,7 +147,14 @@ export default function Paywall() {
       <Button label={cta} onPress={buy} disabled={busy} />
       <Text style={styles.terms}>{termsFor(plan)}</Text>
       <View style={styles.links}>
-        {!IS_WEB && <Button label="Restore purchases" variant="ghost" onPress={buy} />}
+        {!IS_WEB && (
+          <Button
+            label={restoring ? 'Checking…' : 'Restore purchases'}
+            variant="ghost"
+            onPress={restore}
+            disabled={busy || restoring}
+          />
+        )}
         <Button label="Sign out" variant="ghost" onPress={signOut} />
         <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
       </View>

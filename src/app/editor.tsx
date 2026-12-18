@@ -107,6 +107,7 @@ import { useSharedPhoto } from '@/features/import/ShareIntent';
 import { checkSize } from '@/features/import/limits';
 import { useWebImport } from '@/features/import/webImport';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
+import { readDefaultFormat } from '@/features/settings/localData';
 import { AccountError } from '@/lib/account';
 import { useSession } from '@/lib/session';
 
@@ -324,7 +325,7 @@ export default function Editor() {
   const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
   const [maxKB, setMaxKB] = useState<number | null>(null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
-  const [format, setFormat] = useState<ExportFormat>('jpg');
+  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [customOn, setCustomOn] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -675,6 +676,9 @@ export default function Editor() {
       makeThumb(image, fullW, preset.height, state, fonts)
         .catch(() => null)
         .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
+        .then((saved) => {
+          if (!saved) setStatus('This photo’s saved copy was deleted from this device, so new changes aren’t being saved. Export to keep a copy.');
+        })
         .catch(() => setStatus('Couldn’t save your changes on this device. Export to keep a copy.'));
     };
     pendingSave.current = run;
