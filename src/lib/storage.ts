@@ -1,45 +1,53 @@
-import { Platform } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 
 /**
- * Small key-value helpers for per-device conveniences (onboarding seen,
- * email awaiting a sign-in link). Uses localStorage on web and memory on
- * iOS/Android for now. Never store anything important here: storage can be
- * blocked or cleared at any time.
+ * Small key-value helpers for per-device conveniences (onboarding seen, default
+ * export format). iOS and Android keep them in one JSON file in the app's
+ * documents folder, so they survive a restart; web uses localStorage (see
+ * `storage.web.ts`). Never store anything important here: it can be cleared at
+ * any time (clearing app data, "Delete local data").
  */
 const memory = new Map<string, string>();
+let loaded = false;
 
-function store(): Storage | null {
-  if (Platform.OS !== 'web') return null;
+const file = () => new File(Paths.document, 'ezmorph-local.json');
+
+/** Reads the file once, the first time anything is read or written. */
+function load(): void {
+  if (loaded) return;
+  loaded = true;
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
+    const f = file();
+    if (!f.exists) return;
+    const data = JSON.parse(f.textSync()) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(data)) if (typeof v === 'string') memory.set(k, v);
   } catch {
-    return null;
+    // Missing or damaged file: start empty.
+  }
+}
+
+function persist(): void {
+  try {
+    const f = file();
+    if (!f.exists) f.create();
+    f.writeSync(JSON.stringify(Object.fromEntries(memory)));
+  } catch {
+    // Disk full or blocked; the in-memory copy still works for this session.
   }
 }
 
 export function readLocal(key: string): string | null {
-  try {
-    const s = store();
-    return s ? s.getItem(key) : (memory.get(key) ?? null);
-  } catch {
-    return memory.get(key) ?? null;
-  }
+  load();
+  return memory.get(key) ?? null;
 }
 
 export function writeLocal(key: string, value: string): void {
+  load();
   memory.set(key, value);
-  try {
-    store()?.setItem(key, value);
-  } catch {
-    // Storage blocked; the in-memory copy still works for this session.
-  }
+  persist();
 }
 
 export function removeLocal(key: string): void {
-  memory.delete(key);
-  try {
-    store()?.removeItem(key);
-  } catch {
-    // Nothing to do.
-  }
+  load();
+  if (memory.delete(key)) persist();
 }

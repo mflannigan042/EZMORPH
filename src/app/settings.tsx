@@ -1,13 +1,22 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { LegalLinks } from '@/components/legal';
-import { Button, Label, PreviewNote, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, Label, PreviewNote, Screen } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { getAiUsage, type AiUsage } from '@/features/ai';
+import { EXPORT_FORMATS, FORMAT_ORDER, type ExportFormat } from '@/features/editor/exportFormat';
+import {
+  countLocalProjects,
+  deleteLocalData,
+  readDefaultFormat,
+  writeDefaultFormat,
+} from '@/features/settings/localData';
 import { billing, type Entitlement } from '@/lib/billing';
 import { useSession } from '@/lib/session';
+
+const IS_WEB = Platform.OS === 'web';
 
 const PLAN_NAMES = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' } as const;
 
@@ -28,17 +37,80 @@ function planDetail(e: Entitlement): string {
 }
 
 export default function Settings() {
-  const { user, isPro, entitlement, manageSubscription, signOut } = useSession();
+  const { user, isPro, entitlement, manageSubscription, restorePurchases, signOut } = useSession();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usage, setUsage] = useState<AiUsage | null>(null);
+  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreNote, setRestoreNote] = useState<{ text: string; error: boolean } | null>(null);
+  // null = still counting. `confirmClear` shows the Delete / Keep step; `cleared` the result.
+  const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const owner = user?.id ?? null;
 
   useEffect(() => {
     getAiUsage()
       .then(setUsage)
       .catch(() => setUsage(null));
   }, []);
+
+  useEffect(() => {
+    if (!owner) return;
+    countLocalProjects(owner)
+      .then(setProjectCount)
+      .catch(() => setProjectCount(null));
+  }, [owner]);
+
+  const chooseFormat = (next: ExportFormat) => {
+    setFormat(next);
+    writeDefaultFormat(next);
+  };
+
+  const restore = async () => {
+    setRestoreNote(null);
+    setRestoring(true);
+    try {
+      const result = await restorePurchases();
+      setRestoreNote(
+        result === 'restored'
+          ? { text: 'Your purchase is active on this account.', error: false }
+          : {
+              text: 'No purchase found on this account. If you paid with another account, sign out and sign in with that one.',
+              error: false,
+            },
+      );
+    } catch {
+      setRestoreNote({ text: 'Couldn’t check your purchases. Check your connection and try again.', error: true });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const clearLocal = async () => {
+    if (!owner) return;
+    setClearError(null);
+    setClearing(true);
+    try {
+      const removed = await deleteLocalData(owner);
+      setFormat(readDefaultFormat());
+      setProjectCount(0);
+      setConfirmClear(false);
+      setCleared(
+        removed === 0
+          ? 'Nothing was saved on this device. Preferences are back to their defaults.'
+          : `Deleted ${removed} saved ${removed === 1 ? 'project' : 'projects'} from this device. Preferences are back to their defaults.`,
+      );
+    } catch {
+      setClearError('Couldn’t delete everything. Please try again.');
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const manage = async () => {
     setError(null);
@@ -83,6 +155,71 @@ export default function Settings() {
       )}
       {error && <Text style={styles.error}>{error}</Text>}
 
+      {!IS_WEB && (
+        <View>
+          <Button
+            label={restoring ? 'Checking…' : 'Restore purchases'}
+            variant="secondary"
+            onPress={restore}
+            disabled={restoring}
+          />
+          {restoreNote && (
+            <Text style={[styles.note, restoreNote.error && { color: Colors.danger }]} accessibilityRole="alert">
+              {restoreNote.text}
+            </Text>
+          )}
+        </View>
+      )}
+
+      <View style={styles.card}>
+        <Label>Default export format</Label>
+        <ChipRow>
+          {FORMAT_ORDER.map((f) => (
+            <Chip key={f} label={EXPORT_FORMATS[f].label} selected={format === f} onPress={() => chooseFormat(f)} />
+          ))}
+        </ChipRow>
+        <Text style={styles.sub}>
+          New edits start with this format. You can still change it for any export in the Size tab.
+        </Text>
+      </View>
+
+      <View style={styles.card}>
+        <Label>Data on this device</Label>
+        <Text style={styles.sub}>
+          Saved projects and their original photos stay on this device and are never uploaded.
+          {projectCount === null ? '' : ` You have ${projectCount} saved ${projectCount === 1 ? 'project' : 'projects'}.`}
+        </Text>
+        {confirmClear ? (
+          <View style={styles.confirm}>
+            <Text style={styles.sub}>
+              This removes every saved project and original photo and resets your preferences on this device. Photos
+              you already exported stay where you saved them. Your account and plan aren’t affected. This can’t be
+              undone.
+            </Text>
+            <View style={styles.confirmRow}>
+              <Button label={clearing ? 'Deleting…' : 'Delete'} variant="secondary" onPress={clearLocal} disabled={clearing} />
+              <Button label="Keep" variant="ghost" onPress={() => setConfirmClear(false)} disabled={clearing} />
+            </View>
+            {clearError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {clearError}
+              </Text>
+            )}
+          </View>
+        ) : (
+          <Button
+            label="Delete local data"
+            variant="ghost"
+            onPress={() => {
+              setCleared(null);
+              setConfirmClear(true);
+            }}
+            disabled={!owner}
+          />
+        )}
+        {cleared && !confirmClear && <Text style={styles.sub}>{cleared}</Text>}
+      </View>
+
       <Button label="Sign out" variant="secondary" onPress={signOut} />
       <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
       <LegalLinks />
@@ -107,4 +244,7 @@ const styles = StyleSheet.create({
   value: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   sub: { color: Colors.muted, fontSize: 13, marginTop: 4 },
   error: { ...Type.small, color: Colors.danger },
+  note: { ...Type.small, color: Colors.muted, textAlign: 'center', marginTop: Spacing.sm },
+  confirm: { gap: Spacing.sm, marginTop: Spacing.sm },
+  confirmRow: { flexDirection: 'row', gap: Spacing.sm },
 });

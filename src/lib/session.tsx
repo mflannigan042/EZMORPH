@@ -23,6 +23,8 @@ type Session = {
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked'>;
   /** Opens the Stripe Customer Portal (web subscriptions only). */
   manageSubscription: () => Promise<void>;
+  /** Looks for a purchase this account already owns. Never charges. */
+  restorePurchases: () => Promise<'restored' | 'none'>;
   signOut: () => Promise<void>;
 };
 
@@ -75,9 +77,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
       },
       purchase: (plan) => billing.purchase(plan),
       manageSubscription: () => billing.manage(),
+      restorePurchases: async () => {
+        if (!uid) return 'none';
+        return billing.restore(uid);
+      },
       signOut: () => auth.signOut(),
     }),
-    [ready, hasOnboarded, user, current],
+    [ready, hasOnboarded, user, uid, current],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -1,4 +1,4 @@
-import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
 import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
@@ -59,5 +59,11 @@ export const billing: BillingService = {
     const returnUrl = `${window.location.origin}/settings`;
     const { data } = await createPortalSession({ returnUrl });
     window.location.assign(data.url);
+  },
+
+  /** Web purchases live in Firestore, so restoring means asking the server again (not the cache). */
+  async restore(uid) {
+    const snap = await getDocFromServer(doc(db, 'entitlements', uid));
+    return toEntitlement(snap.data()).pro ? 'restored' : 'none';
   },
 };

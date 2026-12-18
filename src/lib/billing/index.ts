@@ -33,4 +33,11 @@ export const billing: BillingService = {
   async manage() {
     // Store subscriptions are managed in the App Store or Google Play settings.
   },
+
+  async restore() {
+    // TODO(revenuecat): Purchases.restorePurchases(), then make sure Firestore entitlements/{uid} matches.
+    // Until then there is no store to ask, so this only reports what this session already has. It must
+    // never unlock Pro itself: restoring is not buying.
+    return current.pro ? 'restored' : 'none';
+  },
 };

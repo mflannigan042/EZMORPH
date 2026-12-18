@@ -42,6 +42,12 @@ export interface BillingService {
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked'>;
   /** Opens the Stripe Customer Portal (web only). */
   manage: () => Promise<void>;
+  /**
+   * Checks the account for a purchase it already owns (a new phone, a reinstall) and never charges.
+   * Resolves 'restored' when the account has Pro and 'none' when it does not; rejects when the check
+   * can't be made (offline).
+   */
+  restore: (uid: string) => Promise<'restored' | 'none'>;
 }
 
 const MESSAGES: Record<string, string> = {
