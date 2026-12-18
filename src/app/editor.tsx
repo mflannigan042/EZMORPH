@@ -24,7 +24,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip, Label, Wordmark } from '@/components/ui';
-import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, SIZE_PRESETS, type SizePreset } from '@/constants/presets';
+import {
+  ALL_SIZES,
+  BORDER_COLORS,
+  CUSTOM_MAX,
+  CUSTOM_MIN,
+  KB_LIMITS,
+  SIZE_GROUPS,
+  SIZE_PRESETS,
+  sizesIn,
+  type SizeGroup,
+  type SizePreset,
+} from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import {
   EditorCanvas,
@@ -52,6 +63,7 @@ import {
 } from '@/features/editor/layers';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
+import { base64Bytes, formatBytes, searchQuality } from '@/features/sizes/targetSize';
 import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, type AiOp, type AiUsage } from '@/features/ai';
 import { aiResultUri } from '@/features/ai/resultUri';
@@ -213,6 +225,9 @@ export default function Editor() {
   const [tab, setTab] = useState<Tab>('size');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [exporting, setExporting] = useState(false);
+  /** Which tab of the size picker is open, and an optional file-size limit for the export. */
+  const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
+  const [maxKB, setMaxKB] = useState<number | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [aiOp, setAiOp] = useState<AiOp>('expand');
   const [aiText, setAiText] = useState('');
@@ -226,8 +241,8 @@ export default function Editor() {
 
   const preset: SizePreset =
     doc.presetId === 'custom'
-      ? { id: 'custom', name: 'Custom size', short: 'Custom', width: doc.customW, height: doc.customH }
-      : (SIZE_PRESETS.find((p) => p.id === doc.presetId) ?? SIZE_PRESETS[0]);
+      ? { id: 'custom', name: 'Custom size', short: 'Custom', width: doc.customW, height: doc.customH, group: 'Popular' }
+      : (ALL_SIZES.find((p) => p.id === doc.presetId) ?? SIZE_PRESETS[0]);
 
   const matrix = useMemo(() => buildMatrix(doc.look, adj), [doc.look, adj]);
   const state: EditState = {
@@ -303,6 +318,22 @@ export default function Editor() {
     setStatus(null);
     try {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      let missed: string | null = null;
+      /** JPG at the usual quality, or the highest quality that fits the chosen limit. */
+      const encode = (img: { encodeToBase64: (f: ImageFormat, q: number) => string }) => {
+        if (!maxKB) return img.encodeToBase64(ImageFormat.JPEG, 92);
+        const cache = new Map<number, string>();
+        const at = (q: number) => {
+          const b64 = cache.get(q) ?? img.encodeToBase64(ImageFormat.JPEG, q);
+          cache.set(q, b64);
+          return b64;
+        };
+        const r = searchQuality((q) => base64Bytes(at(q)), maxKB * 1024);
+        if (!r.ok) {
+          missed = `Could not get under ${maxKB} KB at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
+        }
+        return at(r.quality);
+      };
       if (slides > 1) {
         // Render one slide at a time at its own size, so memory stays at one slide's worth.
         const items: { base64: string; fileName: string }[] = [];
@@ -313,12 +344,12 @@ export default function Editor() {
           );
           if (!slide) throw new Error('Rendering failed');
           items.push({
-            base64: slide.encodeToBase64(ImageFormat.JPEG, 92),
+            base64: encode(slide),
             fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.jpg`,
           });
         }
         const result = await saveAndShareMany(items);
-        setStatus(result.message);
+        setStatus(missed ? `${missed} ${result.message}` : result.message);
         return;
       }
       const full = await drawAsImage(
@@ -326,9 +357,9 @@ export default function Editor() {
         { width: preset.width, height: preset.height },
       );
       if (!full) throw new Error('Rendering failed');
-      const base64 = full.encodeToBase64(ImageFormat.JPEG, 92);
+      const base64 = encode(full);
       const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.jpg`);
-      setStatus(result.message);
+      setStatus(missed ? `${missed} ${result.message}` : result.message);
     } catch {
       setStatus('Export didn’t work. Try again, or choose a smaller photo.');
     } finally {
@@ -582,7 +613,16 @@ export default function Editor() {
           <>
             <Label>Fit to</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-              {SIZE_PRESETS.map((p) => (
+              {SIZE_GROUPS.map((g) => (
+                <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
+              ))}
+            </ScrollView>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.row, styles.gapTop]}
+            >
+              {sizesIn(sizeGroup).map((p) => (
                 <Chip
                   key={p.id}
                   label={p.short}
@@ -597,6 +637,23 @@ export default function Editor() {
                 selected={preset.id === 'custom'}
                 onPress={() => edit({ presetId: 'custom' }, 'preset')}
               />
+            </ScrollView>
+            {preset.maxKB ? (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+                {preset.name} asks for a file under {formatBytes(preset.maxKB * 1024)}. Pick a limit below.
+              </Text>
+            ) : null}
+            <Label style={styles.gapTop}>File size</Label>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+              <Chip label="No limit" selected={maxKB === null} onPress={() => setMaxKB(null)} />
+              {KB_LIMITS.map((k) => (
+                <Chip
+                  key={k}
+                  label={`Under ${k >= 1000 ? `${k / 1000} MB` : `${k} KB`}`}
+                  selected={maxKB === k}
+                  onPress={() => setMaxKB(k)}
+                />
+              ))}
             </ScrollView>
             <Label style={styles.gapTop}>Carousel</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
