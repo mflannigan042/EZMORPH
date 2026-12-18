@@ -1,8 +1,8 @@
 # EZMorph product requirements
 
-Written on 14 December 2026 from `CLAUDE.md`, the README and the code. It records decisions already made. Where it disagrees with `CLAUDE.md`, `CLAUDE.md` wins and this file gets fixed.
+**This is the main PRD for EZMorph.** Written on 14 December 2026 from `CLAUDE.md`, the README and the code, and kept up to date since. It records decisions already made. Where it disagrees with `CLAUDE.md`, `CLAUDE.md` wins and this file gets fixed.
 
-The competitor research behind it (Instasize teardown, reviews, weaknesses, Play Store launch plan) is in [`teardown/PRD.md`](teardown/PRD.md).
+The competitor research behind it (Instasize teardown, reviews, weaknesses, Play Store launch plan) is in [`teardown/PRD.md`](teardown/PRD.md). That file is research, not requirements: it was first written for a different prototype, so it does not override this one.
 
 ## Overview
 
@@ -33,11 +33,12 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 
 ## What's built and what's left
 
-Status on 14 December 2026. "Built" means the code exists; it doesn't mean it has been tested on a phone or deployed.
+Status on 17 December 2026. "Built" means the code exists; it doesn't mean it has been tested on a phone or deployed.
 
 | Story | State | Left for release 1 |
 | --- | --- | --- |
-| As a user I can size a photo for a platform without cropping (16 sizes and custom) | Built | Device test |
+| As a user I can size a photo for a platform without cropping (56 sizes in 12 tabs, and custom) | Built, not yet driven in a browser | Browser and device test. None of the 40 newer sizes is marked `checked` against its platform's help page |
+| As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB) | Built, unit-tested, not yet driven in a browser | Browser and device test |
 | As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
 | As a user I can come back to a saved project | Built, tried on web | Device test |
