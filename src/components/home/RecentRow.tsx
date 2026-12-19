@@ -38,7 +38,8 @@ export function RecentRow({ items, onOpen }: { items: ExportedProject[]; onOpen:
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.md },
+  // 4 px of room so the focus ring on a card isn't clipped by the scroller.
+  row: { gap: Spacing.md, padding: Spacing.xs },
   card: {
     width: 150,
     gap: Spacing.xs,

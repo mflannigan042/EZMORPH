@@ -7,14 +7,22 @@ import { SideRail } from './SideRail';
 import { useLayoutMode } from './useLayoutMode';
 import type { NavId } from './nav';
 
-/** Desktop: the side rail beside the page. Phone: the page alone. */
+/** Desktop: the side rail beside the page. Phone: the page alone. Either way the page is the `main` landmark. */
 export function AppFrame({ active, project, children }: { active: NavId; project?: string | null; children: ReactNode }) {
   const mode = useLayoutMode();
-  if (mode === 'phone') return <>{children}</>;
+  if (mode === 'phone') {
+    return (
+      <View role="main" style={styles.main}>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={styles.row}>
       <SideRail active={active} project={project} />
-      <View style={styles.main}>{children}</View>
+      <View role="main" style={styles.main}>
+        {children}
+      </View>
     </View>
   );
 }

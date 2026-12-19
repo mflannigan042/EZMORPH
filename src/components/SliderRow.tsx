@@ -40,7 +40,7 @@ export function SliderRow({
         value={value}
         onValueChange={onChange}
         minimumTrackTintColor={Colors.emberHot}
-        maximumTrackTintColor={Colors.line}
+        maximumTrackTintColor={Colors.control}
         thumbTintColor={Colors.cream}
       />
     </View>

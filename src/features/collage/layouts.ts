@@ -4,7 +4,7 @@
  */
 
 /** A cell as fractions of the canvas (0..1). */
-export type Cell = { x: number; y: number; w: number; h: number };
+type Cell = { x: number; y: number; w: number; h: number };
 export type Layout = { id: string; count: number; cells: Cell[] };
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -126,4 +126,52 @@ export function cellRects(layout: Layout, width: number, height: number, gap: nu
 export function pickLayout(currentId: string | null, count: number): Layout {
   const n = Math.min(MAX_PHOTOS, Math.max(MIN_PHOTOS, count));
   return LAYOUTS.find((l) => l.id === currentId && l.count === n) ?? layoutsFor(n)[0];
+}
+
+const SAME = 1e-6;
+const distinct = (values: number[]) => values.filter((v, i) => values.findIndex((u) => Math.abs(u - v) < SAME) === i);
+const same = (a: number, b: number) => Math.abs(a - b) < SAME;
+
+/** Photos per row when the layout is full-width rows of equal height whose photos are all one width, else null. */
+function bandCounts(cells: Cell[]): number[] | null {
+  const bands = distinct(cells.map((c) => c.y)).sort((a, b) => a - b);
+  const counts = bands.map((y) => cells.filter((c) => same(c.y, y)));
+  const ok = counts.every((row) => row.every((c) => same(c.w, row[0].w) && same(c.h, row[0].h)) && same(row[0].h, counts[0][0].h));
+  return ok ? counts.map((row) => row.length) : null;
+}
+
+/**
+ * A plain-words name for a layout, for its button label: "2 side by side", "3 by 3", "2 over 3" or
+ * "1 large and 2 small, on the left". Names are unique among the layouts for one photo count.
+ */
+export function layoutName(layout: Layout): string {
+  const { cells, count } = layout;
+  const areas = cells.map((c) => c.w * c.h);
+  const sizes = distinct(areas).sort((a, b) => b - a);
+  if (sizes.length === 1) {
+    const cols = distinct(cells.map((c) => c.x)).length;
+    const rows = distinct(cells.map((c) => c.y)).length;
+    if (rows === 1) return `${count} side by side`;
+    if (cols === 1) return `${count} stacked`;
+    return rows === cols ? `${rows} by ${cols}` : `${cols} across, ${rows} down`;
+  }
+  const bands = bandCounts(cells);
+  if (bands) return bands.join(' over ');
+
+  const tally = sizes.map((s) => areas.filter((a) => same(a, s)).length);
+  const mix =
+    sizes.length === 2
+      ? `${tally[0]} large and ${tally[1]} small`
+      : sizes.length === 3
+        ? `${tally[0]} large, ${tally[1]} medium and ${tally[2]} small`
+        : `${count} different sizes`;
+  // Where the first of the largest cells sits.
+  const big = cells[areas.findIndex((a) => same(a, sizes[0]))];
+  const cx = big.x + big.w / 2;
+  const cy = big.y + big.h / 2;
+  const v = cy < 0.4 ? 'top' : cy > 0.6 ? 'bottom' : '';
+  const h = cx < 0.4 ? 'left' : cx > 0.6 ? 'right' : '';
+  if (v && h) return `${mix}, large one in the ${v} ${h}`;
+  if (v) return `${mix}, large one at the ${v}`;
+  return h ? `${mix}, large one on the ${h}` : mix;
 }

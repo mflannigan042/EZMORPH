@@ -17,22 +17,34 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const PAIRS: [string, string][] = [
-  ['cream', 'ink'],
-  ['cream', 'panel'],
-  ['muted', 'panel'],
-  ['muted', 'raised'],
-  ['onChipOn', 'chipOn'],
-  ['onEmber', 'emberStart'],
-  ['onEmber', 'emberEnd'],
-  ['glow', 'panel'],
-  ['danger', 'panel'],
+/** [foreground, background, minimum ratio]. 4.5 is for text; 3 is for field borders, slider tracks and other non-text parts (WCAG 1.4.11). */
+const PAIRS: [string, string, number][] = [
+  ['cream', 'ink', 4.5],
+  ['cream', 'panel', 4.5],
+  ['cream', 'raised', 4.5],
+  ['muted', 'ink', 4.5],
+  ['muted', 'panel', 4.5],
+  ['muted', 'raised', 4.5],
+  ['onChipOn', 'chipOn', 4.5],
+  ['onEmber', 'emberStart', 4.5],
+  ['onEmber', 'emberEnd', 4.5],
+  ['emberHot', 'panel', 4.5],
+  ['glow', 'panel', 4.5],
+  ['danger', 'ink', 4.5],
+  ['danger', 'panel', 4.5],
+  // Text-field borders and the unfilled slider track, on every surface a control sits on.
+  ['control', 'ink', 3],
+  ['control', 'panel', 3],
+  ['control', 'raised', 3],
+  // Slider fill and thumb against the card they sit in.
+  ['emberHot', 'raised', 3],
+  ['cream', 'raised', 3],
 ];
 
-for (const [fg, bg] of PAIRS) {
-  test(`${fg} on ${bg} is at least 4.5:1`, () => {
+for (const [fg, bg, min] of PAIRS) {
+  test(`${fg} on ${bg} is at least ${min}:1`, () => {
     const c = Colors as Record<string, string>;
     assert.ok(c[fg] && c[bg], `missing token ${fg} or ${bg}`);
-    assert.ok(ratio(c[fg], c[bg]) >= 4.5, `${fg} on ${bg} is ${ratio(c[fg], c[bg]).toFixed(2)}:1`);
+    assert.ok(ratio(c[fg], c[bg]) >= min, `${fg} on ${bg} is ${ratio(c[fg], c[bg]).toFixed(2)}:1, needs ${min}:1`);
   });
 }

@@ -28,7 +28,7 @@ export function SpecBar({
 }) {
   const line = specLine({ width, height, format, quality, bytes: estimating ? null : bytes, slides });
   return (
-    <Text style={styles.text} accessibilityLiveRegion="polite" numberOfLines={2}>
+    <Text style={styles.text} accessibilityLiveRegion="polite">
       {estimating ? `${line} · Estimating…` : line}
     </Text>
   );
@@ -41,6 +41,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
+    // A long line (carousel, estimating) wraps instead of being cut; the minimum keeps the canvas from jumping.
+    minHeight: 34,
     paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
 });

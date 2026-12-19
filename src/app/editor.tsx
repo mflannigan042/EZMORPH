@@ -25,7 +25,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { CropGrid } from '@/features/editor/CropGrid';
 import { EditorCanvas, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
-import { ORIGINAL_START, START_DOC, editStateFromDoc, originalSizePatch, restoreDoc, type Doc } from '@/features/editor/doc';
+import { START_DOC, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import { EditorProvider, isResizeSub, useEditor, type EditorApi, type ResizeSub, type UpscaleDone } from '@/features/editor/EditorContext';
 import { FONT_SOURCES } from '@/features/editor/fonts';
 import { clamp01, hitTest, type Layer, type TextLayer } from '@/features/editor/layers';
@@ -279,8 +279,9 @@ export default function Editor() {
   const edit = history.update;
   const { undo, redo, reset } = history;
   const [confirmReset, setConfirmReset] = useState(false);
-  const startDoc = doc.presetId === 'original' ? ORIGINAL_START : START_DOC;
-  const isOriginal = JSON.stringify(doc) === JSON.stringify(startDoc);
+  // What Reset goes back to: the doc this visit's tool and tab start from, not a guess from the current size.
+  const [startDoc, setStartDoc] = useState<Doc>(() => startDocFor(paramTool ?? undefined, paramSub ?? undefined));
+  const atStart = JSON.stringify(doc) === JSON.stringify(startDoc);
   /** Puts every edit back to the starting values (the photo stays). One undoable step. */
   const resetEdits = () => {
     setConfirmReset(false);
@@ -508,6 +509,7 @@ export default function Editor() {
         setProjectId(p.meta.id);
         setStaleImage(image);
         setSource(p.imageUri);
+        setStartDoc(startDocFor(paramTool ?? undefined, paramSub ?? undefined));
         reset(restored);
         setStatus(pendingNotice.current);
         pendingNotice.current = null;
@@ -740,19 +742,19 @@ export default function Editor() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Reset all edits"
-          accessibilityState={{ disabled: isOriginal }}
-          disabled={isOriginal}
+          aria-disabled={atStart}
+          disabled={atStart}
           hitSlop={4}
           onPress={() => setConfirmReset(true)}
-          style={[styles.resetBtn, isOriginal && styles.off]}>
+          style={[styles.resetBtn, atStart && styles.off]}>
           <Text style={styles.resetLink}>Reset</Text>
         </Pressable>
       </View>
-      {confirmReset && !isOriginal ? (
+      {confirmReset && !atStart ? (
         <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
           <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
           <Chip label="Reset" selected onPress={resetEdits} />
-          <Chip label="Keep" selected={false} onPress={() => setConfirmReset(false)} />
+          <Chip label="Keep" selected={false} action onPress={() => setConfirmReset(false)} />
         </View>
       ) : null}
     </View>

@@ -14,7 +14,12 @@ const item = (id: string, status: BatchItem['status'] = 'queued'): BatchItem => 
   reason: null,
 });
 
-const setup = (items: BatchItem[], process: (id: string, index: number) => Promise<{ bytes: number }>, cancelled = false) => {
+const setup = (
+  items: BatchItem[],
+  process: (id: string, index: number) => Promise<{ bytes: number }>,
+  cancelled = false,
+  skipReason?: () => string,
+) => {
   const cancel = { current: cancelled };
   const seen: string[] = [];
   const outputs: [string, number][] = [];
@@ -28,6 +33,7 @@ const setup = (items: BatchItem[], process: (id: string, index: number) => Promi
     },
     bytesOf: (o) => o.bytes,
     failReason: (err) => (err instanceof Error ? err.message : 'failed'),
+    skipReason,
     pause: async () => {},
     onItems: (next) => (latest = next),
     onOutput: (id, o) => outputs.push([id, o.bytes]),
@@ -68,6 +74,21 @@ test('Cancel stops after the photo in progress and skips the rest', async () => 
   assert.deepEqual(t.seen, ['a#1', 'b#2']);
   assert.deepEqual(t.latest().map((i) => i.status), ['done', 'done', 'skipped']);
   assert.equal(t.latest()[2].reason, 'Cancelled');
+});
+
+test('A caller can say why the rest were skipped', async () => {
+  let t!: ReturnType<typeof setup>;
+  t = setup(
+    [item('a'), item('b')],
+    async () => {
+      t.cancel.current = true;
+      return { bytes: 1 };
+    },
+    false,
+    () => 'Memory limit',
+  );
+  await t.done;
+  assert.deepEqual(t.latest().map((i) => [i.status, i.reason]), [['done', null], ['skipped', 'Memory limit']]);
 });
 
 test('Cancelled before the first photo, nothing runs', async () => {

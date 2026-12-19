@@ -1,11 +1,12 @@
 import { markDone, markFailed, markWorking, nextQueued, skipQueued, type BatchItem } from './queue.ts';
 
-export const CANCELLED = 'Cancelled';
+const CANCELLED = 'Cancelled';
 
 /**
  * Runs the queue one photo at a time. A photo that throws is marked failed and the next one starts.
- * Setting `cancel.current` stops after the photo in progress and marks the rest skipped. `index` is the
- * photo's place in the batch, from 1. `pause` gives the screen a chance to repaint between photos.
+ * Setting `cancel.current` stops after the photo in progress and marks the rest skipped, with `skipReason()`
+ * as the reason (Cancelled by default). `index` is the photo's place in the batch, from 1. `pause` gives
+ * the screen a chance to repaint between photos.
  */
 export async function runQueue<O>(a: {
   items: BatchItem[];
@@ -13,6 +14,7 @@ export async function runQueue<O>(a: {
   process: (item: BatchItem, index: number) => Promise<{ output: O; inBytes: number | null }>;
   bytesOf: (out: O) => number;
   failReason: (err: unknown) => string;
+  skipReason?: () => string;
   pause: () => Promise<void>;
   onItems: (items: BatchItem[]) => void;
   onOutput: (id: string, out: O) => void;
@@ -25,7 +27,7 @@ export async function runQueue<O>(a: {
 
   for (;;) {
     if (a.cancel.current) {
-      set(skipQueued(items, CANCELLED));
+      set(skipQueued(items, a.skipReason?.() ?? CANCELLED));
       return;
     }
     const item = nextQueued(items);

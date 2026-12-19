@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import type { ToolId } from '@/features/editor/tools';
 
+import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
 import '../focusRing';
 import { TOOLS } from './nav';
@@ -19,7 +20,7 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
               key={t.id}
               accessibilityRole="button"
               accessibilityLabel={t.label}
-              accessibilityState={{ selected: on }}
+              {...pressedProps(on)}
               onPress={() => onChange(t.id)}
               style={[styles.item, on && styles.itemOn]}>
               <Icon name={t.icon} size={22} color={on ? Colors.onChipOn : Colors.muted} />
@@ -37,18 +38,18 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
 
 const styles = StyleSheet.create({
   dock: { backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },
-  row: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, gap: Spacing.xs },
+  row: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, gap: Spacing.xs },
   item: {
     minWidth: 72,
-    minHeight: 56,
+    minHeight: 52,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
   itemOn: { backgroundColor: Colors.chipOn },
-  label: { ...Type.small, fontSize: 11 },
+  label: { ...Type.small, fontSize: 12 },
   underline: { position: 'absolute', left: Spacing.md, right: Spacing.md, bottom: 2, height: 3, borderRadius: 2, backgroundColor: Colors.emberHot },
 });

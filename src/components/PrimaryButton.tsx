@@ -25,7 +25,6 @@ export function PrimaryButton({
     <Pressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, emberGradient, pressed && { opacity: 0.88 }, disabled && { opacity: 0.45 }, style]}>

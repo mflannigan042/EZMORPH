@@ -1,8 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
-/** Two or three tabs in one pill, the selected one cream with dark text. */
+import './focusRing';
+
+/**
+ * Two or three tabs in one pill, the selected one cream with dark text. On web the browser only
+ * activates a role=tab on Enter, so Space and the left and right arrows are handled here.
+ */
 export function SegmentedTabs<T extends string>({
   value,
   options,
@@ -12,16 +17,34 @@ export function SegmentedTabs<T extends string>({
   options: { id: T; label: string }[];
   onChange: (id: T) => void;
 }) {
+  const onKeyDown = (index: number) =>
+    Platform.OS === 'web'
+      ? (e: NativeSyntheticEvent<{ key: string }>) => {
+          const key = e.nativeEvent.key;
+          const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+          if (key === ' ') {
+            e.preventDefault();
+            onChange(options[index].id);
+          } else if (step) {
+            e.preventDefault();
+            const next = (index + step + options.length) % options.length;
+            onChange(options[next].id);
+            const sibling = (e.currentTarget as unknown as HTMLElement).parentElement?.children[next] as HTMLElement | undefined;
+            sibling?.focus();
+          }
+        }
+      : undefined;
   return (
     <View style={styles.track} accessibilityRole="tablist">
-      {options.map((o) => {
+      {options.map((o, i) => {
         const selected = o.id === value;
         return (
           <Pressable
             key={o.id}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             onPress={() => onChange(o.id)}
+            onKeyDown={onKeyDown(i)}
             style={[styles.tab, selected && styles.tabOn]}>
             <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
           </Pressable>
@@ -40,7 +63,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     padding: 3,
   },
-  tab: { flex: 1, minHeight: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: Colors.chipOn },
   text: { color: Colors.muted, fontSize: 14, fontWeight: '700' },
   textOn: { color: Colors.onChipOn },

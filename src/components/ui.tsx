@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 
+import { pressedProps } from './a11y';
 import './focusRing';
 import { emberGradient } from './gradient';
 
@@ -44,7 +45,7 @@ export function Screen({
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <View style={styles.wordmark} accessibilityRole="header" accessibilityLabel="EZMorph">
-      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" />
+      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" accessible={false} />
       <Text style={[styles.word, { fontSize: size }]}>
         <Text style={{ color: Colors.emberHot }}>EZ</Text>Morph
       </Text>
@@ -53,7 +54,7 @@ export function Wordmark({ size = 22 }: { size?: number }) {
 }
 
 export function LogoMark({ size = 96 }: { size?: number }) {
-  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" />;
+  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" accessible={false} />;
 }
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
@@ -84,24 +85,30 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
   );
 }
 
-/** Small selectable pill used for presets, tabs and options. */
+/**
+ * Small selectable pill used for presets, tabs and options. A toggle or one choice among several reports
+ * its state with aria-pressed. Pass `action` for a pill that just does something (Centre, Delete), which
+ * has no on/off state to report. It is 44 px tall, so it needs no extra touch area.
+ */
 export function Chip({
   label,
   selected,
   onPress,
   sublabel,
   style,
+  action = false,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   sublabel?: string;
   style?: StyleProp<ViewStyle>;
+  action?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      {...(action ? null : pressedProps(selected))}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
       <Text style={[styles.chipText, selected && { color: Colors.onChipOn }]}>{label}</Text>
@@ -123,7 +130,7 @@ export function ChipRow({ children, style }: { children: ReactNode; style?: Styl
   const web = Platform.OS === 'web';
   if (web && width >= WRAP_FROM_WIDTH) return <View style={[styles.chipRow, style]}>{children}</View>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={web} contentContainerStyle={[styles.chipRow, style]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={web} contentContainerStyle={[styles.chipRow, styles.ringRoom, style]}>
       {children}
     </ScrollView>
   );
@@ -154,6 +161,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xl,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  // The scroller clips what is outside it, and the focus ring sits 4 px outside a chip.
+  ringRoom: { padding: Spacing.xs },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   word: { color: Colors.cream, fontWeight: '700', letterSpacing: -0.3 },
   button: {
@@ -181,7 +190,7 @@ const styles = StyleSheet.create({
   },
   chipSelected: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
   chipText: { color: Colors.muted, fontSize: 13, fontWeight: '700' },
-  chipSub: { color: Colors.muted, fontSize: 10, marginTop: 2, fontVariant: ['tabular-nums'] },
+  chipSub: { color: Colors.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
   label: { ...Type.label, color: Colors.muted, textTransform: 'uppercase', marginBottom: Spacing.sm },
   note: {
     borderWidth: 1,

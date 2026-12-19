@@ -7,6 +7,7 @@ export const Colors = {
   panel: '#141E25', // brand dark: panels, sheets
   raised: '#1B2830', // buttons and chips at rest
   line: '#26363F', // borders and dividers
+  control: '#66808C', // text-field borders and the unfilled slider track: 3:1 or better on ink, panel and raised
   tide: '#25424B', // brand deep teal
   glow: '#3CC3DC', // teal highlight from the logo
   ember: '#D8A164', // brand orange

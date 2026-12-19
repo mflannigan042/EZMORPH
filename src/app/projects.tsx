@@ -60,7 +60,7 @@ export default function Projects() {
 
   const recent = projects ? recentExports(projects) : [];
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/editor'));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   return (
     <AppFrame active="projects">
@@ -129,7 +129,7 @@ export default function Projects() {
                     {confirming === p.id ? (
                       <View style={styles.confirm}>
                         <Chip label="Delete" selected onPress={() => remove(p.id)} />
-                        <Chip label="Keep" selected={false} onPress={() => setConfirming(null)} />
+                        <Chip label="Keep" selected={false} action onPress={() => setConfirming(null)} />
                       </View>
                     ) : (
                       <Pressable

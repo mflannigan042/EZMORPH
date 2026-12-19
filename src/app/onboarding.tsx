@@ -140,10 +140,15 @@ export default function Onboarding() {
       <Wordmark />
       <View style={styles.hero}>
         {index === 0 ? <BeforeAfter scale={scale} /> : index === 1 ? <PlatformRow scale={scale} /> : <AiTiles />}
-        <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.body}>{slide.body}</Text>
+        {/* Always mounted, so a screen reader hears the next slide's title and text when Next is pressed. */}
+        <View style={styles.copy} accessibilityLiveRegion="polite">
+          <Text style={styles.title} accessibilityRole="header">
+            {slide.title}
+          </Text>
+          <Text style={styles.body}>{slide.body}</Text>
+        </View>
       </View>
-      <View style={styles.dots} accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
+      <View style={styles.dots} accessible accessibilityRole="image" accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
         {SLIDES.map((s, i) => (
           <View key={s.title} style={[styles.dot, i === index && styles.dotOn]} />
         ))}
@@ -157,6 +162,7 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'space-between', gap: Spacing.xl },
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.lg },
+  copy: { alignItems: 'center', gap: Spacing.lg },
   title: { ...Type.hero, color: Colors.cream, textAlign: 'center', marginTop: Spacing.lg },
   body: { ...Type.body, color: Colors.muted, textAlign: 'center', lineHeight: 24, maxWidth: 360 },
   visual: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.md },

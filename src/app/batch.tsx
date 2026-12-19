@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
@@ -11,11 +12,13 @@ import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, SIZE_GROUPS, sizesIn, type SizeGroup } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import { MAX_BATCH, addToQueue, fromPicked, summary, type BatchItem } from '@/features/batch/queue';
+import { heldBytesExceeded } from '@/features/batch/heldBytes';
+import { MAX_BATCH, addToQueue, fromPicked, percentOf, summary, type BatchItem } from '@/features/batch/queue';
+import { releaseUri } from '@/features/batch/releaseUri';
 import { runBatch, type BatchOutput, type BatchSettings } from '@/features/batch/runBatch';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
-import { Card, SizeInput, styles as shared } from '@/features/editor/panels/shared';
+import { Card, SizeInput, Swatch, styles as shared } from '@/features/editor/panels/shared';
 import { saveAndShare, saveZip } from '@/features/editor/saveImage';
 import { savedLabel, specLine } from '@/features/export/spec';
 import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
@@ -39,6 +42,8 @@ const STATUS_COLOR: Record<BatchItem['status'], string> = {
   skipped: Colors.muted,
 };
 
+const MEMORY_SKIP = 'Not run: memory limit reached';
+
 const START_SETTINGS: BatchSettings = {
   presetId: 'original',
   customW: 1080,
@@ -49,11 +54,6 @@ const START_SETTINGS: BatchSettings = {
   format: 'jpg',
   quality: DEFAULT_QUALITY,
   maxKB: null,
-};
-
-/** Picked photos on the web are blob addresses that hold memory until released. */
-const free = (uri: string | undefined) => {
-  if (Platform.OS === 'web' && uri?.startsWith('blob:')) URL.revokeObjectURL(uri);
 };
 
 const photos = (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`;
@@ -67,7 +67,7 @@ export default function Batch() {
   const [uris, setUris] = useState<Record<string, string>>({});
   const [outputs, setOutputs] = useState<Record<string, BatchOutput>>({});
   const [settings, setSettings] = useState<BatchSettings>(START_SETTINGS);
-  const [group, setGroup] = useState<SizeGroup>('Popular');
+  const [group, setGroup] = useState<SizeGroup>(SIZE_GROUPS[0]);
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [runTotal, setRunTotal] = useState(0);
@@ -85,12 +85,15 @@ export default function Batch() {
   useEffect(
     () => () => {
       cancel.current = true;
-      Object.values(latest.current.uris).forEach(free);
+      Object.values(latest.current.uris).forEach(releaseUri);
     },
     [],
   );
 
-  const set = (patch: Partial<BatchSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  // Settings are fixed once a run starts, however a change arrives (a press, the keyboard, a typed size).
+  const set = (patch: Partial<BatchSettings>) => {
+    if (!running) setSettings((s) => ({ ...s, ...patch }));
+  };
   const sum = summary(items);
   const queued = items.filter((i) => i.status === 'queued').length;
   const phase = running ? 'running' : queued > 0 ? 'ready' : sum.done > 0 ? 'finished' : 'empty';
@@ -102,15 +105,21 @@ export default function Batch() {
   const ingest = (raw: PickedPhoto[], notOpened = 0) => {
     const now = latest.current;
     if (now.running) {
-      raw.forEach((p) => free(p.uri));
+      raw.forEach((p) => releaseUri(p.uri));
       setNote('Wait for the run to finish, or cancel it, before adding photos.');
       return;
     }
     if (raw.length === 0 && notOpened === 0) return;
+    // Results live only in memory. Adding to a finished batch would mix two runs in one ZIP, so it waits for a new batch.
+    if (now.items.some((i) => i.status === 'done') && !now.items.some((i) => i.status === 'queued')) {
+      raw.forEach((p) => releaseUri(p.uri));
+      setNote('Download these results, or start a new batch, before adding more photos.');
+      return;
+    }
     const picked = raw.map((p) => ({ ...p, id: `b${++seq.current}` }));
     const next = addToQueue(now.items, fromPicked(picked));
     const kept = new Set(next.items.map((i) => i.id));
-    picked.filter((p) => !kept.has(p.id)).forEach((p) => free(p.uri));
+    picked.filter((p) => !kept.has(p.id)).forEach((p) => releaseUri(p.uri));
     const added = Object.fromEntries(picked.filter((p) => kept.has(p.id) && p.uri).map((p) => [p.id, p.uri]));
     latest.current = { ...now, items: next.items, uris: { ...now.uris, ...added } };
     setItems(next.items);
@@ -143,9 +152,13 @@ export default function Batch() {
     setRunTotal(queued);
     setNote(null);
     setConfirmClear(false);
+    setOutputs({});
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
     setZipName(`EZMorph-batch-${stamp}.zip`);
-    let latest = items;
+    let last = items;
+    // Finished photos stay in memory as base64 until downloaded, so a long run stops before it holds too much.
+    let held = 0;
+    let tooMuch = false;
     try {
       await runBatch({
         items,
@@ -154,20 +167,30 @@ export default function Batch() {
         fonts: null,
         stamp,
         cancel,
+        skipReason: () => (tooMuch ? MEMORY_SKIP : 'Cancelled'),
         onItems: (next) => {
-          latest = next;
+          last = next;
           setItems(next);
         },
-        onOutput: (id, out) => setOutputs((o) => ({ ...o, [id]: out })),
+        onOutput: (id, out) => {
+          setOutputs((o) => ({ ...o, [id]: out }));
+          if (heldBytesExceeded(held, out.bytes)) {
+            tooMuch = true;
+            cancel.current = true;
+          }
+          held += out.bytes;
+        },
       });
     } finally {
-      const end = summary(latest);
+      const end = summary(last);
       setNote(
-        cancel.current
-          ? `Cancelled. ${photos(end.done)} ${end.done === 1 ? 'is' : 'are'} done and ready to download.`
-          : end.failed > 0
-            ? `${photos(end.failed)} failed. The reasons are in the list.`
-            : null,
+        last.some((i) => i.reason === MEMORY_SKIP)
+          ? `Stopped at ${photos(end.done)}: results are using a lot of memory. Download these, then start another batch.`
+          : cancel.current && !tooMuch
+            ? `Cancelled. ${photos(end.done)} ${end.done === 1 ? 'is' : 'are'} done and ready to download.`
+            : end.failed > 0
+              ? `${photos(end.failed)} failed. The reasons are in the list.`
+              : null,
       );
       setRunning(false);
     }
@@ -202,7 +225,7 @@ export default function Batch() {
       setNote('Results aren’t saved anywhere else. Download them first if you want to keep them.');
       return;
     }
-    Object.values(uris).forEach(free);
+    Object.values(uris).forEach(releaseUri);
     setConfirmClear(false);
     setItems([]);
     setUris({});
@@ -250,161 +273,162 @@ export default function Batch() {
     );
 
   return (
-    <Workspace
-      title="Batch"
-      active="batch"
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-      headerRight={null}
-      renderCanvas={(box) => (
-        <PhotoList box={box} items={items} uris={uris} outputs={outputs} onSave={saveOne} web={web} />
-      )}
-      specBar={
-        <View>
-          <Text style={styles.spec} accessibilityLiveRegion="polite" numberOfLines={2}>
-            {settings.maxKB && fmt.lossy ? `${spec} · under ${formatKB(settings.maxKB)}` : spec}
-          </Text>
-          {/* A live region, so a screen reader hears progress and failures, which no other text announces. */}
-          {status ? (
-            <Text style={styles.statusLine} accessibilityLiveRegion="polite">
-              {status}
+    <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
+      <Workspace
+        title="Batch"
+        active="batch"
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+        headerRight={null}
+        renderCanvas={(box) => (
+          <PhotoList box={box} items={items} uris={uris} outputs={outputs} runTotal={runTotal} onSave={saveOne} web={web} />
+        )}
+        specBar={
+          <View>
+            <Text style={styles.spec} accessibilityLiveRegion="polite" numberOfLines={2}>
+              {settings.maxKB && fmt.lossy ? `${spec} · under ${formatKB(settings.maxKB)}` : spec}
             </Text>
-          ) : null}
-        </View>
-      }
-      panel={
-        <View style={running ? styles.locked : undefined}>
-          <Card title="Size">
-            <ChipRow>
-              <Chip
-                label="Original size"
-                sublabel="Each photo’s own"
-                selected={isOriginal}
-                onPress={() => set({ presetId: 'original' })}
-              />
-            </ChipRow>
-            <ChipRow style={shared.gapTop}>
-              {SIZE_GROUPS.map((g) => (
-                <Chip key={g} label={g} selected={g === group && !isOriginal} onPress={() => setGroup(g)} />
-              ))}
-            </ChipRow>
-            <ChipRow style={shared.gapTop}>
-              {sizesIn(group).map((p) => (
-                <Chip
-                  key={p.id}
-                  label={p.short}
-                  sublabel={`${p.width}×${p.height}`}
-                  selected={p.id === settings.presetId}
-                  onPress={() => set({ presetId: p.id })}
-                />
-              ))}
-              <Chip
-                label="Custom"
-                sublabel={`${settings.customW}×${settings.customH}`}
-                selected={settings.presetId === 'custom'}
-                onPress={() => set({ presetId: 'custom' })}
-              />
-            </ChipRow>
-            {isOriginal ? (
-              <Text style={[shared.hint, styles.hint]}>
-                Original size keeps each photo’s own pixels, so Batch works as a bulk compressor. Photos over 17 megapixels are scaled down
-                to 17 MP.
+            {/* A live region, so a screen reader hears progress and failures, which no other text announces. */}
+            {status ? (
+              <Text style={styles.statusLine} accessibilityLiveRegion="polite">
+                {status}
               </Text>
             ) : null}
-            {settings.presetId === 'custom' ? (
-              <>
-                <View style={[shared.row, shared.gapTop, { alignItems: 'flex-end' }]}>
-                  <SizeInput
-                    label="Width"
-                    valuePx={settings.customW}
-                    unit="px"
-                    dpi={300}
-                    onCommit={(px) => set({ customW: clampPx(px) })}
+          </View>
+        }
+        panel={
+          <View aria-disabled={running} style={running ? styles.locked : undefined}>
+            <Card title="Size">
+              <ChipRow>
+                <Chip
+                  label="Original size"
+                  sublabel="Each photo’s own"
+                  selected={isOriginal}
+                  onPress={() => set({ presetId: 'original' })}
+                />
+              </ChipRow>
+              <ChipRow style={shared.gapTop}>
+                {SIZE_GROUPS.map((g) => (
+                  <Chip key={g} label={g} selected={g === group} onPress={() => !running && setGroup(g)} />
+                ))}
+              </ChipRow>
+              <ChipRow style={shared.gapTop}>
+                {sizesIn(group).map((p) => (
+                  <Chip
+                    key={p.id}
+                    label={p.short}
+                    sublabel={`${p.width}×${p.height}`}
+                    selected={p.id === settings.presetId}
+                    onPress={() => set({ presetId: p.id })}
                   />
-                  <Text style={shared.times}>×</Text>
-                  <SizeInput
-                    label="Height"
-                    valuePx={settings.customH}
-                    unit="px"
-                    dpi={300}
-                    onCommit={(px) => set({ customH: clampPx(px) })}
-                  />
-                </View>
+                ))}
+                <Chip
+                  label="Custom"
+                  sublabel={`${settings.customW}×${settings.customH}`}
+                  selected={settings.presetId === 'custom'}
+                  onPress={() => set({ presetId: 'custom' })}
+                />
+              </ChipRow>
+              {isOriginal ? (
                 <Text style={[shared.hint, styles.hint]}>
-                  Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
+                  Original size keeps each photo’s own pixels, so Batch works as a bulk compressor. Photos over 17 megapixels are scaled down
+                  to 17 MP.
                 </Text>
-              </>
-            ) : null}
-          </Card>
-
-          {isOriginal ? null : (
-            <Card title="Photo fit">
-              <View style={shared.row}>
-                <Chip label="Fit" selected={settings.fit === 'contain'} onPress={() => set({ fit: 'contain' })} />
-                <Chip label="Fill" selected={settings.fit === 'cover'} onPress={() => set({ fit: 'cover' })} />
-              </View>
-              {settings.fit === 'contain' ? (
+              ) : null}
+              {settings.presetId === 'custom' ? (
                 <>
-                  <Label style={shared.gapTop}>Background</Label>
-                  <View style={shared.row}>
-                    <Chip label="Blur" selected={settings.background === 'blur'} onPress={() => set({ background: 'blur' })} />
-                    <Chip label="Color" selected={settings.background === 'color'} onPress={() => set({ background: 'color' })} />
+                  <View style={[shared.row, shared.gapTop, { alignItems: 'flex-end' }]}>
+                    <SizeInput
+                      label="Width"
+                      valuePx={settings.customW}
+                      unit="px"
+                      dpi={300}
+                      onCommit={(px) => set({ customW: clampPx(px) })}
+                    />
+                    <Text style={shared.times}>×</Text>
+                    <SizeInput
+                      label="Height"
+                      valuePx={settings.customH}
+                      unit="px"
+                      dpi={300}
+                      onCommit={(px) => set({ customH: clampPx(px) })}
+                    />
                   </View>
-                  {settings.background === 'color' ? (
-                    <View style={[shared.row, shared.gapTop]}>
-                      {BORDER_COLORS.map((c) => (
-                        <Pressable
-                          key={c}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Background color ${c}`}
-                          accessibilityState={{ selected: settings.color === c }}
-                          onPress={() => set({ color: c })}
-                          style={[shared.swatch, { backgroundColor: c }, settings.color === c && shared.swatchOn]}
-                        />
-                      ))}
-                    </View>
-                  ) : null}
+                  <Text style={[shared.hint, styles.hint]}>
+                    Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
+                  </Text>
                 </>
               ) : null}
             </Card>
-          )}
-
-          <Card title="Format">
-            <ChipRow>
-              {FORMAT_ORDER.map((f) => (
-                <Chip key={f} label={EXPORT_FORMATS[f].label} selected={settings.format === f} onPress={() => set({ format: f })} />
-              ))}
-            </ChipRow>
-            {fmt.lossy ? (
-              <>
-                <SliderRow
-                  label="Quality"
-                  value={settings.quality}
-                  min={MIN_QUALITY}
-                  max={100}
-                  unit="%"
-                  onChange={(v) => set({ quality: Math.round(v) })}
-                />
-                <Label style={shared.gapTop}>File size</Label>
-                <ChipRow>
-                  <Chip label="No limit" selected={settings.maxKB === null} onPress={() => set({ maxKB: null })} />
-                  {KB_LIMITS.map((k) => (
-                    <Chip key={k} label={`Under ${formatKB(k)}`} selected={settings.maxKB === k} onPress={() => set({ maxKB: k })} />
-                  ))}
-                </ChipRow>
-                <Text style={[shared.hint, styles.hint]}>
-                  A KB here is 1,024 bytes. With a limit, quality drops only as far as needed.
-                </Text>
-              </>
-            ) : (
-              <Text style={[shared.hint, styles.hint]}>
-                PNG keeps every pixel, so it has no quality setting and can’t be squeezed under a file-size limit.
-              </Text>
+  
+            {isOriginal ? null : (
+              <Card title="Photo fit">
+                <View style={shared.row}>
+                  <Chip label="Fit" selected={settings.fit === 'contain'} onPress={() => set({ fit: 'contain' })} />
+                  <Chip label="Fill" selected={settings.fit === 'cover'} onPress={() => set({ fit: 'cover' })} />
+                </View>
+                {settings.fit === 'contain' ? (
+                  <>
+                    <Label style={shared.gapTop}>Background</Label>
+                    <View style={shared.row}>
+                      <Chip label="Blur" selected={settings.background === 'blur'} onPress={() => set({ background: 'blur' })} />
+                      <Chip label="Color" selected={settings.background === 'color'} onPress={() => set({ background: 'color' })} />
+                    </View>
+                    {settings.background === 'color' ? (
+                      <View style={[shared.row, shared.gapTop]}>
+                        {BORDER_COLORS.map((c) => (
+                          <Swatch
+                            key={c}
+                            color={c}
+                            label="Background color"
+                            selected={settings.color === c}
+                            onPress={() => set({ color: c })}
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                  </>
+                ) : null}
+              </Card>
             )}
-          </Card>
-        </View>
-      }
-      actions={actions}
-    />
+  
+            <Card title="Format">
+              <ChipRow>
+                {FORMAT_ORDER.map((f) => (
+                  <Chip key={f} label={EXPORT_FORMATS[f].label} selected={settings.format === f} onPress={() => set({ format: f })} />
+                ))}
+              </ChipRow>
+              {fmt.lossy ? (
+                <>
+                  <SliderRow
+                    label="Quality"
+                    value={settings.quality}
+                    min={MIN_QUALITY}
+                    max={100}
+                    unit="%"
+                    onChange={(v) => set({ quality: Math.round(v) })}
+                  />
+                  <Label style={shared.gapTop}>File size</Label>
+                  <ChipRow>
+                    <Chip label="No limit" selected={settings.maxKB === null} onPress={() => set({ maxKB: null })} />
+                    {KB_LIMITS.map((k) => (
+                      <Chip key={k} label={`Under ${formatKB(k)}`} selected={settings.maxKB === k} onPress={() => set({ maxKB: k })} />
+                    ))}
+                  </ChipRow>
+                  <Text style={[shared.hint, styles.hint]}>
+                    A KB here is 1,024 bytes. With a limit, quality drops only as far as needed.
+                  </Text>
+                </>
+              ) : (
+                <Text style={[shared.hint, styles.hint]}>
+                  PNG keeps every pixel, so it has no quality setting and can’t be squeezed under a file-size limit.
+                </Text>
+              )}
+            </Card>
+          </View>
+        }
+        actions={actions}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -414,6 +438,7 @@ function PhotoList({
   items,
   uris,
   outputs,
+  runTotal,
   onSave,
   web,
 }: {
@@ -421,6 +446,8 @@ function PhotoList({
   items: BatchItem[];
   uris: Record<string, string>;
   outputs: Record<string, BatchOutput>;
+  /** Photos the last run started with, which leaves out any the picker already skipped. */
+  runTotal: number;
   onSave: (id: string) => void;
   web: boolean;
 }) {
@@ -429,7 +456,8 @@ function PhotoList({
   const pad = Spacing.lg;
   const cols = Math.max(2, Math.floor((box.w - 2 * pad + gap) / (150 + gap)));
   const tileW = Math.floor((box.w - 2 * pad - gap * (cols - 1)) / cols);
-  const started = s.done + s.failed > 0 || items.some((i) => i.status === 'working');
+  const started = s.processed > 0 || items.some((i) => i.status === 'working');
+  const percent = percentOf(s.processed, runTotal);
   const gained = s.inBytes - s.outBytes;
 
   if (items.length === 0) {
@@ -450,13 +478,16 @@ function PhotoList({
         <View style={styles.progress}>
           <View
             accessibilityRole="progressbar"
-            accessibilityValue={{ min: 0, max: 100, now: s.percent }}
             accessibilityLabel="Batch progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-valuetext={`${s.processed} of ${runTotal} processed`}
             style={styles.track}>
-            <View style={[styles.fill, { width: `${s.percent}%` }]} />
+            <View style={[styles.fill, { width: `${percent}%` }]} />
           </View>
           <Text style={styles.progressText}>
-            {s.done + s.failed + s.skipped} of {s.total} finished
+            {s.processed} of {runTotal} processed
             {s.done > 0 && s.inBytes > 0
               ? ` · ${gained >= 0 ? `Saved ${formatBytes(gained)}` : `Grew by ${formatBytes(-gained)}`} (${savedLabel(s.inBytes, s.outBytes)})`
               : ''}
@@ -515,6 +546,7 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: Colors.ink },
   spec: {
     color: Colors.muted,
     fontSize: 13,

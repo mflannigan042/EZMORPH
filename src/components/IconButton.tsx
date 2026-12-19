@@ -1,10 +1,14 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
+import './focusRing';
 import { Icon, type IconName } from './Icon';
 
-/** A round 40 px icon button (44 px to touch). `label` is what a screen reader says. */
+/**
+ * A round 40 px icon button inside a 44 px touch area (react-native-web ignores hitSlop, so the
+ * area is real size). `label` is what a screen reader says; `disabled` sets aria-disabled on web.
+ */
 export function IconButton({
   icon,
   label,
@@ -23,20 +27,17 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
-      hitSlop={2}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        tone === 'raised' && styles.raised,
-        pressed && { opacity: 0.8 },
-        disabled && { opacity: 0.4 },
-      ]}>
-      <Icon name={icon} size={20} />
+      style={({ pressed }) => [styles.target, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
+      <View style={[styles.button, tone === 'raised' && styles.raised]}>
+        <Icon name={icon} size={20} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   button: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   raised: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
 });

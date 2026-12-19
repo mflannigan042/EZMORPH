@@ -5,6 +5,7 @@ import { Colors, Layout, Spacing, Type } from '@/constants/theme';
 
 import { IconButton } from '../IconButton';
 import { AppFrame } from './AppFrame';
+import { panelMaxHeightFor } from './layoutMode';
 import type { NavId } from './nav';
 import { useLayoutMode } from './useLayoutMode';
 
@@ -20,6 +21,7 @@ export type WorkspaceProps = {
   dock?: ReactNode;
   panel: ReactNode;
   actions: ReactNode;
+  /** One line about what just happened. Read out when it changes. */
   status?: string | null;
   project?: string | null;
 };
@@ -51,23 +53,36 @@ export function Workspace(p: WorkspaceProps) {
       {box.w > 0 && box.h > 0 ? p.renderCanvas(box) : null}
     </View>
   );
-  const status = p.status ? <Text style={styles.status}>{p.status}</Text> : null;
+  // The live region stays in the page even when empty, because a screen reader announces a change inside
+  // a region that was already there, not one that appears with its text.
+  const status = (
+    <View style={p.status ? styles.statusOn : undefined}>
+      <View role="status" aria-live="polite">
+        {p.status ? <Text style={styles.status}>{p.status}</Text> : null}
+      </View>
+    </View>
+  );
+  const actions = (
+    <View style={styles.actions}>
+      {status}
+      <View style={styles.actionsInner}>{p.actions}</View>
+    </View>
+  );
 
   if (mode === 'phone') {
     return (
-      <View style={styles.page}>
-        {header}
-        {canvas}
-        {p.specBar}
-        <ScrollView style={{ maxHeight: height * 0.38, flexGrow: 0 }} contentContainerStyle={styles.panelPad}>
-          {p.panel}
-        </ScrollView>
-        <View style={styles.actions}>
-          {status}
-          {p.actions}
+      <AppFrame active={p.active} project={p.project}>
+        <View style={styles.page}>
+          {header}
+          {canvas}
+          {p.specBar}
+          <ScrollView style={{ maxHeight: panelMaxHeightFor(height), flexGrow: 0 }} contentContainerStyle={styles.panelPad}>
+            {p.panel}
+          </ScrollView>
+          {actions}
+          {p.dock}
         </View>
-        {p.dock}
-      </View>
+      </AppFrame>
     );
   }
 
@@ -83,10 +98,7 @@ export function Workspace(p: WorkspaceProps) {
           <ScrollView style={styles.sideScroll} contentContainerStyle={styles.panelPad}>
             {p.panel}
           </ScrollView>
-          <View style={styles.actions}>
-            {status}
-            {p.actions}
-          </View>
+          {actions}
         </View>
       </View>
     </AppFrame>
@@ -99,11 +111,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, minWidth: 0 },
   side: { width: Layout.panelWidth, backgroundColor: Colors.panel, borderLeftWidth: 1, borderLeftColor: Colors.line },
   sideScroll: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },
   title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.cream, fontSize: 18 },
   right: { minWidth: 40, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
   canvas: { flex: 1, minHeight: 0 },
   panelPad: { padding: Spacing.lg, gap: Spacing.md },
-  actions: { padding: Spacing.lg, gap: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.line },
+  actions: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
+  actionsInner: { gap: Spacing.sm },
+  statusOn: { marginBottom: Spacing.sm },
   status: { ...Type.small, color: Colors.muted },
 });

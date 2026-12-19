@@ -47,7 +47,7 @@ export const TEXT_COLORS = [
   '#F2D45C',
   '#E85D75',
   '#FF8FB1',
-  '#B583F2',
+  '#FF7A59',
   '#3CC3DC',
   '#2F7DE1',
   '#58C97A',

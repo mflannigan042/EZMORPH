@@ -5,6 +5,7 @@ import type { SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { FitMode } from '@/features/editor/EditorCanvas';
 
+import { pressedProps } from './a11y';
 import './focusRing';
 
 // Two tiles must fit side by side in the 340 px side panel (307 px of content, less a scrollbar), so a tile
@@ -38,7 +39,7 @@ export function FormatCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${preset.name}, ${dims} pixels`}
-      accessibilityState={{ selected }}
+      {...pressedProps(selected)}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, selected && styles.tileOn, pressed && !selected && { opacity: 0.85 }]}>
       <View style={styles.well}>

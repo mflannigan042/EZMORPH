@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LAYOUTS, cellRects, layoutsFor, pickLayout } from './layouts.ts';
+import { LAYOUTS, cellRects, layoutName, layoutsFor, pickLayout } from './layouts.ts';
 
 const EPS = 1e-9;
 
@@ -78,4 +78,24 @@ test('pickLayout keeps a layout that fits the count and otherwise falls back to 
 test('pickLayout stays inside 2 to 9 photos', () => {
   assert.equal(pickLayout(null, 1).count, 2);
   assert.equal(pickLayout(null, 12).count, 9);
+});
+
+const nameOf = (id: string) => layoutName(LAYOUTS.find((l) => l.id === id)!);
+
+test('layouts are named by their grid', () => {
+  assert.equal(nameOf('side2'), '2 side by side');
+  assert.equal(nameOf('stack2'), '2 stacked');
+  assert.equal(nameOf('grid2x2'), '2 by 2');
+  assert.equal(nameOf('grid3x3'), '3 by 3');
+  assert.equal(nameOf('grid2x3'), '3 across, 2 down');
+  assert.equal(nameOf('mosaic2-3'), '2 over 3');
+  assert.equal(nameOf('hero3-left'), '1 large and 2 small, large one on the left');
+  assert.equal(nameOf('hero3-top'), '1 large and 2 small, large one at the top');
+});
+
+test('no two layouts for the same photo count share a name', () => {
+  for (let n = 2; n <= 9; n++) {
+    const names = layoutsFor(n).map(layoutName);
+    assert.equal(new Set(names).size, names.length, `count ${n}: ${names.join(' | ')}`);
+  }
 });

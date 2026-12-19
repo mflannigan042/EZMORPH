@@ -144,7 +144,6 @@ function DangerButton({ label, onPress, disabled }: { label: string; onPress: ()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.danger, pressed && { opacity: 0.85 }, disabled && { opacity: 0.45 }]}>

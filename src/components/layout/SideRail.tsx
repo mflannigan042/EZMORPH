@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 
+import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
@@ -39,11 +40,12 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         key={id}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ selected: on }}
+        {...currentProps(on)}
         onPress={() => {
           const action = railAction(pathname, current, id, project);
           if (action === 'setParams') router.setParams({ tool: id });
-          else if (action === 'start') router.navigate({ pathname: '/home', params: { start: id } } as never);
+          else if (action === 'start') router.navigate({ pathname: '/home', params: { start: id } } as never, { dangerouslySingular: true });
+          else if (action === 'navigate') router.navigate(routeFor(id, project) as never, { dangerouslySingular: true });
           else router.push(routeFor(id, project) as never);
         }}
         style={({ pressed }) => [
@@ -59,7 +61,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   };
 
   return (
-    <View style={[styles.rail, { width: railWidth }]}>
+    <View role="navigation" aria-label="Main" style={[styles.rail, { width: railWidth }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {TOP.map(item)}
         {SECTIONS.map((s) => (

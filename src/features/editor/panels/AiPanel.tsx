@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { pressedProps } from '@/components/a11y';
 import { Button, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { AiOp } from '@/features/ai';
@@ -40,7 +41,7 @@ export function AiPanel() {
             <Pressable
               key={t.id}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...pressedProps(on)}
               onPress={() => setAiOp(t.id)}
               style={[local.tile, on && local.tileOn]}>
               <Text style={[local.tileTitle, on && { color: Colors.onChipOn }]}>{t.label}</Text>

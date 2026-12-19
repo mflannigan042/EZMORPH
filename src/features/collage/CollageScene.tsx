@@ -5,7 +5,7 @@ import { fitLayout } from '@/features/editor/fit';
 import { cellRects, pickLayout } from './layouts';
 
 /** Gap, margin and corner radius are set at this canvas width and scale with it. */
-export const REFERENCE_WIDTH = 1080;
+const REFERENCE_WIDTH = 1080;
 
 export type CellView = { zoom: number; panX: number; panY: number };
 

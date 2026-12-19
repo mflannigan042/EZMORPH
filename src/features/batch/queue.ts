@@ -47,21 +47,23 @@ export const markFailed = (items: BatchItem[], id: string, reason: string) => pa
 export const skipQueued = (items: BatchItem[], reason: string): BatchItem[] =>
   items.map((i) => (i.status === 'queued' ? { ...i, status: 'skipped', reason } : i));
 
+/** How much of `total` is handled, 0 to 100. */
+export const percentOf = (processed: number, total: number): number => (total <= 0 ? 0 : Math.min(100, Math.round((processed / total) * 100)));
+
 /**
- * Counts and totals. `percent` is progress: photos no longer waiting or working, out of all of them.
+ * Counts and totals. `processed` is photos run through the batch (done or failed); skipped photos never ran, so they are not progress.
  * The byte totals cover finished photos whose input size is known, so before and after compare like with like.
  */
 export function summary(items: BatchItem[]) {
   const count = (s: BatchItem['status']) => items.filter((i) => i.status === s).length;
   const done = items.filter((i) => i.status === 'done' && i.inBytes !== null);
-  const finished = items.length - count('queued') - count('working');
   return {
     total: items.length,
     done: count('done'),
     failed: count('failed'),
     skipped: count('skipped'),
+    processed: count('done') + count('failed'),
     inBytes: done.reduce((n, i) => n + (i.inBytes ?? 0), 0),
     outBytes: done.reduce((n, i) => n + (i.outBytes ?? 0), 0),
-    percent: items.length === 0 ? 0 : Math.min(100, Math.round((finished / items.length) * 100)),
   };
 }

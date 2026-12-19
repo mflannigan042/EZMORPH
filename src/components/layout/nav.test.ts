@@ -35,13 +35,19 @@ test('A tool picked with no photo open goes to Home to ask for one', () => {
   assert.equal(railAction('/home', undefined, 'compress'), 'start');
   assert.equal(railAction('/projects', null, 'upscale'), 'start');
   assert.equal(railAction('/batch', undefined, 'resize'), 'start');
-  assert.equal(railAction('/home', undefined, 'collage'), 'push');
+  assert.equal(railAction('/home', undefined, 'collage'), 'navigate');
 });
 
 test('Leaving the editor, or opening another project, is a push', () => {
   assert.equal(railAction('/projects', 'p1', 'compress', 'p1'), 'push');
   assert.equal(railAction('/collage', null, 'compress', 'p1'), 'push');
   assert.equal(railAction('/editor', 'p1', 'compress', 'p2'), 'push');
-  assert.equal(railAction('/editor', 'p1', 'home', 'p1'), 'push');
-  assert.equal(railAction('/editor', 'p1', 'batch'), 'push');
+});
+
+test('A page target navigates, so a repeated click never stacks a second copy of the page', () => {
+  assert.equal(railAction('/editor', 'p1', 'home', 'p1'), 'navigate');
+  assert.equal(railAction('/editor', 'p1', 'batch'), 'navigate');
+  assert.equal(railAction('/home', undefined, 'home'), 'navigate');
+  assert.equal(railAction('/batch', undefined, 'projects', 'p1'), 'navigate');
+  assert.equal(railAction('/settings', null, 'settings'), 'navigate');
 });

@@ -59,7 +59,7 @@ export default function Paywall() {
     try {
       const result = await purchase(plan);
       // On web the browser is now leaving for Stripe Checkout; keep the button busy.
-      if (result === 'unlocked') router.replace('/editor');
+      if (result === 'unlocked') router.replace('/home');
     } catch (err) {
       setError(billingErrorMessage(err));
       setBusy(false);
@@ -81,7 +81,9 @@ export default function Paywall() {
       <Screen style={styles.confirm}>
         <Wordmark />
         <ActivityIndicator color={Colors.emberHot} size="large" />
-        <Text style={styles.title}>Confirming your purchase…</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Confirming your purchase…
+        </Text>
         <Text style={styles.confirmNote}>
           {slow
             ? 'This is taking longer than usual. Your payment is safe; reload this page in a minute. If Pro still isn’t unlocked, contact support.'
@@ -95,7 +97,9 @@ export default function Paywall() {
   return (
     <Screen scroll style={styles.wrap}>
       <Wordmark />
-      <Text style={styles.title}>Unlock EZMorph Pro</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        Unlock EZMorph Pro
+      </Text>
       <View style={styles.tools}>
         {TOOLS.map((t) => (
           <View key={t.name} style={styles.tool}>
@@ -121,7 +125,7 @@ export default function Paywall() {
             <Pressable
               key={p.id}
               accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              aria-checked={on}
               disabled={busy}
               onPress={() => setPlan(p.id)}
               style={[styles.plan, on && styles.planOn]}>

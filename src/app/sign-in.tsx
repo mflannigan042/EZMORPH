@@ -119,8 +119,11 @@ export default function SignIn() {
     <Screen scroll style={styles.wrap}>
       <Wordmark />
       <View style={[styles.form, width >= CARD_FROM_WIDTH && styles.card]}>
-        <View style={styles.head}>
-          <Text style={styles.title}>{TITLES[mode]}</Text>
+        {/* Always mounted, so a screen reader hears the new step's title and text when the mode changes. */}
+        <View style={styles.head} accessibilityLiveRegion="polite">
+          <Text style={styles.title} accessibilityRole="header">
+            {TITLES[mode]}
+          </Text>
           <Text style={styles.body}>
             {mode === 'email' && usePassword
               ? 'Sign in with your email and password. New here? The same step creates your account.'
@@ -307,7 +310,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: Radius.tile,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.muted,
     backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,

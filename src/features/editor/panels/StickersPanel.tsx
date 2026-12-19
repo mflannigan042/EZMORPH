@@ -67,8 +67,8 @@ export function StickersPanel() {
             />
           ) : null}
           <View style={[styles.row, styles.gapTop]}>
-            <Chip label="Center" selected={false} onPress={() => centerLayer(selected)} />
-            <Chip label="Delete" selected={false} onPress={() => deleteLayer(selected.id)} />
+            <Chip label="Center" selected={false} action onPress={() => centerLayer(selected)} />
+            <Chip label="Delete" selected={false} action onPress={() => deleteLayer(selected.id)} />
           </View>
         </Card>
       ) : (

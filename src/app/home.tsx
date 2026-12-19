@@ -1,7 +1,7 @@
 import { Asset } from 'expo-asset';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import '@/components/focusRing';
@@ -36,10 +36,16 @@ const TILES: Tile[] = [
   { icon: 'border', label: 'Border', hint: 'Add a frame or round corners', go: { tool: 'border' } },
 ];
 
+/** The web file dialog can't say it was cancelled, so a tile's tool is forgotten after this long. */
+const PENDING_MS = 2 * 60 * 1000;
+/** Below this window width the quick tools go two across, so their labels aren't squeezed. */
+const NARROW_WIDTH = 360;
+
 /** Where a photo comes in: pick or drop one, jump straight into a tool, or reopen a recent export. */
 export default function Home() {
   const router = useRouter();
   const desktop = useLayoutMode() === 'desktop';
+  const { width } = useWindowDimensions();
   const { user } = useSession();
   const owner = user?.id ?? null;
   const [status, setStatus] = useState<string | null>(null);
@@ -47,7 +53,7 @@ export default function Home() {
   // Tagged with its owner so a different user signing in never sees the last user's exports.
   const [recent, setRecent] = useState<{ owner: string; list: ExportedProject[] } | null>(null);
   // The tool a tile asked for, used by the next photo that arrives. Drop, paste and share arrive with none.
-  const pending = useRef<{ tool?: ToolId; sub?: string }>({});
+  const pending = useRef<{ tool?: ToolId; sub?: string; at?: number }>({});
   // Home stays mounted under the editor, so only the focused screen may take a dropped, pasted or shared photo.
   const focused = useRef(false);
   // A ref, not `busy`: the picker's listeners hold older renders, so state would read stale.
@@ -79,8 +85,9 @@ export default function Home() {
 
   const openPhoto = async (uri: string, warning: string | null) => {
     if (!focused.current || saving.current) return;
-    const { tool, sub } = pending.current;
+    const { tool, sub, at = 0 } = pending.current;
     pending.current = {};
+    const fresh = Date.now() - at < PENDING_MS;
     if (!owner) {
       setStatus('You’re signed out. Sign in again to open a photo.');
       return;
@@ -89,13 +96,14 @@ export default function Home() {
     saving.current = true;
     setBusy(true);
     try {
-      const p = await createProject(owner, uri, { doc: startDocFor(tool, sub), label: 'Photo' });
+      const [wantTool, wantSub] = fresh ? [tool, sub] : [undefined, undefined];
+      const p = await createProject(owner, uri, { doc: startDocFor(wantTool, wantSub), label: 'Photo' });
       router.push({
         pathname: '/editor',
         params: {
           project: p.meta.id,
-          ...(tool ? { tool } : {}),
-          ...(sub ? { sub } : {}),
+          ...(wantTool ? { tool: wantTool } : {}),
+          ...(wantSub ? { sub: wantSub } : {}),
           ...(warning ? { notice: warning } : {}),
         },
       });
@@ -116,16 +124,31 @@ export default function Home() {
   const picker = usePhotoPicker(openPhoto, fail);
 
   const start = async (tool?: ToolId, sub?: string, camera = false) => {
-    pending.current = { tool, sub };
+    pending.current = { tool, sub, at: Date.now() };
     try {
       await (camera ? picker.camera() : picker.choose());
     } catch {
       pending.current = {};
       setStatus('That photo couldn’t be opened. Please try another.');
     }
-    // On the web the file dialog returns at once, so the request stays until its photo arrives.
+    // A phone's picker returns only once its photo has arrived or been dismissed. The web dialog returns at once,
+    // so there the request stays until its photo arrives, a drop or paste replaces it, or PENDING_MS runs out.
     if (picker.canCamera) pending.current = {};
   };
+
+  // A photo dropped or pasted on the web didn't come from a tile, so it must not inherit a cancelled dialog's tool.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const forget = () => {
+      pending.current = {};
+    };
+    window.addEventListener('drop', forget, true);
+    window.addEventListener('paste', forget, true);
+    return () => {
+      window.removeEventListener('drop', forget, true);
+      window.removeEventListener('paste', forget, true);
+    };
+  }, []);
 
   const trySample = async () => {
     pending.current = {};
@@ -156,7 +179,8 @@ export default function Home() {
     else void start(t.go.tool, t.go.sub);
   };
 
-  const rows = [TILES.slice(0, 4), TILES.slice(4)];
+  const perRow = width < NARROW_WIDTH ? 2 : 4;
+  const rows = Array.from({ length: TILES.length / perRow }, (_, i) => TILES.slice(i * perRow, (i + 1) * perRow));
 
   return (
     <AppFrame active="home">
@@ -190,9 +214,9 @@ export default function Home() {
               </Text>
             ) : null}
             <Pressable
-              accessibilityRole="link"
+              accessibilityRole="button"
               accessibilityLabel="Try a sample photo"
-              accessibilityState={{ disabled: busy }}
+              aria-disabled={busy}
               disabled={busy}
               onPress={() => void trySample()}
               style={styles.sampleBox}>

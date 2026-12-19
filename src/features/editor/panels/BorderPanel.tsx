@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow } from '@/components/ui';
@@ -6,7 +6,7 @@ import { BORDER_COLORS } from '@/constants/presets';
 import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
 
-import { Card, styles } from './shared';
+import { Card, Swatch, styles } from './shared';
 
 export function BorderPanel() {
   const { doc, edit } = useEditor();
@@ -24,17 +24,12 @@ export function BorderPanel() {
         </View>
         <View style={[styles.row, styles.gapTop]}>
           {BORDER_COLORS.map((c) => (
-            <Pressable
+            <Swatch
               key={c}
-              accessibilityRole="button"
-              accessibilityLabel={`Border color ${c}`}
-              accessibilityState={{ selected: doc.color === c && doc.background === 'color' }}
+              color={c}
+              label="Border color"
+              selected={doc.color === c && doc.background === 'color'}
               onPress={() => edit({ color: c, background: 'color' }, 'bg')}
-              style={[
-                styles.swatch,
-                { backgroundColor: c },
-                doc.color === c && doc.background === 'color' && styles.swatchOn,
-              ]}
             />
           ))}
         </View>
@@ -70,13 +65,12 @@ export function BorderPanel() {
         {doc.frame !== 'none' && (
           <View style={[styles.row, styles.gapTop]}>
             {BORDER_COLORS.map((c) => (
-              <Pressable
+              <Swatch
                 key={c}
-                accessibilityRole="button"
-                accessibilityLabel={`Style color ${c}`}
-                accessibilityState={{ selected: doc.frameColor === c }}
+                color={c}
+                label="Style color"
+                selected={doc.frameColor === c}
                 onPress={() => edit({ frameColor: c }, 'frame-color')}
-                style={[styles.swatch, { backgroundColor: c }, doc.frameColor === c && styles.swatchOn]}
               />
             ))}
           </View>

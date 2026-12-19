@@ -29,7 +29,7 @@ export function FilterPanel() {
         <SliderRow label="Vignette" value={adj.vignette} min={0} max={100} onChange={(v) => setAdj({ vignette: v }, 'adj-vignette')} />
         <SliderRow label="Sharpen" value={adj.sharpen} min={0} max={100} onChange={(v) => setAdj({ sharpen: v }, 'adj-sharpen')} />
         <View style={[styles.row, styles.gapTop]}>
-          <Chip label="Reset adjustments" selected={false} onPress={() => edit({ adj: NO_ADJUSTMENTS }, 'adj-reset')} />
+          <Chip label="Reset adjustments" selected={false} action onPress={() => edit({ adj: NO_ADJUSTMENTS }, 'adj-reset')} />
         </View>
       </Card>
     </>

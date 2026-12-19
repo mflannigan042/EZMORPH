@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { pressedProps } from '@/components/a11y';
 import { Icon } from '@/components/Icon';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -19,7 +20,9 @@ import {
   type CellView,
   type CollageState,
 } from '@/features/collage/CollageScene';
-import { MAX_PHOTOS, MIN_PHOTOS, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { MAX_PHOTOS, MIN_PHOTOS, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { releaseUri } from '@/features/batch/releaseUri';
+import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
 import { fitLayout, panFromDrag } from '@/features/editor/fit';
 import { saveAndShare } from '@/features/editor/saveImage';
@@ -74,8 +77,14 @@ async function decode(p: PickedPhoto): Promise<{ image: SkImage | null; error: s
   }
 }
 
-/** Skia may still be drawing the last frame that used an image, so free it a moment after it leaves the screen. */
-const disposeLater = (images: (SkImage | null)[]) => setTimeout(() => images.forEach((i) => i?.dispose()), 500);
+/**
+ * Skia may still be drawing the last frame that used an image, so free it a moment after it leaves the screen.
+ * While an export is drawing the photos it waits, since freeing one mid-draw would crash the export.
+ */
+function disposeLater(images: (SkImage | null)[], exporting: { current: boolean }) {
+  const tick = () => (exporting.current ? setTimeout(tick, 500) : images.forEach((i) => i?.dispose()));
+  setTimeout(tick, 500);
+}
 
 const hit = (rects: Rect[], x: number, y: number) => rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
 
@@ -214,13 +223,13 @@ function CollagePreview({
 }
 
 /** A layout drawn as plain boxes. Many Skia canvases at once can exhaust a browser's graphics contexts. */
-function LayoutThumb({ layout, index, selected, onPress }: { layout: Layout; index: number; selected: boolean; onPress: () => void }) {
+function LayoutThumb({ layout, selected, onPress }: { layout: Layout; selected: boolean; onPress: () => void }) {
   const inner = THUMB - 12;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Layout ${index + 1}`}
-      accessibilityState={{ selected }}
+      accessibilityLabel={`Layout: ${layoutName(layout)}`}
+      {...pressedProps(selected)}
       onPress={onPress}
       style={[styles.layoutThumb, selected && styles.tileOn]}>
       {layout.cells.map((c, i) => (
@@ -260,6 +269,7 @@ export default function Collage() {
   const [exporting, setExporting] = useState(false);
   const nextId = useRef(0);
   const alive = useRef(true);
+  const exportingRef = useRef(false);
   const slotsRef = useRef<Slot[]>([]);
   useEffect(() => {
     slotsRef.current = slots;
@@ -268,7 +278,9 @@ export default function Collage() {
     alive.current = true;
     return () => {
       alive.current = false;
-      slotsRef.current.forEach((s) => s.image?.dispose());
+      const left = slotsRef.current;
+      left.forEach((s) => releaseUri(s.uri));
+      disposeLater(left.map((s) => s.image), exportingRef);
     };
   }, []);
 
@@ -301,26 +313,33 @@ export default function Collage() {
     panY: 0,
   });
 
-  /** Opens up to `max` photos from the picker, one at a time so only one is decoding at once. */
-  const choose = async (max: number) => {
-    const picked = await pickPhotos(max);
+  /** Opens up to `max` of the given photos, one at a time so only one is decoding at once. The rest are left out. */
+  const open = async (picked: PickedPhoto[], max: number) => {
     const { keep, dropped } = capPhotos(picked, max);
+    picked.slice(keep.length).forEach((p) => releaseUri(p.uri));
     const made: { photo: PickedPhoto; image: SkImage | null; error: string | null }[] = [];
     if (keep.length) setStatus('Opening photos…');
     for (const photo of keep) made.push({ photo, ...(await decode(photo)) });
     return { made, dropped };
   };
 
-  const addPhotos = async () => {
-    if (busy || count >= MAX_PHOTOS) return;
+  /** Adds photos from the picker, or the ones dropped on the page (`notOpened` is how many dropped files were never looked at). */
+  const addPhotos = async (drop?: { photos: PickedPhoto[]; notOpened: number }) => {
+    if (busy || count >= MAX_PHOTOS) {
+      drop?.photos.forEach((p) => releaseUri(p.uri));
+      if (drop) setStatus(busy ? 'Wait for the photos that are opening.' : `A collage holds up to ${MAX_PHOTOS} photos.`);
+      return;
+    }
     setBusy(true);
     setStatus(null);
     try {
-      const { made, dropped } = await choose(MAX_PHOTOS - count);
-      if (!alive.current) return disposeNow(made.map((m) => m.image));
+      const room = MAX_PHOTOS - count;
+      const { made, dropped } = await open(drop ? drop.photos : await pickPhotos(room), room);
+      const left = dropped + (drop?.notOpened ?? 0);
+      if (!alive.current) return discard(made);
       if (!made.length) return;
       if (count + made.length < MIN_PHOTOS) {
-        disposeNow(made.map((m) => m.image));
+        discard(made);
         setStatus('Choose at least 2 photos to make a collage.');
         return;
       }
@@ -328,7 +347,7 @@ export default function Collage() {
       const failed = made.filter((m) => m.error);
       const notes = [
         failed.length === 1 ? failed[0].error : failed.length > 1 ? `${failed.length} photos couldn’t be opened. Use Add photo on the empty cells to try others.` : null,
-        dropped > 0 ? `A collage holds up to ${MAX_PHOTOS} photos, so ${dropped} ${dropped === 1 ? 'was' : 'were'} left out.` : null,
+        left > 0 ? `A collage holds up to ${MAX_PHOTOS} photos, so ${left} ${left === 1 ? 'was' : 'were'} left out.` : null,
       ].filter(Boolean);
       setStatus(notes.length ? notes.join(' ') : null);
     } finally {
@@ -336,23 +355,28 @@ export default function Collage() {
     }
   };
 
-  /** Puts a new photo in one cell. A photo that can't be opened leaves the cell as it was. */
+  const dragging = useDropPhotos(
+    (photos, notOpened) => void addPhotos({ photos, notOpened }),
+    () => MAX_PHOTOS - slotsRef.current.length,
+  );
+
+  /** Puts a new photo in one cell. A photo that can't be opened, or a cell removed meanwhile, leaves things as they were. */
   const replacePhoto = async (id: string) => {
     if (busy) return;
     setBusy(true);
     setStatus(null);
     try {
-      const { made } = await choose(1);
-      const [m] = made;
+      const [m] = (await open(await pickPhotos(1), 1)).made;
       if (!m) return;
-      if (!alive.current || m.error || !m.image) {
-        disposeNow([m.image]);
+      const old = slotsRef.current.find((s) => s.id === id);
+      if (!alive.current || !old || m.error || !m.image) {
+        discard([m]);
         if (m.error) setStatus(m.error);
         return;
       }
-      const old = slotsRef.current.find((s) => s.id === id)?.image ?? null;
       setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, uri: m.photo.uri, name: m.photo.name, image: m.image, zoom: 1, panX: 0, panY: 0 } : s)));
-      disposeLater([old]);
+      releaseUri(old.uri);
+      disposeLater([old.image], exportingRef);
       setStatus(null);
     } finally {
       setBusy(false);
@@ -364,20 +388,23 @@ export default function Collage() {
     if (!gone) return;
     setSelectedId(null);
     if (count - 1 < MIN_PHOTOS) {
-      disposeLater(slots.map((s) => s.image));
+      slots.forEach((s) => releaseUri(s.uri));
+      disposeLater(slots.map((s) => s.image), exportingRef);
       setSlots([]);
       setStatus('A collage needs at least 2 photos. Choose photos to start again.');
       return;
     }
     // The layout follows the new count by itself: `pickLayout` falls back to the first one that fits.
     setSlots(slots.filter((s) => s.id !== id));
-    disposeLater([gone.image]);
+    releaseUri(gone.uri);
+    disposeLater([gone.image], exportingRef);
     setStatus(null);
   };
 
   /** Render at the chosen shape's exact pixel size, then save and share it. */
   const exportCollage = async () => {
     if (!canExport) return;
+    exportingRef.current = true;
     setExporting(true);
     setStatus(null);
     let full: SkImage | null = null;
@@ -392,6 +419,7 @@ export default function Collage() {
       setStatus('Export didn’t work. Try again, or use smaller photos.');
     } finally {
       full?.dispose();
+      exportingRef.current = false;
       setExporting(false);
     }
   };
@@ -407,8 +435,8 @@ export default function Collage() {
     <>
       <Label>Layout</Label>
       <View style={styles.wrap}>
-        {layoutsFor(count).map((l, i) => (
-          <LayoutThumb key={l.id} layout={l} index={i} selected={l.id === layout.id} onPress={() => setLayoutId(l.id)} />
+        {layoutsFor(count).map((l) => (
+          <LayoutThumb key={l.id} layout={l} selected={l.id === layout.id} onPress={() => setLayoutId(l.id)} />
         ))}
       </View>
 
@@ -419,19 +447,19 @@ export default function Collage() {
             key={s.id}
             accessibilityRole="button"
             accessibilityLabel={`Photo ${i + 1}${s.image ? '' : ', empty'}`}
-            accessibilityState={{ selected: s.id === selectedId }}
+            {...pressedProps(s.id === selectedId)}
             onPress={() => setSelectedId(s.id)}
             style={[styles.photoThumb, s.id === selectedId && styles.photoThumbOn]}>
             {s.image ? <PhotoImage source={{ uri: s.uri }} style={styles.fill} contentFit="cover" accessibilityIgnoresInvertColors /> : <Icon name="upload" size={20} color={Colors.muted} />}
           </Pressable>
         ))}
-        {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} onPress={addPhotos} /> : null}
+        {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
       </View>
       {selected ? (
         <>
           <ChipRow style={styles.section}>
-            <Chip label={selected.image ? 'Replace photo' : 'Add photo'} selected={false} onPress={() => replacePhoto(selected.id)} />
-            <Chip label="Remove photo" selected={false} onPress={() => removePhoto(selected.id)} />
+            <Chip label={selected.image ? 'Replace photo' : 'Add photo'} selected={false} action onPress={() => replacePhoto(selected.id)} />
+            <Chip label="Remove photo" selected={false} action onPress={() => removePhoto(selected.id)} />
           </ChipRow>
           {selected.image ? (
             <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
@@ -454,7 +482,7 @@ export default function Collage() {
               key={s.color}
               accessibilityRole="button"
               accessibilityLabel={s.name}
-              accessibilityState={{ selected: on }}
+              {...pressedProps(on)}
               onPress={() => setBackground(s.color)}
               style={[styles.swatchRing, on && styles.swatchRingOn]}>
               <View style={[styles.swatch, { backgroundColor: s.color }]} />
@@ -485,10 +513,10 @@ export default function Collage() {
   );
 
   return (
-    <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
       <Workspace
         title="Collage"
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         headerRight={null}
         active="collage"
         renderCanvas={(box) =>
@@ -507,13 +535,18 @@ export default function Collage() {
             <View style={styles.empty}>
               <Icon name="collage" size={40} color={Colors.muted} />
               <Text style={styles.emptyTitle}>Make a collage</Text>
-              <Text style={styles.emptyText}>Choose 2 to 9 photos, then pick a layout. Your photos stay on this device.</Text>
-              <PrimaryButton label={busy ? 'Opening…' : 'Choose photos'} icon="images" disabled={busy} onPress={addPhotos} />
+              <Text style={styles.emptyText}>
+                {Platform.OS === 'web' ? `Drop ${MIN_PHOTOS} to ${MAX_PHOTOS} photos here, or use the button.` : `Choose ${MIN_PHOTOS} to ${MAX_PHOTOS} photos.`} Then
+                pick a layout. Your photos stay on this device.
+              </Text>
+              <PrimaryButton label={busy ? 'Opening…' : 'Choose photos'} icon="images" disabled={busy} onPress={() => addPhotos()} />
             </View>
           )
         }
         specBar={
-          <SpecBar width={shape.width} height={shape.height} format={format} quality={EXPORT_FORMATS[format].lossy ? quality : null} bytes={null} />
+          hasCollage ? (
+            <SpecBar width={shape.width} height={shape.height} format={format} quality={EXPORT_FORMATS[format].lossy ? quality : null} bytes={null} />
+          ) : null
         }
         panel={panel}
         actions={
@@ -521,15 +554,18 @@ export default function Collage() {
             <PrimaryButton label={exporting ? 'Exporting…' : 'Export'} icon="download" disabled={!canExport} onPress={exportCollage} />
           ) : null
         }
-        status={status ?? blocked}
+        status={dragging ? 'Drop photos to add them' : (status ?? blocked)}
       />
     </SafeAreaView>
   );
 }
 
-/** Frees images right away, for ones that never reached the screen. */
-function disposeNow(images: (SkImage | null)[]) {
-  images.forEach((i) => i?.dispose());
+/** Frees photos that never reached a cell: their decoded images and their addresses. */
+function discard(made: { photo: PickedPhoto; image: SkImage | null }[]) {
+  made.forEach((m) => {
+    m.image?.dispose();
+    releaseUri(m.photo.uri);
+  });
 }
 
 const styles = StyleSheet.create({

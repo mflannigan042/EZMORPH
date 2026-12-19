@@ -2,6 +2,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { pressedProps } from '@/components/a11y';
+import { colorName, isLightColor } from '@/components/colorName';
+import { Icon } from '@/components/Icon';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -62,20 +65,30 @@ export function SizeInput({
   );
 }
 
+/**
+ * One colour swatch: named for a screen reader ("Border color White"), outlined so a swatch close to the
+ * panel colour still shows, and a check mark inside when chosen. Use it for every swatch row.
+ */
+export function Swatch({ color, label, selected, onPress }: { color: string; label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${colorName(color)}`}
+      {...pressedProps(selected)}
+      onPress={onPress}
+      style={[styles.swatch, { backgroundColor: color }, selected && styles.swatchOn]}>
+      {selected ? <Icon name="check" size={22} color={isLightColor(color) ? Colors.onChipOn : Colors.cream} /> : null}
+    </Pressable>
+  );
+}
+
 export function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
   return (
     <>
       <Label style={styles.gapTop}>{label}</Label>
       <View style={styles.row}>
         {TEXT_COLORS.map((c) => (
-          <Pressable
-            key={c}
-            accessibilityRole="button"
-            accessibilityLabel={`${label} ${c}`}
-            accessibilityState={{ selected: value === c }}
-            onPress={() => onChange(c)}
-            style={[styles.swatch, { backgroundColor: c }, value === c && styles.swatchOn]}
-          />
+          <Swatch key={c} color={c} label={label} selected={value === c} onPress={() => onChange(c)} />
         ))}
       </View>
     </>
@@ -136,8 +149,8 @@ export function TextControls({
       </View>
       <SliderRow label="Rotation" value={layer.rotation} min={-180} max={180} unit="°" onChange={(rotation) => update({ rotation }, 'rotation')} />
       <View style={[styles.row, styles.gapTop]}>
-        <Chip label="Center" selected={false} onPress={onCenter} />
-        <Chip label="Delete" selected={false} onPress={onDelete} />
+        <Chip label="Center" selected={false} action onPress={onCenter} />
+        <Chip label="Delete" selected={false} action onPress={onDelete} />
       </View>
     </>
   );
@@ -166,8 +179,8 @@ export const styles = StyleSheet.create({
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gapTop: { marginTop: Spacing.lg },
-  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.line },
-  swatchOn: { borderColor: Colors.chipOn, transform: [{ scale: 1.08 }] },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: Colors.muted, alignItems: 'center', justifyContent: 'center' },
+  swatchOn: { borderWidth: 3, borderColor: Colors.chipOn },
   stickerBtn: {
     width: 48,
     height: 48,
@@ -185,7 +198,7 @@ export const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.control,
     backgroundColor: Colors.ink,
     color: Colors.cream,
     paddingHorizontal: Spacing.md,

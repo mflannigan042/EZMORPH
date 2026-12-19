@@ -22,7 +22,7 @@ export function TextPanel() {
               onPress={() => setSelectedId(l.id)}
             />
           ))}
-        <Chip label="+ Add text" selected={false} onPress={() => addLayer(newText(slides, layers.length))} />
+        <Chip label="+ Add text" selected={false} action onPress={() => addLayer(newText(slides, layers.length))} />
       </View>
       {selected?.kind === 'text' ? (
         <TextControls

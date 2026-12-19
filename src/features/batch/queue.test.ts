@@ -10,6 +10,7 @@ import {
   markFailed,
   markWorking,
   nextQueued,
+  percentOf,
   skipQueued,
   summary,
   type BatchItem,
@@ -78,27 +79,38 @@ test('skipQueued marks only waiting photos', () => {
   ]);
 });
 
-test('summary counts, sums and progress', () => {
-  let items = [item('a'), item('b'), item('c'), item('d')];
-  assert.equal(summary(items).percent, 0);
+test('summary counts, sums and what was processed', () => {
+  let items = [item('a'), item('b'), item('c'), item('d'), item('e', 'skipped')];
+  assert.equal(summary(items).processed, 0);
   items = markDone(items, 'a', 1000, 400);
   items = markDone(items, 'b', 3000, 600);
   const s = summary(items);
   assert.deepEqual(
-    [s.total, s.done, s.failed, s.skipped, s.inBytes, s.outBytes, s.percent],
-    [4, 2, 0, 0, 4000, 1000, 50],
+    [s.total, s.done, s.failed, s.skipped, s.processed, s.inBytes, s.outBytes],
+    [5, 2, 0, 1, 2, 4000, 1000],
   );
   items = markFailed(items, 'c', 'x');
   items = skipQueued(items, 'Cancelled');
   const end = summary(items);
-  assert.deepEqual([end.done, end.failed, end.skipped, end.percent], [2, 1, 1, 100]);
+  assert.deepEqual([end.done, end.failed, end.skipped, end.processed], [2, 1, 2, 3]);
 });
 
-test('summary of an empty queue is all zeros, and percent never passes 100', () => {
-  assert.deepEqual(summary([]), { total: 0, done: 0, failed: 0, skipped: 0, inBytes: 0, outBytes: 0, percent: 0 });
-  const many = Array.from({ length: 7 }, (_, i) => item(`i${i}`, 'done'));
-  assert.equal(summary(many).percent, 100);
-  assert.equal(summary(markWorking([item('a')], 'a')).percent, 0);
+test('Photos the picker skipped are not progress', () => {
+  const items = [item('a', 'skipped'), item('b', 'skipped'), item('c')];
+  assert.equal(summary(items).processed, 0);
+  assert.equal(summary(markDone(items, 'c', 10, 5)).processed, 1);
+});
+
+test('summary of an empty queue is all zeros', () => {
+  assert.deepEqual(summary([]), { total: 0, done: 0, failed: 0, skipped: 0, processed: 0, inBytes: 0, outBytes: 0 });
+});
+
+test('percentOf is a share of the run, between 0 and 100', () => {
+  assert.equal(percentOf(0, 0), 0);
+  assert.equal(percentOf(0, 4), 0);
+  assert.equal(percentOf(1, 4), 25);
+  assert.equal(percentOf(4, 4), 100);
+  assert.equal(percentOf(7, 4), 100);
 });
 
 test('Totals compare like with like when an input size is unknown', () => {

@@ -63,6 +63,8 @@ export function useSizeEstimate(a: {
     latest.current = a;
   });
   const [result, setResult] = useState<Result | null>(null);
+  // With Compress closed (or no photo) the two data addresses are megabytes of text held for nothing.
+  if (key === null && result !== null) setResult(null);
 
   useEffect(() => {
     if (!key || !image) return;

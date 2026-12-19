@@ -4,13 +4,17 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
 
+import { keySplit } from './compareKey';
 import { clampSplit } from './compareSplit';
 
 import './focusRing';
 
 const HIT = 44;
-/** Arrow keys and the screen reader's up and down move the divider by this share of the width. */
-const KEY_STEP = 0.05;
+/** Below this frame width the two labels would squeeze each other, so they sit in opposite corners instead of side by side. */
+const NARROW = 280;
+
+/** On a narrow frame the size drops under the name ("Full quality · 232 KB" becomes two lines) so it isn't cut off. */
+const shown = (label: string, narrow: boolean) => (narrow ? label.replace(' · ', '\n') : label);
 
 /**
  * Two views of the same picture with a draggable divider: `left` shows on the left of it, `right` on the
@@ -37,14 +41,15 @@ export function CompareSlider({
     splitNow.current = split;
   }, [split]);
 
-  const nudge = (delta: number) => setSplit(Math.min(1, Math.max(0, splitNow.current + delta)));
   useEffect(() => {
     const el = handleRef.current as unknown as HTMLElement | null;
     if (Platform.OS !== 'web' || !el?.addEventListener) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = keySplit(splitNow.current, e.key);
+      if (next === null) return;
       e.preventDefault();
-      setSplit(Math.min(1, Math.max(0, splitNow.current + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP))));
+      splitNow.current = next;
+      setSplit(next);
     };
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
@@ -52,6 +57,7 @@ export function CompareSlider({
 
   const x = split * box.w;
   const percent = Math.round(split * 100);
+  const narrow = box.w > 0 && box.w < NARROW;
 
   return (
     <View
@@ -64,14 +70,16 @@ export function CompareSlider({
       <View style={[styles.clip, { left: x }]}>
         <View style={{ position: 'absolute', top: 0, left: -x, width: box.w, height: box.h }}>{right}</View>
       </View>
-      <View pointerEvents="none" style={[styles.label, styles.labelLeft]}>
-        <Text numberOfLines={1} style={styles.labelText}>
-          {leftLabel}
+      <View pointerEvents="none" style={[styles.label, styles.labelTop, styles.labelLeft, narrow && styles.labelNarrow]}>
+        <Text numberOfLines={narrow ? 2 : 1} style={styles.labelText}>
+          {shown(leftLabel, narrow)}
         </Text>
       </View>
-      <View pointerEvents="none" style={[styles.label, styles.labelRight]}>
-        <Text numberOfLines={1} style={styles.labelText}>
-          {rightLabel}
+      <View
+        pointerEvents="none"
+        style={[styles.label, narrow ? styles.labelBottom : styles.labelTop, styles.labelRight, narrow && styles.labelNarrow]}>
+        <Text numberOfLines={narrow ? 2 : 1} style={styles.labelText}>
+          {shown(rightLabel, narrow)}
         </Text>
       </View>
       <View pointerEvents="none" style={[styles.line, { left: x - 1 }]} />
@@ -81,9 +89,12 @@ export function CompareSlider({
         focusable
         accessibilityRole="adjustable"
         accessibilityLabel="Comparison divider"
-        accessibilityValue={{ min: 0, max: 100, now: percent, text: `${percent} percent. ${leftLabel} on the left, ${rightLabel} on the right.` }}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        aria-valuetext={`${percent} percent. ${leftLabel} on the left, ${rightLabel} on the right.`}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? KEY_STEP : -KEY_STEP)}
+        onAccessibilityAction={(e) => setSplit(keySplit(splitNow.current, e.nativeEvent.actionName === 'increment' ? 'ArrowRight' : 'ArrowLeft') ?? splitNow.current)}
         onStartShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
         onResponderGrant={(e) => {
@@ -178,7 +189,8 @@ export function CompareSwitch({
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
       disabled={disabled}
       onPress={() => onChange(!value)}
       style={[styles.switchRow, disabled && { opacity: 0.45 }]}>
@@ -210,13 +222,16 @@ const styles = StyleSheet.create({
   knobText: { color: Colors.onChipOn, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
   label: {
     position: 'absolute',
-    top: Spacing.sm,
     maxWidth: '46%',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.pill,
     backgroundColor: Colors.scrim,
   },
+  labelTop: { top: Spacing.sm },
+  labelBottom: { bottom: Spacing.sm },
+  // Each label may use nearly the whole width, since the other is in the opposite corner.
+  labelNarrow: { maxWidth: '90%' },
   labelLeft: { left: Spacing.sm },
   // Teal marks the "after" side only.
   labelRight: { right: Spacing.sm, borderWidth: 1, borderColor: Colors.glow },

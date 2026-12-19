@@ -95,6 +95,7 @@ export function runBatch(a: {
   fonts: SkTypefaceFontProvider | null;
   stamp: string;
   cancel: { current: boolean };
+  skipReason?: () => string;
   onItems: (items: BatchItem[]) => void;
   onOutput: (id: string, out: BatchOutput) => void;
 }): Promise<void> {
@@ -104,6 +105,7 @@ export function runBatch(a: {
     process: (item, index) => processOne({ uri: a.uris[item.id], index, settings: a.settings, fonts: a.fonts, stamp: a.stamp }),
     bytesOf: (out) => out.bytes,
     failReason: (err) => (err instanceof Error && err.message === UNREADABLE ? UNREADABLE : FAILED),
+    skipReason: a.skipReason,
     pause: breathe,
     onItems: a.onItems,
     onOutput: a.onOutput,

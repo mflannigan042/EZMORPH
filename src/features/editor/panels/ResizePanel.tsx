@@ -40,14 +40,19 @@ function SizeView() {
   const slides = doc.slides;
   // A marketplace size that asks for a small file starts Compress at the closest limit, unless the user chose one.
   // A limit that only the previous size set goes away with it, so it never caps an unrelated export.
-  const choose = (p: SizePreset) => {
-    edit({ presetId: p.id }, 'preset');
+  const settleLimit = (p: SizePreset) => {
     if (customOn) return;
     const before = kbLimitFor(preset.maxKB, KB_LIMITS);
     const limit = kbLimitFor(p.maxKB, KB_LIMITS);
     if (maxKB === null || maxKB === before) setMaxKB(limit);
   };
+  const choose = (p: SizePreset) => {
+    edit({ presetId: p.id }, 'preset');
+    settleLimit(p);
+  };
   const originalPreset = resolvePreset({ ...doc, presetId: 'original' }, original);
+  // A strip of Original-size slides has no bound, so Original turns the carousel off and keeps it off.
+  const noSlides = preset.id === 'original';
   return (
     <>
       <View>
@@ -59,7 +64,10 @@ function SizeView() {
               photoUri={photoUri}
               fit={doc.fit}
               selected={preset.id === 'original'}
-              onPress={() => edit(originalSizePatch(doc), 'preset')}
+              onPress={() => {
+                edit({ ...originalSizePatch(doc), slides: 1 }, 'preset');
+                settleLimit(originalPreset);
+              }}
             />
           ) : null}
         </View>
@@ -145,8 +153,9 @@ function SizeView() {
             onPress={() => edit({ customRatio: doc.customRatio === null ? doc.customW / doc.customH : null }, 'custom-lock')}
           />
           <Chip
-            label="⇄ Swap"
+            label="Swap width and height"
             selected={false}
+            action
             onPress={() => {
               const s = swapSize({ w: doc.customW, h: doc.customH });
               edit(
@@ -162,12 +171,22 @@ function SizeView() {
       </Card>
       <View>
         <Label>Carousel</Label>
-        <ChipRow>
-          <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
-          {SLIDE_COUNTS.map((n) => (
-            <Chip key={n} label={`${n} slides`} selected={slides === n} onPress={() => edit({ slides: n }, 'slides')} />
-          ))}
-        </ChipRow>
+        <View aria-disabled={noSlides} style={noSlides ? local.off : undefined}>
+          <ChipRow>
+            <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
+            {SLIDE_COUNTS.map((n) => (
+              <Chip
+                key={n}
+                label={`${n} slides`}
+                selected={slides === n}
+                onPress={noSlides ? () => {} : () => edit({ slides: n }, 'slides')}
+              />
+            ))}
+          </ChipRow>
+        </View>
+        {noSlides ? (
+          <Text style={[styles.hint, local.hintTop]}>Carousels need a set size. Pick a size above to use slides.</Text>
+        ) : null}
         {slides > 1 && (
           <Text style={[styles.hint, local.hintTop]}>
             Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. Drag text
@@ -185,7 +204,7 @@ function SizeView() {
           onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
         />
         <View style={[styles.row, styles.gapTop]}>
-          <Chip label="Centre photo" selected={false} onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
+          <Chip label="Centre photo" selected={false} action onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
         </View>
         <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
           Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the
@@ -232,15 +251,16 @@ function CropView() {
       </Card>
       <Card title="Rotate and flip">
         <View style={styles.row}>
-          <Chip label="↺ Left" selected={false} onPress={() => rotateBy(-90)} />
-          <Chip label="↻ Right" selected={false} onPress={() => rotateBy(90)} />
-          <Chip label="⇋ Flip" selected={doc.flipH} onPress={() => edit({ flipH: !doc.flipH }, `flip-${Date.now()}`)} />
-          <Chip label="⇵ Flip" selected={doc.flipV} onPress={() => edit({ flipV: !doc.flipV }, `flip-${Date.now()}`)} />
+          <Chip label="Rotate left" selected={false} action onPress={() => rotateBy(-90)} />
+          <Chip label="Rotate right" selected={false} action onPress={() => rotateBy(90)} />
+          <Chip label="Flip horizontally" selected={doc.flipH} onPress={() => edit({ flipH: !doc.flipH }, `flip-${Date.now()}`)} />
+          <Chip label="Flip vertically" selected={doc.flipV} onPress={() => edit({ flipV: !doc.flipV }, `flip-${Date.now()}`)} />
         </View>
         <View style={[styles.row, styles.gapTop]}>
           <Chip
             label="Reset crop and rotation"
             selected={false}
+            action
             onPress={() =>
               edit(
                 { rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 },
@@ -259,4 +279,5 @@ const local = StyleSheet.create({
   gridTop: { marginTop: Spacing.md },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
   selfStart: { alignSelf: 'flex-start' },
+  off: { opacity: 0.45, pointerEvents: 'none' },
 });
