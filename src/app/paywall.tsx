@@ -16,6 +16,8 @@ import { Colors, Radius, Spacing, Type } from "@/constants/theme";
 import { track } from "@/lib/analytics";
 import { billing, billingErrorMessage, type PlanId } from "@/lib/billing";
 import {
+  changeDone,
+  changeNote,
   firstCharge,
   formatDate,
   manageNote,
@@ -50,8 +52,10 @@ export default function Paywall() {
   const reduceMotion = useReducedMotion();
   const [restoring, setRestoring] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [changing, setChanging] = useState<PlanId | null>(null);
   const {
     purchase,
+    changePlan,
     restorePurchases,
     manageSubscription,
     signOut,
@@ -124,6 +128,29 @@ export default function Paywall() {
     }
   };
 
+  /** Android: moves a paid user to another plan through Google Play. The store's own sheet confirms the price. */
+  const change = async (to: PlanId) => {
+    const from = entitlement.plan;
+    if (!from) return;
+    setError(null);
+    setNotice(null);
+    if (isOffline()) {
+      setError(offlineMessage("purchase"));
+      return;
+    }
+    setChanging(to);
+    try {
+      const result = await changePlan(to);
+      if (result !== "canceled")
+        setNotice(changeDone(result, from, to, entitlement.renewsAt));
+    } catch (err) {
+      reportError(err, "billing", { step: "change-plan" });
+      setError(billingErrorMessage(err));
+    } finally {
+      setChanging(null);
+    }
+  };
+
   const charge = useMemo(() => firstCharge(plan, new Date()), [plan]);
 
   const cta = busy
@@ -177,6 +204,7 @@ export default function Paywall() {
       : entitlement.renewsAt
         ? `Renews ${formatDate(new Date(entitlement.renewsAt))}.`
         : null;
+    const canChange = billing.canChangePlan(entitlement) && !!entitlement.plan;
     return (
       <Screen scroll style={styles.wrap}>
         <Wordmark />
@@ -199,8 +227,37 @@ export default function Paywall() {
         </View>
         <Text style={styles.info}>
           {note ??
-            "To upgrade, downgrade or cancel, open Manage subscription. Changes take effect on the store’s schedule."}
+            (canChange
+              ? "Switch plans below, or open Manage subscription to cancel."
+              : "To upgrade, downgrade or cancel, open Manage subscription. Changes take effect on the store’s schedule.")}
         </Text>
+        {canChange && entitlement.plan && (
+          <View style={styles.plans}>
+            <Text style={styles.planName}>Change plan</Text>
+            {PLAN_IDS.filter((id) => id !== entitlement.plan).map((id) => (
+              <View key={id} style={[styles.plan, styles.planStack]}>
+                <Text style={styles.planName}>
+                  {TIERS[id].name} · {priceOf(id)} / month
+                </Text>
+                <Text style={styles.planNote}>{TIERS[id].tagline}</Text>
+                <Text style={styles.planNote}>
+                  {changeNote(entitlement.plan as PlanId, id, entitlement.renewsAt)}
+                </Text>
+                <Button
+                  label={
+                    changing === id
+                      ? "Opening Google Play…"
+                      : `Switch to ${TIERS[id].name}`
+                  }
+                  variant="secondary"
+                  disabled={changing !== null}
+                  onPress={() => change(id)}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+        {notice && !error && <Text style={styles.info}>{notice}</Text>}
         {error && (
           <Text style={styles.error} accessibilityRole="alert">
             {error}
@@ -351,6 +408,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
+  planStack: { flexDirection: "column", alignItems: "stretch", gap: Spacing.xs },
   planOn: {
     borderColor: Colors.emberHot,
     backgroundColor: Colors.planSelected,

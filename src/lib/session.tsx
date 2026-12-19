@@ -28,6 +28,8 @@ type Session = {
   completeOnboarding: () => void;
   /** Starts a purchase. On web this navigates away to Stripe Checkout; on phones the store's sheet opens. */
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  /** Moves a paid user to another plan inside the app (Android, Google Play). */
+  changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;
   /** Opens where the plan is managed: the Stripe Customer Portal (web) or Google Play (Android). */
   manageSubscription: () => Promise<void>;
   /** Looks for a purchase this account already owns. Never charges. */
@@ -109,6 +111,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         track('onboarding_done');
       },
       purchase: (plan) => billing.purchase(plan),
+      changePlan: (plan) => billing.changePlan(plan),
       manageSubscription: () => billing.manage(),
       restorePurchases: async () => {
         if (!uid) return 'none';

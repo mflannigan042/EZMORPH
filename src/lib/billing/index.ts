@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import Purchases, {
   PURCHASES_ERROR_CODE,
+  STORE_REPLACEMENT_MODE,
   type CustomerInfo,
   type PurchasesError,
   type PurchasesPackage,
@@ -9,7 +10,7 @@ import Purchases, {
 import { callFunction } from '@/lib/account';
 import { reportError } from '@/lib/monitoring';
 
-import { entitlementFromCustomerInfo, managementUrl } from './customerInfo';
+import { changeKind, currentProductId, entitlementFromCustomerInfo, managementUrl } from './customerInfo';
 import { BillingError } from './errors';
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
 
@@ -41,11 +42,11 @@ const packageFor = (offering: { availablePackages: PurchasesPackage[] } | null |
 
 const listeners = new Set<(e: Entitlement) => void>();
 let current: Entitlement = NO_ENTITLEMENT;
-let managementInfo: Pick<CustomerInfo, 'managementURL'> | null = null;
+let latestInfo: CustomerInfo | null = null;
 let configured = false;
 
 function publish(info: CustomerInfo): Entitlement {
-  managementInfo = info;
+  latestInfo = info;
   current = entitlementFromCustomerInfo(info);
   listeners.forEach((l) => l(current));
   return current;
@@ -74,10 +75,31 @@ async function syncServer(): Promise<void> {
   }
 }
 
+/**
+ * Maps a store error to what the user should see: 'canceled' when they closed the sheet (not an error), a
+ * BillingError with a written message for a pending payment or no connection, and the original error otherwise.
+ */
+function storeError(err: unknown): 'canceled' {
+  const code = (err as Partial<PurchasesError> | null)?.code;
+  if (code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'canceled';
+  if (code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
+    throw new BillingError(`Your payment is pending. Your plan changes as soon as ${STORE_NAME} confirms it.`, 'pending');
+  }
+  if (code === PURCHASES_ERROR_CODE.NETWORK_ERROR) {
+    throw new BillingError(`Can’t reach ${STORE_NAME} right now. Check your connection and try again.`, 'network');
+  }
+  throw err;
+}
+
 export const billing: BillingService = {
   isPreview: PREVIEW,
 
   canManage: (e) => e.pro && e.source === (Platform.OS === 'ios' ? 'app_store' : 'play_store'),
+
+  // Only Google Play can swap one subscription for another from inside the app, and only while the plan is
+  // renewing: a canceled or promotional plan has nothing to replace. (iPhone changes plans in Apple's own settings.)
+  canChangePlan: (e) =>
+    Platform.OS === 'android' && e.pro && e.status === 'active' && e.renewsAt !== null && (e.source === 'play_store' || (PREVIEW && e.source === 'preview')),
 
   subscribe(uid, onChange) {
     if (!LIVE) {
@@ -156,8 +178,47 @@ export const billing: BillingService = {
     }
   },
 
+  async changePlan(plan: PlanId) {
+    const from = current.plan;
+    if (!from || from === plan) throw new BillingError('That is already your plan.', 'not-available');
+    const kind = changeKind(from, plan);
+    if (PREVIEW) {
+      current = { ...current, plan };
+      listeners.forEach((l) => l(current));
+      return kind === 'upgrade' ? 'changed' : 'scheduled';
+    }
+    if (!LIVE || !configured) {
+      throw new BillingError('Purchases aren’t available in this version of the app yet. Please try again later.', 'not-configured');
+    }
+    const oldProductId = currentProductId(latestInfo);
+    if (!oldProductId) {
+      throw new BillingError('We couldn’t find your current subscription. Try Restore purchases, or use Manage subscription.', 'not-available');
+    }
+
+    try {
+      const pack = packageFor((await Purchases.getOfferings()).current, plan);
+      if (!pack) throw new BillingError('That plan isn’t available right now. Please try again later.', 'not-available');
+
+      // An upgrade is charged the difference now and keeps the renewal date. A downgrade waits for the paid month to end.
+      const replacementMode = kind === 'upgrade' ? STORE_REPLACEMENT_MODE.CHARGE_PRORATED_PRICE : STORE_REPLACEMENT_MODE.DEFERRED;
+      const { customerInfo } = await Purchases.purchasePackage(pack, null, { oldProductIdentifier: oldProductId, replacementMode });
+      const next = publish(customerInfo);
+      void syncServer();
+      if (kind === 'downgrade') return 'scheduled';
+      if (next.plan !== plan) {
+        throw new BillingError(
+          'We couldn’t confirm your change yet. If you were charged, tap Restore purchases in a minute or contact support.',
+          'unconfirmed',
+        );
+      }
+      return 'changed';
+    } catch (err) {
+      return storeError(err);
+    }
+  },
+
   async manage() {
-    await Linking.openURL(managementUrl(managementInfo, Platform.OS === 'ios' ? 'ios' : 'android'));
+    await Linking.openURL(managementUrl(latestInfo, Platform.OS === 'ios' ? 'ios' : 'android'));
   },
 
   /** Asks the store for purchases made with this Google account (a new phone, a reinstall). Never charges. */

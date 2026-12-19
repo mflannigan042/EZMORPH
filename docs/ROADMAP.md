@@ -26,7 +26,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Owner: make a new Android development build (the video module is native code) and try `/video` on a real phone: pick, trim, each fit, a size limit, Stop, Save video, Share; try the web version in Safari and Firefox
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database. Blaze is on and the functions deployed on 19 December 2026; the budget alert is not confirmed
 - [ ] Owner: set up the four-plan pricing (19 December 2026): Stripe prices `ezmorph_pro_monthly` / `ezmorph_ultimate_monthly` / `ezmorph_max_monthly` and Customer Portal plan switching ([web-payments.md](web-payments.md)); Play subscriptions and RevenueCat entitlements `pro` / `ultimate` / `max` ([android-billing.md](android-billing.md)); then redeploy the functions, which still run the old code
-- [ ] Decide in-app plan changes on Android (not built; see android-billing.md)
+- [ ] Test in-app plan changes on Android against Google Play (built, never run; see android-billing.md)
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Owner: make sure the `GEMINI_API_KEY` comes from a Google Cloud project with Cloud Billing on (the Privacy Policy says Google does not use AI photos to improve its products; that holds only for paid use)
 - [ ] Test one of each AI edit with the real key

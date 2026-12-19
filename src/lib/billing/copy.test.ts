@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addMonths, AVAILABLE_ON, firstCharge, formatDate, manageNote, termsFor } from './copy.ts';
+import { addMonths, AVAILABLE_ON, changeDone, changeNote, firstCharge, formatDate, manageNote, termsFor } from './copy.ts';
 import { NO_ENTITLEMENT, type Entitlement } from './types.ts';
 
 const DEC_18 = new Date(2026, 11, 18, 15, 30);
@@ -85,4 +85,28 @@ test('no note when the plan is managed where the user is, or the user is on Free
   assert.equal(manageNote(paid('stripe'), 'web'), null);
   assert.equal(manageNote(paid('play_store'), 'android'), null);
   assert.equal(manageNote(NO_ENTITLEMENT, 'android'), null);
+});
+
+test('an upgrade says the difference is charged now and the renewal date stays', () => {
+  const note = changeNote('pro', 'ultimate', new Date(2027, 0, 18).getTime());
+  assert.match(note, /Pay the difference/);
+  assert.match(note, /Ultimate renews on January 18, 2027 at \$59\b/);
+});
+
+test('a downgrade waits for the paid month and keeps the current plan until then', () => {
+  const note = changeNote('max', 'pro', new Date(2027, 0, 18).getTime());
+  assert.match(note, /Starts on January 18, 2027/);
+  assert.match(note, /keep Max until then/);
+  assert.doesNotMatch(note, /Pay the difference/);
+});
+
+test('without a renewal date the change notes still read', () => {
+  assert.match(changeNote('pro', 'max', null), /your next renewal/);
+  assert.match(changeDone('scheduled', 'max', 'pro', null), /until your next renewal/);
+});
+
+test('the done message names the plan that is on now, or the one that starts later', () => {
+  assert.equal(changeDone('changed', 'pro', 'max', null), 'You’re on Max now.');
+  const later = changeDone('scheduled', 'ultimate', 'pro', new Date(2027, 0, 18).getTime());
+  assert.match(later, /keep Ultimate until January 18, 2027, then Pro starts at \$39\.99 a month/);
 });

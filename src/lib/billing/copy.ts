@@ -1,4 +1,5 @@
 import { TIERS, priceOf } from '../../constants/plans.ts';
+import { changeKind } from './customerInfo.ts';
 import type { Entitlement, PlanId } from './types.ts';
 
 /**
@@ -58,4 +59,20 @@ export function manageNote(entitlement: Entitlement, platform: PaywallPlatform):
   if (platform !== 'web' && entitlement.source === 'stripe')
     return 'This plan was bought on the website. To cancel or change it, sign in at ezmorph.app and open Settings.';
   return null;
+}
+
+/** What switching from one paid plan to another does, shown under the Switch button before the store's own sheet opens. */
+export function changeNote(from: PlanId, to: PlanId, renewsAt: number | null): string {
+  const date = renewsAt ? formatDate(new Date(renewsAt)) : 'your next renewal';
+  if (changeKind(from, to) === 'upgrade') {
+    return `Pay the difference for the rest of this month now. ${TIERS[to].name} renews on ${date} at ${priceOf(to)}.`;
+  }
+  return `Starts on ${date}, when your current month ends. You keep ${TIERS[from].name} until then.`;
+}
+
+/** The message after a plan change went through. */
+export function changeDone(result: 'changed' | 'scheduled', from: PlanId, to: PlanId, renewsAt: number | null): string {
+  if (result === 'changed') return `You’re on ${TIERS[to].name} now.`;
+  const date = renewsAt ? formatDate(new Date(renewsAt)) : 'your next renewal';
+  return `Done. You keep ${TIERS[from].name} until ${date}, then ${TIERS[to].name} starts at ${priceOf(to)} a month.`;
 }

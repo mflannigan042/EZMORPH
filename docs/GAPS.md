@@ -42,7 +42,7 @@ FR numbers below are Part B's (the Instasize research section of the PRD), not P
 
 - [ ] **Play closed test.** 12 testers for 14 days is the longest lead time. Nothing covers recruiting testers or starting the clock.
 - [ ] **Play listing.** 512 px icon, 1024×500 feature graphic, 1080×1920 screenshots, short and long description (through `human-writing`), content rating, target audience, and the account-deletion URL in the data safety form (`docs/play-data-safety.md` has the URL and the other answers).
-- [ ] **Play subscriptions.** Three monthly subscriptions (Pro $39.99, Ultimate $59, Max $259, no trial offer) linked to RevenueCat entitlements `pro`, `ultimate`, `max` (`docs/android-billing.md`). Also open: in-app plan changes on Android (see that file).
+- [ ] **Play subscriptions.** Three monthly subscriptions (Pro $39.99, Ultimate $59, Max $259, no trial offer) linked to RevenueCat entitlements `pro`, `ultimate`, `max` (`docs/android-billing.md`). In-app plan changes on Android are built but never run against Google Play (see that file).
 - [ ] **Production Android build.** No step for the signed `.aab` (`eas build -p android --profile production`).
 - [ ] **Name check.** Trademark check for "EZMorph".
 - [ ] **Live web launch checks.** Search Console, a three-width Chrome pass, and Hallmark and sloplint on `ezmorph.app`.

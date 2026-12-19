@@ -35,6 +35,8 @@ export interface BillingService {
   isPreview: boolean;
   /** Whether this platform can send the user to where this subscription is managed (Stripe portal, Google Play). */
   canManage: (entitlement: Entitlement) => boolean;
+  /** Whether this device can move the user between paid plans inside the app (Android, a renewing Google Play plan). */
+  canChangePlan: (entitlement: Entitlement) => boolean;
   /** Calls back with the user's entitlement now and on every change. Returns an unsubscribe function. */
   subscribe: (uid: string, onChange: (entitlement: Entitlement) => void) => () => void;
   /**
@@ -43,6 +45,12 @@ export interface BillingService {
    * closed the sheet (not an error). Rejects with a BillingError when the store says no.
    */
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  /**
+   * Moves a paid user to another plan through Google Play. 'changed': the new plan is on now (an upgrade, the
+   * difference is charged). 'scheduled': a downgrade that starts when the current month ends. 'canceled': the user
+   * closed the store's sheet. Rejects with a BillingError when the store says no.
+   */
+  changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;
   /** Opens the Stripe Customer Portal (web) or the Google Play subscriptions page (Android). */
   manage: () => Promise<void>;
   /**
