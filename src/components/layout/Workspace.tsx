@@ -2,11 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
 import { Colors, Layout, Spacing, Type } from '@/constants/theme';
-import type { ToolId } from '@/features/editor/tools';
 
 import { IconButton } from '../IconButton';
 import { AppFrame } from './AppFrame';
-import { ToolDock } from './ToolDock';
+import type { NavId } from './nav';
 import { useLayoutMode } from './useLayoutMode';
 
 export type WorkspaceProps = {
@@ -15,8 +14,10 @@ export type WorkspaceProps = {
   headerRight: ReactNode;
   renderCanvas: (box: { w: number; h: number }) => ReactNode;
   specBar: ReactNode;
-  tool: ToolId;
-  onTool: (id: ToolId) => void;
+  /** Which side-rail item to highlight on desktop. */
+  active: NavId;
+  /** Phone-only strip under the panel, such as the tool dock. */
+  dock?: ReactNode;
   panel: ReactNode;
   actions: ReactNode;
   status?: string | null;
@@ -65,13 +66,13 @@ export function Workspace(p: WorkspaceProps) {
           {status}
           {p.actions}
         </View>
-        <ToolDock value={p.tool} onChange={p.onTool} />
+        {p.dock}
       </View>
     );
   }
 
   return (
-    <AppFrame active={p.tool} project={p.project}>
+    <AppFrame active={p.active} project={p.project}>
       <View style={styles.desktop}>
         <View style={styles.center}>
           {header}
