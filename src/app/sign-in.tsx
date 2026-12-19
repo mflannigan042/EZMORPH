@@ -14,7 +14,7 @@ const RECAPTCHA_ID = 'recaptcha-container';
 
 /**
  * Sign-in with Apple, Google, an emailed link or a texted code. When sign-in
- * succeeds the session updates and the router moves on to the paywall.
+ * succeeds the session updates and the router moves on to the editor.
  */
 export default function SignIn() {
   const [mode, setMode] = useState<Mode>('choose');

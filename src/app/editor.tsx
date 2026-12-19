@@ -305,7 +305,7 @@ async function makeThumb(
 export default function Editor() {
   const router = useRouter();
   const params = useLocalSearchParams<{ project?: string }>();
-  const { user } = useSession();
+  const { user, isPaid } = useSession();
   const owner = user?.id ?? null;
   const [source, setSource] = useState<string | number>(SAMPLE);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -844,11 +844,11 @@ export default function Editor() {
   // ---- AI tools ----
 
   useEffect(() => {
-    if (tab !== 'ai') return;
+    if (tab !== 'ai' || !isPaid) return;
     getAiUsage()
       .then(setAiUsage)
       .catch(() => setAiUsage(null));
-  }, [tab]);
+  }, [tab, isPaid]);
 
   /** Photo size, and the enlargement factors that stay within the upscaler's 17 megapixel limit. */
   const photoW = image?.width() ?? 0;
@@ -859,6 +859,7 @@ export default function Editor() {
   /** Enlarges the photo with the Vertex AI upscaler. The result opens as a new project, like the other AI tools. */
   const runUpscale = async () => {
     if (!image || aiBusy || !chosenFactor) return;
+    if (!isPaid) return router.push('/paywall');
     if (isOffline()) {
       setStatus(offlineMessage('ai'));
       return;
@@ -872,7 +873,7 @@ export default function Editor() {
         height: photoH,
         factor: chosenFactor,
       });
-      setAiUsage({ used: result.used, limit: result.limit });
+      setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
       await openPhoto(await aiResultUri(result.image, result.mimeType));
       edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
       setStatus('Done. Your original photo is still in Projects.');
@@ -888,6 +889,7 @@ export default function Editor() {
 
   /** Sends the photo to the AI. The result opens as a new project, so the original stays in Projects. */
   const runAi = async () => {
+    if (!isPaid) return router.push('/paywall');
     if (aiOp === 'upscale') return runUpscale();
     if (!image || aiBusy) return;
     const text = aiText.trim();
@@ -912,7 +914,7 @@ export default function Editor() {
       if (!small) throw new Error('Rendering failed');
       const aspect = aiOp === 'expand' ? closestAspect(fullW, preset.height) : closestAspect(image.width(), image.height());
       const result = await runAiEdit({ op: aiOp, image: small.encodeToBase64(ImageFormat.JPEG, 90), aspect, prompt: text });
-      setAiUsage({ used: result.used, limit: result.limit });
+      setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
       if (aiOp === 'cutout') {
         // The AI draws the subject on flat green; the green is made transparent here, on the device.
         const png = greenScreenToPng(result.image);
@@ -1632,7 +1634,18 @@ export default function Editor() {
           </>
         )}
 
-        {tab === 'ai' && (
+        {tab === 'ai' && !isPaid && (
+          <>
+            <Label>AI tools</Label>
+            <Text style={styles.aiText}>
+              AI Expand, background removal, background swap, object removal and Enlarge need a paid plan. Everything else
+              in EZMorph stays free.
+            </Text>
+            <Button label="See paid plans" onPress={() => router.push('/paywall')} />
+          </>
+        )}
+
+        {tab === 'ai' && isPaid && (
           <>
             <Label>AI tools</Label>
             <View style={styles.row}>

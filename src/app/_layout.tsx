@@ -36,12 +36,12 @@ const navTheme = {
 };
 
 /**
- * Route access follows the product rules: onboarding, then sign-in, then the
- * paywall, and the editor only for users with Pro (trial or paid). There is no
- * guest mode on any platform.
+ * Route access follows the product rules: onboarding, then sign-in, then the editor.
+ * Everyone signed in gets the editor, Batch, Collage, Video and the plans screen; there is no guest mode on any
+ * platform. What a plan changes is inside the screens (the AI tools need a paid plan), not which routes open.
  */
 function AppStack() {
-  const { ready, hasOnboarded, user, isPro } = useSession();
+  const { ready, hasOnboarded, user } = useSession();
   const signedIn = user !== null;
   const reduceMotion = useReducedMotion();
 
@@ -73,10 +73,8 @@ function AppStack() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !isPro}>
+      <Stack.Protected guard={signedIn}>
         <Stack.Screen name="paywall" />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && isPro}>
         <Stack.Screen name="editor" />
         <Stack.Screen name="projects" />
         <Stack.Screen name="batch" />

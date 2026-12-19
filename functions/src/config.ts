@@ -36,14 +36,12 @@ export function stripe(): Stripe {
   return client;
 }
 
-export { PRICE_LOOKUP_KEYS, type PlanId } from './plans.js';
-
-export const TRIAL_DAYS = 3;
+export { PRICE_LOOKUP_KEYS, isPlanId, type PlanId } from './plans.js';
 
 /**
  * Firestore layout
  * - entitlements/{uid}: what the app reads (the signed-in user can read their own).
- * - billing/{uid}: server-only Stripe customer link and lifetime purchase record.
+ * - billing/{uid}: server-only Stripe customer link.
  */
 export const ENTITLEMENTS = 'entitlements';
 export const BILLING = 'billing';

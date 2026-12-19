@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { LegalLinks } from '@/components/legal';
 import { Button, Chip, ChipRow, Label, PreviewNote, Screen } from '@/components/ui';
+import { priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { getAiUsage, type AiUsage } from '@/features/ai';
 import { EXPORT_FORMATS, FORMAT_ORDER, type ExportFormat } from '@/features/editor/exportFormat';
@@ -22,26 +23,22 @@ import { useSession } from '@/lib/session';
 
 const IS_WEB = Platform.OS === 'web';
 
-const PLAN_NAMES = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' } as const;
-
 function day(ms: number): string {
   return new Date(ms).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 /** One line that explains what happens next with the user's plan. */
-function planDetail(e: Entitlement): string {
-  if (!e.pro) return 'No active plan';
-  if (e.plan === 'lifetime') return 'Paid once. No renewals or subscription.';
+function planDetail(e: Entitlement, tierName: string): string {
+  if (!e.pro) return 'Core editing and batch resize. A paid plan adds the AI tools.';
   if (e.status === 'preview') return 'Preview unlock (not charged)';
-  if (e.status === 'past_due') return 'Your last payment didn’t go through. Update your card to keep Pro.';
-  if (e.endsAt) return `Canceled. Pro stays on until ${day(e.endsAt)}.`;
-  if (e.trialEndsAt) return `Free trial ends ${day(e.trialEndsAt)}, then renews automatically.`;
+  if (e.status === 'past_due') return `Your last payment didn’t go through. Update your card to keep ${tierName}.`;
+  if (e.endsAt) return `Canceled. ${tierName} stays on until ${day(e.endsAt)}.`;
   if (e.renewsAt) return `Renews ${day(e.renewsAt)}`;
   return 'Active';
 }
 
 export default function Settings() {
-  const { user, isPro, entitlement, manageSubscription, restorePurchases, signOut } = useSession();
+  const { user, isPaid, tier, entitlement, manageSubscription, restorePurchases, signOut } = useSession();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,13 +150,16 @@ export default function Settings() {
 
       <View style={styles.card}>
         <Label>Plan</Label>
-        <Text style={styles.value}>
-          {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
-        </Text>
-        <Text style={styles.sub}>{planDetail(entitlement)}</Text>
-        {usage ? <Text style={styles.sub}>AI edits this month: {usage.used} of {usage.limit}</Text> : null}
+        <Text style={styles.value}>{isPaid ? `${tier.name} · ${priceOf(tier.id)} a month` : 'Free'}</Text>
+        <Text style={styles.sub}>{planDetail(entitlement, tier.name)}</Text>
+        {isPaid && usage ? (
+          <Text style={styles.sub}>
+            AI edits this month: {usage.used} of {usage.limit}. Up to {usage.concurrent} at the same time.
+          </Text>
+        ) : null}
       </View>
 
+      {!isPaid && <Button label="See paid plans" variant="secondary" onPress={() => router.push('/paywall')} />}
       {billing.canManage(entitlement) && (
         <Button
           label={opening ? 'Opening…' : 'Manage subscription'}

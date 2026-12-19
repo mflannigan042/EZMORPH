@@ -1,38 +1,38 @@
 # Android billing (Google Play through RevenueCat)
 
-Android buys Pro through Google Play Billing, run by RevenueCat. The web uses Stripe ([web-payments.md](web-payments.md)). Both end in the same Firestore document, `entitlements/{uid}`, because the AI Cloud Functions read it.
+Android buys Pro, Ultimate and Max (monthly, no free trial) through Google Play Billing, run by RevenueCat. The web uses Stripe ([web-payments.md](web-payments.md)). Both end in the same Firestore document, `entitlements/{uid}`, because the AI Cloud Functions read it.
 
 ## How it works
 
 | Piece | Where |
 | --- | --- |
-| App side | `src/lib/billing/index.ts` (RevenueCat SDK), `customerInfo.ts` (RevenueCat to `Entitlement`), `copy.ts` (paywall wording), `errors.ts` |
+| App side | `src/lib/billing/index.ts` (RevenueCat SDK), `customerInfo.ts` (RevenueCat to `Entitlement`), `copy.ts` (plans-screen wording), `errors.ts` |
 | Who the buyer is | RevenueCat's app user ID is the Firebase uid (`Purchases.configure({ appUserID })`, `Purchases.logIn(uid)` when the account changes) |
-| What unlocks Pro | The RevenueCat entitlement `pro`. The app never looks at product IDs; they only label the plan in Settings |
+| What unlocks a plan | Three RevenueCat entitlements: `pro`, `ultimate`, `max`. The plan is the highest active one (the Max product is attached to all three entitlements, Ultimate's to `ultimate` and `pro`, Pro's to `pro`). The app and the server never look at product IDs |
 | Server side | `functions/src/revenuecat.ts` (`revenuecatWebhook`, `syncPlayEntitlement`), pure rules and tests in `revenuecatRules.ts` |
-| Restore | Paywall and Settings call `billing.restore()` which is `Purchases.restorePurchases()`. It never charges |
+| Restore | The plans screen and Settings call `billing.restore()` which is `Purchases.restorePurchases()`. It never charges |
 | Cancel | Settings, Manage subscription opens RevenueCat's management link, else `https://play.google.com/store/account/subscriptions?package=com.ezmorph.app` |
 
-The app reads Pro from RevenueCat, so it unlocks the moment Google confirms the payment, even offline. After a purchase, a restore, or an app start with Pro on, it calls `syncPlayEntitlement`, which asks RevenueCat for the customer's current state and writes `entitlements/{uid}`. The `revenuecatWebhook` does the same on every renewal, cancellation, expiry and refund. Neither trusts what the app or the event says: both re-read RevenueCat, so a replayed or late event can't leave a wrong answer.
+The app reads the plan from RevenueCat, so it unlocks the moment Google confirms the payment, even offline. After a purchase, a restore, or an app start with Pro on, it calls `syncPlayEntitlement`, which asks RevenueCat for the customer's current state and writes `entitlements/{uid}`. The `revenuecatWebhook` does the same on every renewal, cancellation, expiry and refund. Neither trusts what the app or the event says: both re-read RevenueCat, so a replayed or late event can't leave a wrong answer.
 
-If a user has both a web (Stripe) and a Play subscription, each store can only switch off Pro that it granted itself (`shouldWriteEntitlement`). A lapsed Play plan does not cancel a live web plan, and the other way round.
+If a user has both a web (Stripe) and a Play subscription, each store can only switch off a plan that it granted itself (`shouldWriteEntitlement`). A lapsed Play plan does not cancel a live web plan, and the other way round.
 
 A purchase event for an account that was deleted is ignored (the function checks the Firebase user still exists), so a late renewal can't bring `entitlements/{uid}` back.
 
 ## Plans
 
-| Plan | Play product | RevenueCat package | Price |
-| --- | --- | --- | --- |
-| Monthly | subscription `ezmorph_monthly`, base plan `monthly`, with a free-trial offer of 3 days for new subscribers | `$rc_monthly` (Monthly) | $9.99 |
-| Yearly | subscription `ezmorph_yearly`, base plan `yearly` | `$rc_annual` (Annual) | $80 |
-| Lifetime | one-time in-app product `ezmorph_lifetime` | `$rc_lifetime` (Lifetime) | $150 |
+| Plan | Play product | RevenueCat entitlements it unlocks | RevenueCat package id | Price |
+| --- | --- | --- | --- | --- |
+| Pro | subscription `ezmorph_pro_monthly`, one monthly base plan | `pro` | `pro` | $39.99 |
+| Ultimate | subscription `ezmorph_ultimate_monthly`, one monthly base plan | `ultimate`, `pro` | `ultimate` | $59 |
+| Max | subscription `ezmorph_max_monthly`, one monthly base plan | `max`, `ultimate`, `pro` | `max` | $259 |
 
-Use these exact product IDs: the plan label in Settings is read from the start of the ID (`ezmorph_monthly`, `ezmorph_yearly`, `ezmorph_lifetime`). A different ID still unlocks Pro, it just shows no plan name.
+No free-trial offer, and no yearly or lifetime product. The package ids are **custom identifiers** (`pro`, `ultimate`, `max`), not the `$rc_monthly` kind: the app finds each plan's package by that exact id in the current offering (`packageFor` in `src/lib/billing/index.ts`). Product IDs are only a naming convention; access never depends on them.
 
 ## Owner steps (nothing here can be done from code)
 
-1. **Google Play Console.** Create the app `com.ezmorph.app`, upload a first build to a testing track, then create the three products above (Monetize, Subscriptions and In-app products). Add the 3-day free-trial offer on the Monthly base plan, for new subscribers only. Add your own Google account as a license tester.
-2. **RevenueCat.** Create a project, add the Android app (package `com.ezmorph.app`) and upload the Google Play service-account JSON (RevenueCat's guide: Project settings, Apps, Google Play). Import the three products, create the entitlement `pro` and attach all three products to it, create an offering named `default` marked Current with the three packages above.
+1. **Google Play Console.** Create the app `com.ezmorph.app`, upload a first build to a testing track, then create the three subscriptions above (Monetize, Subscriptions), each with one monthly base plan and **no** offers. Add your own Google account as a license tester. If you made the earlier Monthly, Yearly and Lifetime products, deactivate them.
+2. **RevenueCat.** Create a project, add the Android app (package `com.ezmorph.app`) and upload the Google Play service-account JSON (RevenueCat's guide: Project settings, Apps, Google Play). Import the three products, create the entitlements `pro`, `ultimate` and `max`, attach products to them as the table says (Max to all three, Ultimate to `ultimate` and `pro`, Pro to `pro`), and create an offering named `default` marked Current with three custom packages whose identifiers are exactly `pro`, `ultimate` and `max`.
 3. **Keys.**
    - RevenueCat, API keys: copy the **Android public SDK key** (`goog_…`). Set it as the build variable `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (an EAS environment variable, see `docs/ENV.template.md`). It is public by design.
    - RevenueCat, API keys: create a **secret API key** (v1) and save it as a Cloud Function secret: `firebase functions:secrets:set REVENUECAT_API_KEY`.
@@ -44,16 +44,17 @@ Use these exact product IDs: the plan label in Settings is read from the start o
 ## Testing
 
 - Install the build from the Play testing track on a phone signed in with a license-tester account. Test purchases are free, and Play renews a monthly test plan every 5 minutes.
-- Check each plan: buy, see Pro unlock, open Settings (plan name, renewal date, Manage subscription), then `entitlements/{uid}` in the Firestore console shows `source: "play_store"`.
-- Cancel in Play: the Settings line becomes "Canceled. Pro stays on until …", and after expiry the app returns to the paywall and `pro` is `false`.
-- Reinstall, sign in, tap Restore purchases: Pro comes back with no charge.
-- Free trial: the paywall shows the first-charge date three days out.
-- Refund a Lifetime or subscription purchase in Play Console: the webhook should switch Pro off.
+- Check each plan: buy, see the plan unlock, open Settings (plan name, renewal date, Manage subscription), then `entitlements/{uid}` in the Firestore console shows `source: "play_store"`.
+- Cancel in Play: the Settings line becomes "Canceled. Pro stays on until …" (with the plan's own name), and after expiry the account is on Free and `pro` is `false`.
+- Reinstall, sign in, tap Restore purchases: your plan comes back with no charge.
+- The plans screen shows today's date as the charge date and the date one month out as the renewal. There is no trial.
+- Refund a subscription purchase in Play Console: the webhook should move the account back to Free.
+- Buy Max, then check `entitlements/{uid}` says `plan: "max"` and that Max allows 8 AI edits at once (the function refuses the 9th with a "Your plan runs 8 AI edits at a time" message).
 
 ## Not done / known gaps
 
 - Nothing here has run against Google Play or RevenueCat yet. The code is type-checked and the pure rules are unit-tested (`functions/src/revenuecatRules.test.ts`, `src/lib/billing/customerInfo.test.ts`, `copy.test.ts`); the SDK calls were not run on a device.
-- The prices on the paywall are fixed US prices, not the store's localized ones (the launch market is US only).
+- The prices on the plans screen are fixed US prices, not the store's localized ones (the launch market is US only).
 - Deleting an account now also deletes the person's RevenueCat customer (`deleteRevenueCatCustomer` in `functions/src/revenuecat.ts`, called by `deleteAccount`; REST `DELETE /v1/subscribers/{uid}`, which RevenueCat queues; a 404 counts as done). It does **not** cancel a Play subscription (the app tells people to cancel in Play). If RevenueCat refuses or is down, the deletion stops with a try-again message before anything of ours is removed. `deleteAccount` now uses the `REVENUECAT_API_KEY` secret, so that secret must be set before deploying it. Not run against RevenueCat yet. Known narrow race: a RevenueCat event for that person arriving in the moments between the RevenueCat delete and the Firebase user delete could re-create an empty customer, because RevenueCat's read call creates customers that don't exist.
-- A trial can only be granted once per Google account by Play itself. The paywall says the trial is for first-time subscribers.
+- **Changing plan on Android is not built in the app.** Someone who already has a paid plan sees their plan and Manage subscription (Google Play), not the buy buttons, so a second subscription can't be started by mistake. Moving between three separate Play subscriptions needs a Play replacement purchase (RevenueCat `googleProductChangeInfo`), which is not implemented; until it is, a person cancels in Play and subscribes to the other plan when the paid period ends. Decide whether to build it before launch.
 - iPhone (release 2) uses the same code with `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and App Store products; none of that is set up.

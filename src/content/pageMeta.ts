@@ -13,7 +13,7 @@ export const SITE_META = {
 export const PAGE_META = {
   '/terms': {
     title: 'Terms of Service | EZMorph',
-    description: 'The rules for using EZMorph: Pro plans and the free trial, billing and refunds, AI edits, your photos and content, and how to contact us.',
+    description: 'The rules for using EZMorph: the Free, Pro, Ultimate and Max plans, billing and refunds, AI edits, your photos and content, and how to contact us.',
   },
   '/privacy': {
     title: 'Privacy Policy | EZMorph',
@@ -21,7 +21,7 @@ export const PAGE_META = {
   },
   '/support': {
     title: 'Help and Support | EZMorph',
-    description: 'Answers about canceling, the 3-day free trial, a purchase that isn\'t unlocked, refunds and deleting your account, plus how to email EZMorph.',
+    description: 'Answers about the plans, canceling, a purchase that isn\'t unlocked, refunds and deleting your account, plus how to email EZMorph.',
   },
   '/delete-account': {
     title: 'Delete Your Account | EZMorph',

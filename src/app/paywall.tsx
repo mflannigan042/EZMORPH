@@ -1,69 +1,99 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { LegalLinks } from '@/components/legal';
-import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
-import { Colors, Radius, Spacing, Type } from '@/constants/theme';
-import { track } from '@/lib/analytics';
-import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
-import { PERKS, firstCharge, termsFor, type PaywallPlatform } from '@/lib/billing/copy';
-import { reportError } from '@/lib/monitoring';
-import { isOffline, offlineMessage } from '@/lib/network';
-import { useSession } from '@/lib/session';
-import { useReducedMotion } from '@/lib/useReducedMotion';
+import { LegalLinks } from "@/components/legal";
+import { Button, PreviewNote, Screen, Wordmark } from "@/components/ui";
+import { PLAN_IDS, TIERS, formatPrice, priceOf } from "@/constants/plans";
+import { Colors, Radius, Spacing, Type } from "@/constants/theme";
+import { track } from "@/lib/analytics";
+import { billing, billingErrorMessage, type PlanId } from "@/lib/billing";
+import {
+  firstCharge,
+  formatDate,
+  manageNote,
+  termsFor,
+  type PaywallPlatform,
+} from "@/lib/billing/copy";
+import { reportError } from "@/lib/monitoring";
+import { isOffline, offlineMessage } from "@/lib/network";
+import { useSession } from "@/lib/session";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
-const IS_WEB = Platform.OS === 'web';
-const PLATFORM: PaywallPlatform = IS_WEB ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android';
+const IS_WEB = Platform.OS === "web";
+const PLATFORM: PaywallPlatform = IS_WEB
+  ? "web"
+  : Platform.OS === "ios"
+    ? "ios"
+    : "android";
 
 /**
- * Plans and prices from the PRD. On web they match the Stripe prices
- * (lookup keys ezmorph_monthly, ezmorph_yearly, ezmorph_lifetime) and the
- * Google Play products with the same IDs. The launch market is US only, so the
- * prices are fixed here.
+ * The plans screen. Free needs no purchase; the three paid plans are monthly subscriptions with no trial.
+ * Names, prices and limits come from `src/constants/plans.ts`. On web the prices are Stripe prices with the
+ * lookup keys ezmorph_pro_monthly, ezmorph_ultimate_monthly and ezmorph_max_monthly; on Android they are Google
+ * Play products of the same names behind RevenueCat packages called pro, ultimate and max. The launch market is
+ * US only, so the prices are fixed in the app.
+ *
+ * The route is still /paywall because Stripe Checkout returns people to it.
  */
-type PlanRow = { id: PlanId; name: string; price: string; note: string; badge: string };
-
-const PLANS: readonly PlanRow[] = [
-  { id: 'monthly', name: 'Monthly', price: '$9.99 / month', note: 'Free for 3 days, then $9.99 every month', badge: '3-day free trial' },
-  { id: 'yearly', name: 'Yearly', price: '$80 / year', note: 'Works out to $6.67 a month', badge: 'Save 33%' },
-  { id: 'lifetime', name: 'Lifetime', price: '$150 once', note: 'Pay once, no subscription', badge: 'Best value' },
-];
-
 export default function Paywall() {
-  const [plan, setPlan] = useState<PlanId>('monthly');
+  const [plan, setPlan] = useState<PlanId>("pro");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const [restoring, setRestoring] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const { purchase, restorePurchases, signOut } = useSession();
+  const {
+    purchase,
+    restorePurchases,
+    manageSubscription,
+    signOut,
+    entitlement,
+    tier,
+    isPaid,
+  } = useSession();
   const router = useRouter();
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
-  const confirming = checkout === 'success';
+  const confirming = checkout === "success";
   const slow = useSlowFlag(confirming, 20_000);
 
   // Counts the plans screen being shown, not the "confirming your purchase" screen after checkout.
   useEffect(() => {
-    if (!confirming) track('paywall_view');
+    if (!confirming) track("paywall_view");
   }, [confirming]);
+
+  // Back from Stripe Checkout: the webhook turns the plan on within a few seconds, then the editor opens.
+  useEffect(() => {
+    if (confirming && isPaid) router.replace("/editor");
+  }, [confirming, isPaid, router]);
+
+  /** Leaves the plans screen: back where the person came from, or the editor when this was the first screen. */
+  const leave = () =>
+    router.canGoBack() ? router.back() : router.replace("/editor");
 
   const buy = async () => {
     setError(null);
     if (isOffline()) {
-      setError(offlineMessage('purchase'));
+      setError(offlineMessage("purchase"));
       return;
     }
     setBusy(true);
-    track('checkout_start', { plan });
+    track("checkout_start", { plan });
     try {
       const result = await purchase(plan);
       // On web the browser is now leaving for Stripe Checkout; keep the button busy.
-      if (result === 'unlocked') router.replace('/editor');
+      if (result === "unlocked") router.replace("/editor");
       // The user closed the store's sheet. Nothing was charged and nothing went wrong.
-      if (result === 'canceled') setBusy(false);
+      if (result === "canceled") setBusy(false);
     } catch (err) {
-      reportError(err, 'billing', { step: 'purchase' });
+      reportError(err, "billing", { step: "purchase" });
       setError(billingErrorMessage(err));
       setBusy(false);
     }
@@ -73,18 +103,22 @@ export default function Paywall() {
     setError(null);
     setNotice(null);
     if (isOffline()) {
-      setError(offlineMessage('restore'));
+      setError(offlineMessage("restore"));
       return;
     }
     setRestoring(true);
     try {
       const result = await restorePurchases();
-      // When Pro is found the session guard moves on to the editor by itself.
-      if (result === 'none')
-        setNotice('No purchase found on this account. If you paid with another account, sign out and sign in with that one.');
+      if (result === "restored") router.replace("/editor");
+      else
+        setNotice(
+          "No purchase found on this account. If you paid with another account, sign out and sign in with that one.",
+        );
     } catch (err) {
-      reportError(err, 'billing', { step: 'restore' });
-      setError('Couldn’t check your purchases. Check your connection and try again.');
+      reportError(err, "billing", { step: "restore" });
+      setError(
+        "Couldn’t check your purchases. Check your connection and try again.",
+      );
     } finally {
       setRestoring(false);
     }
@@ -94,68 +128,135 @@ export default function Paywall() {
 
   const cta = busy
     ? IS_WEB
-      ? 'Opening secure checkout…'
-      : 'Opening the store…'
-    : plan === 'monthly'
-      ? 'Start 3-day free trial'
-      : plan === 'yearly'
-        ? 'Get Yearly'
-        : 'Get Lifetime';
+      ? "Opening secure checkout…"
+      : "Opening the store…"
+    : `Get ${TIERS[plan].name} for ${priceOf(plan)}/month`;
+
+  const manageFailed = () =>
+    setError("Couldn’t open your subscription. Please try again.");
+  const manage = () =>
+    manageSubscription().catch((err) => {
+      reportError(err, "billing", { step: "manage" });
+      manageFailed();
+    });
 
   if (confirming) {
-    // Back from Stripe Checkout. The webhook unlocks Pro within a few seconds,
-    // and the session guard then moves the user on to the editor.
+    // Back from Stripe Checkout. The webhook turns the plan on within a few seconds, and the effect above
+    // then opens the editor.
     return (
       <Screen style={styles.confirm}>
         <Wordmark />
-        <ActivityIndicator color={Colors.emberHot} size="large" animating={!reduceMotion} hidesWhenStopped={false} />
+        <ActivityIndicator
+          color={Colors.emberHot}
+          size="large"
+          animating={!reduceMotion}
+          hidesWhenStopped={false}
+        />
         <Text style={styles.title}>Confirming your purchase…</Text>
         <Text style={styles.confirmNote}>
           {slow
-            ? 'This is taking longer than usual. Your payment is safe; reload this page in a minute. If Pro still isn’t unlocked, contact support.'
-            : 'This only takes a few seconds.'}
+            ? "This is taking longer than usual. Your payment is safe; reload this page in a minute. If your plan still isn’t on, contact support."
+            : "This only takes a few seconds."}
         </Text>
-        {slow && <Button label="Back to plans" variant="ghost" onPress={() => router.replace('/paywall')} />}
+        {slow && (
+          <Button
+            label="Back to plans"
+            variant="ghost"
+            onPress={() => router.replace("/paywall")}
+          />
+        )}
       </Screen>
     );
   }
 
+  // Already on a paid plan: show it and where to change it. A second purchase would double-bill.
+  if (isPaid) {
+    const note = manageNote(entitlement, PLATFORM);
+    const when = entitlement.endsAt
+      ? `Ends ${formatDate(new Date(entitlement.endsAt))}. It won’t renew.`
+      : entitlement.renewsAt
+        ? `Renews ${formatDate(new Date(entitlement.renewsAt))}.`
+        : null;
+    return (
+      <Screen scroll style={styles.wrap}>
+        <Wordmark />
+        <Text style={styles.title}>Your plan</Text>
+        <View style={[styles.plan, styles.planOn]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.planName}>{tier.name}</Text>
+            <Text style={styles.planNote}>{tier.tagline}</Text>
+            {when && <Text style={styles.planNote}>{when}</Text>}
+          </View>
+          <Text style={styles.price}>{priceOf(tier.id)} / month</Text>
+        </View>
+        <View style={styles.perks}>
+          {tier.perks.map((p) => (
+            <Text key={p} style={styles.perk}>
+              <Text style={{ color: Colors.emberHot }}>{"✓  "}</Text>
+              {p}
+            </Text>
+          ))}
+        </View>
+        <Text style={styles.info}>
+          {note ??
+            "To upgrade, downgrade or cancel, open Manage subscription. Changes take effect on the store’s schedule."}
+        </Text>
+        {error && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        {billing.canManage(entitlement) && (
+          <Button label="Manage subscription" onPress={manage} />
+        )}
+        <Button label="Back to editing" variant="ghost" onPress={leave} />
+      </Screen>
+    );
+  }
+
+  const chosen = TIERS[plan];
   return (
     <Screen scroll style={styles.wrap}>
       <Wordmark />
-      <Text style={styles.title}>Unlock EZMorph Pro</Text>
-      <View style={styles.perks}>
-        {PERKS.map((p) => (
-          <Text key={p} style={styles.perk}>
-            <Text style={{ color: Colors.emberHot }}>{'✓  '}</Text>
-            {p}
-          </Text>
-        ))}
-      </View>
+      <Text style={styles.title}>Choose your plan</Text>
+      <Text style={styles.info}>
+        You’re on Free: every editing tool, plus batch resize and convert. A
+        paid plan adds the AI tools.
+      </Text>
 
       <View style={styles.plans} accessibilityRole="radiogroup">
-        {PLANS.map((p) => {
-          const on = p.id === plan;
+        {PLAN_IDS.map((id) => {
+          const t = TIERS[id];
+          const on = id === plan;
           return (
             <Pressable
-              key={p.id}
+              key={id}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               aria-checked={on}
               disabled={busy}
-              onPress={() => setPlan(p.id)}
-              style={[styles.plan, on && styles.planOn]}>
+              onPress={() => setPlan(id)}
+              style={[styles.plan, on && styles.planOn]}
+            >
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.planName}>{p.name}</Text>
-                <Text style={styles.planNote}>{p.note}</Text>
+                <Text style={styles.planName}>{t.name}</Text>
+                <Text style={styles.planNote}>{t.tagline}</Text>
               </View>
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Text style={styles.badge}>{p.badge}</Text>
-                <Text style={styles.price}>{p.price}</Text>
-              </View>
+              <Text style={styles.price}>
+                {formatPrice(t.priceCents)} / month
+              </Text>
             </Pressable>
           );
         })}
+      </View>
+
+      <View style={styles.perks}>
+        {chosen.perks.map((p) => (
+          <Text key={p} style={styles.perk}>
+            <Text style={{ color: Colors.emberHot }}>{"✓  "}</Text>
+            {p}
+          </Text>
+        ))}
       </View>
 
       <View style={styles.charge}>
@@ -164,8 +265,10 @@ export default function Paywall() {
       </View>
 
       {notice && !error && <Text style={styles.info}>{notice}</Text>}
-      {checkout === 'canceled' && !error && !notice && (
-        <Text style={styles.info}>Checkout canceled. You haven’t been charged.</Text>
+      {checkout === "canceled" && !error && !notice && (
+        <Text style={styles.info}>
+          Checkout canceled. You haven’t been charged.
+        </Text>
       )}
       {error && (
         <Text style={styles.error} accessibilityRole="alert">
@@ -174,27 +277,38 @@ export default function Paywall() {
       )}
       <Button label={cta} onPress={buy} disabled={busy} />
       <Text style={styles.terms}>{termsFor(plan, PLATFORM)}</Text>
+      <Button
+        label="Continue with Free"
+        variant="ghost"
+        onPress={leave}
+        disabled={busy}
+      />
       <View style={styles.links}>
         {!IS_WEB && (
           <Button
-            label={restoring ? 'Checking…' : 'Restore purchases'}
+            label={restoring ? "Checking…" : "Restore purchases"}
             variant="ghost"
             onPress={restore}
             disabled={busy || restoring}
           />
         )}
         <Button label="Sign out" variant="ghost" onPress={signOut} />
-        <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
+        <Button
+          label="Delete account"
+          variant="ghost"
+          onPress={() => router.push("/delete-account")}
+        />
       </View>
       <LegalLinks />
       {billing.isPreview ? (
         <PreviewNote>
-          Preview build: payments aren&apos;t connected to RevenueCat yet, so every option unlocks Pro without charging.
+          Preview build: payments aren&apos;t connected to RevenueCat yet, so
+          every plan unlocks without charging.
         </PreviewNote>
       ) : IS_WEB ? (
         <PreviewNote>
-          Test mode: checkout runs in Stripe&apos;s sandbox. Pay with card 4242 4242 4242 4242, any future date and any
-          CVC. No real money moves.
+          Test mode: checkout runs in Stripe&apos;s sandbox. Pay with card 4242
+          4242 4242 4242, any future date and any CVC. No real money moves.
         </PreviewNote>
       ) : null}
     </Screen>
@@ -214,17 +328,22 @@ function useSlowFlag(active: boolean, afterMs: number): boolean {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.lg },
-  confirm: { gap: Spacing.lg, alignItems: 'center', justifyContent: 'center' },
-  confirmNote: { ...Type.body, color: Colors.muted, textAlign: 'center', maxWidth: 420 },
-  info: { ...Type.small, color: Colors.muted, textAlign: 'center' },
-  error: { ...Type.small, color: Colors.danger, textAlign: 'center' },
+  confirm: { gap: Spacing.lg, alignItems: "center", justifyContent: "center" },
+  confirmNote: {
+    ...Type.body,
+    color: Colors.muted,
+    textAlign: "center",
+    maxWidth: 420,
+  },
+  info: { ...Type.small, color: Colors.muted, textAlign: "center" },
+  error: { ...Type.small, color: Colors.danger, textAlign: "center" },
   title: { ...Type.hero, color: Colors.cream, marginTop: Spacing.lg },
   perks: { gap: Spacing.sm },
   perk: { ...Type.body, color: Colors.cream },
   plans: { gap: Spacing.md, marginTop: Spacing.sm },
   plan: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.md,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
@@ -232,22 +351,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
-  planOn: { borderColor: Colors.emberHot, backgroundColor: Colors.planSelected },
-  planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
-  planNote: { color: Colors.muted, fontSize: 13 },
-  badge: {
-    color: Colors.onEmber,
-    backgroundColor: Colors.ember,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
+  planOn: {
+    borderColor: Colors.emberHot,
+    backgroundColor: Colors.planSelected,
   },
-  price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  planName: { color: Colors.cream, fontSize: 17, fontWeight: "700" },
+  planNote: { color: Colors.muted, fontSize: 13 },
+  price: {
+    color: Colors.cream,
+    fontSize: 16,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
   charge: {
     gap: Spacing.xs,
     padding: Spacing.md,
@@ -256,8 +371,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
-  chargeHead: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  chargeHead: { color: Colors.cream, fontSize: 15, fontWeight: "700" },
   chargeDetail: { ...Type.small, color: Colors.muted, lineHeight: 18 },
-  terms: { ...Type.small, color: Colors.muted, textAlign: 'center', lineHeight: 18 },
-  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
+  terms: {
+    ...Type.small,
+    color: Colors.muted,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  links: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap" },
 });

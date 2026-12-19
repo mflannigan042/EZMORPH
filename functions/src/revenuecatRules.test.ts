@@ -3,7 +3,6 @@ import { test } from 'node:test';
 
 import {
   entitlementFromSubscriber,
-  planFromProductId,
   revenueCatDeleteOutcome,
   shouldWriteEntitlement,
   uidsFromEvent,
@@ -15,19 +14,20 @@ const PAST = '2026-12-01T00:00:00Z';
 const FUTURE = '2027-01-18T00:00:00Z';
 const FUTURE_MS = Date.parse(FUTURE);
 
-/** A subscriber with the `pro` entitlement on one product. */
+/** A subscriber holding one plan's entitlement (pro, ultimate or max) on one product. */
 function subscriber(
   product: string,
   entitlement: { expires_date: string | null; grace_period_expires_date?: string | null },
   subscription?: Partial<NonNullable<RcSubscriber['subscriptions']>[string]>,
+  plan: string = 'pro',
 ): RcSubscriber {
   return {
-    entitlements: { pro: { product_identifier: product, ...entitlement } },
+    entitlements: { [plan]: { product_identifier: product, ...entitlement } },
     subscriptions: subscription ? { [product]: { expires_date: entitlement.expires_date, ...subscription } } : {},
   };
 }
 
-test('no purchases means no Pro', () => {
+test('no purchases means no plan', () => {
   for (const s of [undefined, null, {}, { entitlements: {} }]) {
     const e = entitlementFromSubscriber(s, NOW);
     assert.equal(e.pro, false);
@@ -35,59 +35,86 @@ test('no purchases means no Pro', () => {
   }
 });
 
-test('only the pro entitlement counts, whatever its product is called', () => {
-  const s: RcSubscriber = { entitlements: { other: { product_identifier: 'ezmorph_monthly', expires_date: FUTURE } } };
+test('only the plan entitlements count, whatever the product is called', () => {
+  const s: RcSubscriber = { entitlements: { other: { product_identifier: 'ezmorph_pro_monthly', expires_date: FUTURE } } };
   assert.equal(entitlementFromSubscriber(s, NOW).pro, false);
   assert.equal(entitlementFromSubscriber(subscriber('anything_at_all', { expires_date: FUTURE }), NOW).pro, true);
 });
 
-test('an active monthly subscription gives Pro and renews at its end date', () => {
+test('the plan is the entitlement, so each plan reads back as itself', () => {
+  for (const plan of ['pro', 'ultimate', 'max'] as const) {
+    const e = entitlementFromSubscriber(subscriber('whatever', { expires_date: FUTURE }, { store: 'play_store' }, plan), NOW);
+    assert.equal(e.pro, true);
+    assert.equal(e.plan, plan);
+  }
+});
+
+test('when several are active (Max also unlocks the lower ones) the highest wins', () => {
+  const s: RcSubscriber = {
+    entitlements: {
+      pro: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
+      ultimate: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
+      max: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
+    },
+  };
+  assert.equal(entitlementFromSubscriber(s, NOW).plan, 'max');
+  assert.equal(entitlementFromSubscriber({ entitlements: { pro: s.entitlements!.pro, ultimate: s.entitlements!.ultimate } }, NOW).plan, 'ultimate');
+});
+
+test('an expired higher plan does not hide a live lower one', () => {
+  const s: RcSubscriber = {
+    entitlements: {
+      max: { product_identifier: 'a', expires_date: PAST },
+      pro: { product_identifier: 'b', expires_date: FUTURE },
+    },
+  };
+  assert.equal(entitlementFromSubscriber(s, NOW).plan, 'pro');
+});
+
+test('an active subscription renews at its end date', () => {
   const e = entitlementFromSubscriber(
-    subscriber('ezmorph_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', period_type: 'normal' }),
+    subscriber('ezmorph_pro_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', period_type: 'normal' }),
     NOW,
   );
   assert.equal(e.pro, true);
-  assert.equal(e.plan, 'monthly');
+  assert.equal(e.plan, 'pro');
   assert.equal(e.status, 'active');
   assert.equal(e.source, 'play_store');
   assert.equal(e.renewsAt, FUTURE_MS);
   assert.equal(e.endsAt, null);
-  assert.equal(e.trialEndsAt, null);
 });
 
-test('a free trial is trialing and reports when it ends', () => {
+test('there is no trial: a store trial period reads as a normal active subscription', () => {
   const e = entitlementFromSubscriber(
-    subscriber('ezmorph_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', period_type: 'trial' }),
+    subscriber('ezmorph_pro_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', period_type: 'trial' }),
+    NOW,
+  );
+  assert.equal(e.status, 'active');
+  assert.equal('trialEndsAt' in e, false);
+});
+
+test('a canceled subscription keeps its plan until it ends and shows an end date instead of a renewal', () => {
+  const e = entitlementFromSubscriber(
+    subscriber('ezmorph_ultimate_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', unsubscribe_detected_at: PAST }, 'ultimate'),
     NOW,
   );
   assert.equal(e.pro, true);
-  assert.equal(e.status, 'trialing');
-  assert.equal(e.trialEndsAt, FUTURE_MS);
-  assert.equal(e.renewsAt, FUTURE_MS);
-});
-
-test('a canceled subscription keeps Pro until it ends and shows an end date instead of a renewal', () => {
-  const e = entitlementFromSubscriber(
-    subscriber('ezmorph_yearly:yearly', { expires_date: FUTURE }, { store: 'play_store', unsubscribe_detected_at: PAST }),
-    NOW,
-  );
-  assert.equal(e.pro, true);
-  assert.equal(e.plan, 'yearly');
+  assert.equal(e.plan, 'ultimate');
   assert.equal(e.endsAt, FUTURE_MS);
   assert.equal(e.renewsAt, null);
 });
 
-test('an expired subscription gives no Pro', () => {
-  const e = entitlementFromSubscriber(subscriber('ezmorph_monthly:monthly', { expires_date: PAST }), NOW);
+test('an expired subscription gives no plan', () => {
+  const e = entitlementFromSubscriber(subscriber('ezmorph_pro_monthly:monthly', { expires_date: PAST }), NOW);
   assert.equal(e.pro, false);
   assert.equal(e.plan, null);
   assert.equal(e.endsAt, null);
 });
 
-test('Google’s grace period after a failed renewal keeps Pro and reads as past_due', () => {
+test('Google’s grace period after a failed renewal keeps the plan and reads as past_due', () => {
   const e = entitlementFromSubscriber(
     subscriber(
-      'ezmorph_monthly:monthly',
+      'ezmorph_pro_monthly:monthly',
       { expires_date: PAST, grace_period_expires_date: FUTURE },
       { store: 'play_store', billing_issues_detected_at: PAST },
     ),
@@ -99,48 +126,34 @@ test('Google’s grace period after a failed renewal keeps Pro and reads as past
 
 test('a billing issue inside the paid period reads as past_due', () => {
   const e = entitlementFromSubscriber(
-    subscriber('ezmorph_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', billing_issues_detected_at: PAST }),
+    subscriber('ezmorph_pro_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', billing_issues_detected_at: PAST }),
     NOW,
   );
   assert.equal(e.pro, true);
   assert.equal(e.status, 'past_due');
 });
 
-test('Lifetime has no expiry and never renews', () => {
-  const e = entitlementFromSubscriber(subscriber('ezmorph_lifetime', { expires_date: null }), NOW);
+test('a grant with no expiry (a promotional entitlement) is active with no dates', () => {
+  const e = entitlementFromSubscriber(subscriber('promo', { expires_date: null }), NOW);
   assert.equal(e.pro, true);
-  assert.equal(e.plan, 'lifetime');
-  assert.equal(e.status, 'lifetime');
+  assert.equal(e.plan, 'pro');
+  assert.equal(e.status, 'active');
   assert.equal(e.renewsAt, null);
   assert.equal(e.endsAt, null);
 });
 
-test('an unknown product still gives Pro, with no plan label', () => {
-  const e = entitlementFromSubscriber(subscriber('mystery', { expires_date: FUTURE }, { store: 'play_store' }), NOW);
-  assert.equal(e.pro, true);
-  assert.equal(e.plan, null);
-});
-
 test('an App Store purchase is labelled app_store; anything else is labelled play_store', () => {
   assert.equal(
-    entitlementFromSubscriber(subscriber('ezmorph_monthly', { expires_date: FUTURE }, { store: 'app_store' }), NOW).source,
+    entitlementFromSubscriber(subscriber('ezmorph_pro_monthly', { expires_date: FUTURE }, { store: 'app_store' }), NOW).source,
     'app_store',
   );
   assert.equal(
-    entitlementFromSubscriber(subscriber('ezmorph_monthly', { expires_date: FUTURE }, { store: 'promotional' }), NOW).source,
+    entitlementFromSubscriber(subscriber('ezmorph_pro_monthly', { expires_date: FUTURE }, { store: 'promotional' }), NOW).source,
     'play_store',
   );
 });
 
-test('plans are read from the start of the product ID', () => {
-  assert.equal(planFromProductId('ezmorph_monthly'), 'monthly');
-  assert.equal(planFromProductId('ezmorph_yearly:yearly-base'), 'yearly');
-  assert.equal(planFromProductId('EZMORPH_LIFETIME'), 'lifetime');
-  assert.equal(planFromProductId('other_monthly'), null);
-  assert.equal(planFromProductId(null), null);
-});
-
-test('a store that finds no Pro cannot switch off Pro another store granted', () => {
+test('a store that finds no plan cannot switch off a plan another store granted', () => {
   const off = { pro: false, source: 'play_store' as const };
   assert.equal(shouldWriteEntitlement({ pro: true, source: 'stripe' }, off), false);
   assert.equal(shouldWriteEntitlement({ pro: true, source: 'play_store' }, off), true);
@@ -149,7 +162,7 @@ test('a store that finds no Pro cannot switch off Pro another store granted', ()
   assert.equal(shouldWriteEntitlement({ pro: true, source: 'play_store' }, { pro: false, source: 'stripe' }), false);
 });
 
-test('a store that grants Pro always writes', () => {
+test('a store that grants a plan always writes', () => {
   assert.equal(shouldWriteEntitlement({ pro: true, source: 'stripe' }, { pro: true, source: 'play_store' }), true);
   assert.equal(shouldWriteEntitlement(null, { pro: true, source: 'play_store' }), true);
 });

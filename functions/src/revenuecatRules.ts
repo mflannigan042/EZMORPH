@@ -1,17 +1,19 @@
-import { PRICE_LOOKUP_KEYS, type PlanId } from './plans.js';
+import { type PlanId } from './plans.js';
 
 /**
  * Pure rules for turning a RevenueCat subscriber into the `entitlements/{uid}` document, and for
  * deciding which store may overwrite which. No Firebase or network code lives here so it can be
  * unit-tested. The Cloud Functions in `revenuecat.ts` do the reading and writing.
  *
- * Access is decided by the RevenueCat entitlement named `pro`, never by product ID. Product IDs are
- * only used to label the plan in Settings.
+ * Access is decided by RevenueCat entitlements, never by product ID. There is one entitlement per paid plan
+ * (`pro`, `ultimate`, `max`); the Max product unlocks all three and the Ultimate product unlocks `ultimate`
+ * and `pro`, so the person's plan is the highest entitlement that is active. Product IDs are never read.
  */
 
-export const PRO_ENTITLEMENT = 'pro';
+/** RevenueCat entitlement identifiers, highest plan first. They are the same words as the plan names. */
+export const PLAN_ENTITLEMENTS: readonly PlanId[] = ['max', 'ultimate', 'pro'];
 
-/** Where a Pro purchase was made. Written into `entitlements/{uid}.source`. */
+/** Where a paid plan was bought. Written into `entitlements/{uid}.source`. */
 export type EntitlementSource = 'stripe' | 'play_store' | 'app_store';
 
 /** The fields of RevenueCat's REST API v1 `GET /subscribers/{id}` response that we read. */
@@ -44,7 +46,6 @@ export type PlayEntitlement = {
   source: EntitlementSource;
   renewsAt: number | null;
   endsAt: number | null;
-  trialEndsAt: number | null;
   subscriptionId: string | null;
 };
 
@@ -54,80 +55,69 @@ function time(value: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-/**
- * Labels a plan from a store product ID. Play reports subscriptions as `<subscription id>:<base plan id>`,
- * so only the start of the ID is compared with the plan keys (`ezmorph_monthly`, `ezmorph_yearly`, `ezmorph_lifetime`).
- * Returns null for an ID we don't know; that never affects access.
- */
-export function planFromProductId(productId: string | null | undefined): PlanId | null {
-  if (!productId) return null;
-  const id = productId.toLowerCase();
-  const match = (Object.keys(PRICE_LOOKUP_KEYS) as PlanId[]).find((plan) => id.startsWith(PRICE_LOOKUP_KEYS[plan]));
-  return match ?? null;
-}
-
-const NO_PRO = (source: EntitlementSource): PlayEntitlement => ({
+const NO_PLAN = (source: EntitlementSource): PlayEntitlement => ({
   pro: false,
   plan: null,
   status: null,
   source,
   renewsAt: null,
   endsAt: null,
-  trialEndsAt: null,
   subscriptionId: null,
 });
 
-/**
- * Works out the user's access from RevenueCat's view of them. The entitlement list also holds expired
- * entitlements, so the dates are checked here. An entitlement with no expiry date is a one-time
- * purchase (Lifetime). Pro stays on during Google's grace period after a failed renewal.
- */
-export function entitlementFromSubscriber(subscriber: RcSubscriber | null | undefined, now: number): PlayEntitlement {
-  const ent = subscriber?.entitlements?.[PRO_ENTITLEMENT];
-  const sub = ent ? subscriber?.subscriptions?.[ent.product_identifier] : undefined;
-  // Apple purchases are for release 2; everything else RevenueCat reports (Play, promotional grants) is shown as Play.
-  const source: EntitlementSource = sub?.store === 'app_store' ? 'app_store' : 'play_store';
-  if (!ent) return NO_PRO(source);
+type RcEntitlement = NonNullable<RcSubscriber['entitlements']>[string];
 
+/** An entitlement is on until its expiry date, or during Google's grace period after a failed renewal. */
+function isActive(ent: RcEntitlement, now: number): boolean {
   const expires = time(ent.expires_date);
   const grace = time(ent.grace_period_expires_date);
-  const active = ent.expires_date === null || (expires !== null && expires > now) || (grace !== null && grace > now);
-  if (!active) return NO_PRO(source);
+  return ent.expires_date === null || (expires !== null && expires > now) || (grace !== null && grace > now);
+}
 
-  const plan = planFromProductId(ent.product_identifier);
+/**
+ * Works out the user's plan from RevenueCat's view of them. The entitlement list also holds expired
+ * entitlements, so the dates are checked here. The plan is the highest active entitlement. `pro` in the
+ * result means "has a paid plan" (the field keeps its old name); `plan` says which. An entitlement with
+ * no expiry date (a promotional grant from the RevenueCat dashboard) is treated as active with no dates.
+ */
+export function entitlementFromSubscriber(subscriber: RcSubscriber | null | undefined, now: number): PlayEntitlement {
+  const owned = PLAN_ENTITLEMENTS.flatMap((plan) => {
+    const ent = subscriber?.entitlements?.[plan];
+    return ent ? [{ plan, ent }] : [];
+  });
+  const sourceOf = (ent: RcEntitlement): EntitlementSource =>
+    // Apple purchases are for release 2; everything else RevenueCat reports (Play, promotional grants) is shown as Play.
+    subscriber?.subscriptions?.[ent.product_identifier]?.store === 'app_store' ? 'app_store' : 'play_store';
+
+  const current = owned.find(({ ent }) => isActive(ent, now));
+  if (!current) return NO_PLAN(owned[0] ? sourceOf(owned[0].ent) : 'play_store');
+
+  const { plan, ent } = current;
+  const sub = subscriber?.subscriptions?.[ent.product_identifier];
+  const source = sourceOf(ent);
   if (ent.expires_date === null) {
-    return {
-      pro: true,
-      plan: plan ?? 'lifetime',
-      status: 'lifetime',
-      source,
-      renewsAt: null,
-      endsAt: null,
-      trialEndsAt: null,
-      subscriptionId: ent.product_identifier,
-    };
+    return { pro: true, plan, status: 'active', source, renewsAt: null, endsAt: null, subscriptionId: ent.product_identifier };
   }
 
+  const expires = time(ent.expires_date);
   const stopped = Boolean(sub?.unsubscribe_detected_at);
-  const trial = sub?.period_type === 'trial';
   const billingIssue = Boolean(sub?.billing_issues_detected_at);
   return {
     pro: true,
     plan,
-    status: billingIssue ? 'past_due' : trial ? 'trialing' : 'active',
+    status: billingIssue ? 'past_due' : 'active',
     source,
     renewsAt: stopped ? null : expires,
     endsAt: stopped ? expires : null,
-    trialEndsAt: trial ? expires : null,
     subscriptionId: ent.product_identifier,
   };
 }
 
 /**
  * Decides whether a store's result may replace what is already in `entitlements/{uid}`.
- * A store that finds no Pro may only take back Pro that it granted itself: a lapsed Play
+ * A store that finds no paid plan may only take back a plan that it granted itself: a lapsed Play
  * subscription must not switch off a live web subscription, and the other way round.
- * A result that grants Pro always replaces the old document.
+ * A result that grants a plan always replaces the old document.
  */
 export function shouldWriteEntitlement(
   existing: { pro?: unknown; source?: unknown } | null | undefined,

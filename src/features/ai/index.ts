@@ -8,11 +8,12 @@ export { closestAspect } from './aspect';
 export type AiEditOp = 'expand' | 'background' | 'remove' | 'cutout';
 /** Every tool in the AI tab. `upscale` runs on Vertex AI through `upscaleImage`. */
 export type AiOp = AiEditOp | 'upscale';
-export type AiUsage = { used: number; limit: number };
+/** `limit` and `concurrent` are 0 on Free, where the AI tools are locked. */
+export type AiUsage = { used: number; limit: number; concurrent: number };
 
 const NOT_DEPLOYED = 'AI tools aren’t available yet. Please try again later.';
 
-/** This month's AI edits used and allowed. */
+/** This month's AI edits used and allowed, and how many may run at once. */
 export function getAiUsage(): Promise<AiUsage> {
   return callFunction<AiUsage>('getAiUsage', {}, NOT_DEPLOYED);
 }

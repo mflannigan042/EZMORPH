@@ -67,7 +67,7 @@ export default function DeleteAccount() {
   }
 
   const webSubscription =
-    entitlement.source === 'stripe' && entitlement.pro && entitlement.plan !== 'lifetime' && !entitlement.endsAt;
+    entitlement.source === 'stripe' && entitlement.pro && !entitlement.endsAt;
 
   return (
     <Screen scroll style={styles.wrap}>
@@ -105,9 +105,6 @@ export default function DeleteAccount() {
             <Bullet>Your sign-in, plan and AI usage records are deleted.</Bullet>
             {webSubscription ? (
               <Bullet>Your website subscription is canceled right away, with no further charges.</Bullet>
-            ) : null}
-            {entitlement.plan === 'lifetime' ? (
-              <Bullet>Your Lifetime purchase stays with this account and is lost when it is deleted.</Bullet>
             ) : null}
             <Bullet>
               Subscriptions bought through the App Store or Google Play are not canceled by this. Cancel them in your
