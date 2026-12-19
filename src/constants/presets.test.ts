@@ -62,6 +62,27 @@ test('a safe-zone note needs a source to back it', () => {
   }
 });
 
+test('a file-type note and a file-size limit only appear on sizes with a help page behind them', () => {
+  for (const p of ALL_SIZES.filter((x) => x.formatNote)) {
+    assert.ok(p.source?.startsWith('https://'), p.id);
+    assert.ok((p.formatNote ?? '').length > 20 && (p.formatNote ?? '').endsWith('.'), p.id);
+  }
+  for (const p of ALL_SIZES.filter((x) => x.maxKB)) {
+    assert.ok(p.checked, `${p.id} has a file-size limit but no check date`);
+  }
+});
+
+test('sizes compared on 19 December 2026 are still in the picker and keep their ids', () => {
+  const byId = new Map(ALL_SIZES.map((p) => [p.id, p]));
+  for (const id of ['ig-grid', 'twitch-banner', 'amazon', 'etsy', 'etsy-icon', 'etsy-banner', 'ebay', 'walmart', 'google-play-app-icon', 'etsy-mini-banner']) {
+    assert.ok(byId.get(id)?.checked, id);
+  }
+  // Etsy's help page: big shop banner 1600 x 400, mini banner 1600 x 213, listing photos at least 2000 px.
+  assert.deepEqual([byId.get('etsy-banner')?.width, byId.get('etsy-banner')?.height], [1600, 400]);
+  assert.deepEqual([byId.get('etsy-mini-banner')?.width, byId.get('etsy-mini-banner')?.height], [1600, 213]);
+  assert.ok((byId.get('etsy')?.width ?? 0) >= 2000 && (byId.get('etsy')?.height ?? 0) >= 2000);
+});
+
 test('Snapchat has a preset in its own tab', () => {
   const snap = sizesIn('Snapchat');
   assert.ok(snap.length >= 1);

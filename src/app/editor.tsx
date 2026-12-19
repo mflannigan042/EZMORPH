@@ -1131,6 +1131,9 @@ export default function Editor() {
             {preset.safeZone ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>Safe zone: {preset.safeZone}</Text>
             ) : null}
+            {preset.formatNote ? (
+              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.xs }]}>File types: {preset.formatNote}</Text>
+            ) : null}
             {describeCheck(preset) ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.xs }]}>{describeCheck(preset)}</Text>
             ) : null}
