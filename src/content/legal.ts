@@ -58,7 +58,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '4. AI edits',
     paragraphs: [
-      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap, object removal and enlarging a photo): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
+      'Pro includes a monthly allowance of AI edits (such as AI Expand, background removal, background swap, object removal and enlarging a photo): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
     ],
   },
   {

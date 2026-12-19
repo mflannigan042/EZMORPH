@@ -1,4 +1,3 @@
-import Slider from '@react-native-community/slider';
 import {
   Image as SkiaImage,
   ImageFormat,
@@ -9,7 +8,7 @@ import {
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement } from 'react';
 import {
   Platform,
@@ -23,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label, Wordmark } from '@/components/ui';
 import {
   ALL_SIZES,
@@ -31,10 +31,7 @@ import {
   CUSTOM_MIN,
   KB_LIMITS,
   describeCheck,
-  SIZE_GROUPS,
   SIZE_PRESETS,
-  sizesIn,
-  type SizeGroup,
   type SizePreset,
 } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -62,7 +59,15 @@ import {
   type TextLayer,
   type TextShape,
 } from '@/features/editor/layers';
-import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
+import {
+  LOOK_CATEGORIES,
+  NO_ADJUSTMENTS,
+  STYLE_PRESETS,
+  buildMatrix,
+  categoryOfLook,
+  looksIn,
+  type Adjustments,
+} from '@/features/editor/looks';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import {
   DEFAULT_QUALITY,
@@ -86,6 +91,7 @@ import {
   searchQualityAsync,
 } from '@/features/sizes/targetSize';
 import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
+import { SizePicker } from '@/features/sizes/SizePicker';
 import { FRAME_STYLES } from '@/features/editor/frames';
 import {
   DEFAULT_DPI,
@@ -102,12 +108,13 @@ import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
+import { takePendingPhoto } from '@/features/import/pending';
+import { greenScreenToPng } from '@/features/ai/cutout';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { useSharedPhoto } from '@/features/import/ShareIntent';
 import { checkSize } from '@/features/import/limits';
 import { useWebImport } from '@/features/import/webImport';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
-import { sliderKeyValue } from '@/features/editor/sliderKeys';
 import { readDefaultFormat } from '@/features/settings/localData';
 import { AccountError } from '@/lib/account';
 import { track } from '@/lib/analytics';
@@ -137,11 +144,20 @@ const TEXT_SHAPES: { id: TextShape; label: string }[] = [
 
 const CROPS: { id: string; label: string; ratio: number | null }[] = [
   { id: 'original', label: 'Original', ratio: null },
+  { id: 'output', label: 'Match size', ratio: null },
   { id: '1:1', label: 'Square', ratio: 1 },
   { id: '4:5', label: '4:5', ratio: 4 / 5 },
+  { id: '5:4', label: '5:4', ratio: 5 / 4 },
+  { id: '3:4', label: '3:4', ratio: 3 / 4 },
+  { id: '4:3', label: '4:3', ratio: 4 / 3 },
+  { id: '2:3', label: '2:3', ratio: 2 / 3 },
   { id: '3:2', label: '3:2', ratio: 3 / 2 },
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
   { id: '9:16', label: '9:16', ratio: 9 / 16 },
+  { id: '21:9', label: '21:9', ratio: 21 / 9 },
+  { id: '2:1', label: '2:1', ratio: 2 },
+  { id: '1:2', label: '1:2', ratio: 1 / 2 },
+  { id: '1.91:1', label: '1.91:1', ratio: 1.91 },
 ];
 
 /** Everything the user can change, kept together so undo and redo cover all of it. */
@@ -168,6 +184,8 @@ type Doc = {
   frame: string;
   frameColor: string;
   look: string;
+  /** How much of the look shows, 0..100. */
+  lookStrength: number;
   adj: Adjustments;
   /** Text and stickers over the photo, bottom to top. */
   layers: Layer[];
@@ -200,6 +218,7 @@ const START: Doc = {
   frame: 'none',
   frameColor: BORDER_COLORS[0],
   look: 'original',
+  lookStrength: 100,
   adj: NO_ADJUSTMENTS,
   layers: [],
   rotation: 0,
@@ -224,6 +243,11 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     field: { label: 'New background', placeholder: 'A sunny beach at sunset' },
   },
   {
+    id: 'cutout',
+    label: 'Remove background',
+    blurb: 'Cuts out the person or object and leaves the background transparent. Save it as PNG or WebP to keep the transparency, or put it on a new color on the Size tab. Works best when the subject isn’t green.',
+  },
+  {
     id: 'remove',
     label: 'Remove object',
     blurb: 'Erases something from the photo and fills in the space.',
@@ -235,6 +259,8 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     blurb: 'Makes your photo bigger with more pixels, using Google’s AI upscaler. Best for small or low-resolution photos. It adds size and detail, but it won’t fix every blur.',
   },
 ];
+/** The AI's picture could not be turned into a cut-out. */
+class CutoutError extends Error {}
 /** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
 const AI_SEND_PX = 2048;
 
@@ -327,14 +353,14 @@ export default function Editor() {
   const photoOpenedAt = useRef(nowMs());
   /** Result of Check file size. Only shown while nothing it depends on has changed (see exportKey). */
   const [estimate, setEstimate] = useState<{ key: string; text: string } | null>(null);
-  /** Which tab of the size picker is open, and an optional file-size limit for the export. */
-  const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
+  /** An optional file-size limit for the export. */
   const [maxKB, setMaxKB] = useState<number | null>(null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
   const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [customOn, setCustomOn] = useState(false);
   const [customText, setCustomText] = useState('');
+  const [lookCat, setLookCat] = useState<string | null>(null);
   const [aiOp, setAiOp] = useState<AiOp>('expand');
   const [aiText, setAiText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -351,7 +377,7 @@ export default function Editor() {
       ? { id: 'custom', name: 'Custom size', short: 'Custom', width: doc.customW, height: doc.customH, group: 'Popular' }
       : (ALL_SIZES.find((p) => p.id === doc.presetId) ?? SIZE_PRESETS[0]);
 
-  const matrix = useMemo(() => buildMatrix(doc.look, adj), [doc.look, adj]);
+  const matrix = useMemo(() => buildMatrix(doc.look, adj, doc.lookStrength), [doc.look, adj, doc.lookStrength]);
   const state: EditState = {
     fit: doc.fit,
     zoom: doc.zoom,
@@ -367,11 +393,13 @@ export default function Editor() {
     matrix,
     vignette: adj.vignette,
     sharpen: adj.sharpen,
+    clarity: adj.clarity,
+    grain: adj.grain,
     layers,
     rotation: doc.rotation,
     flipH: doc.flipH,
     flipV: doc.flipV,
-    crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
+    crop: doc.crop === 'output' ? (preset.width * doc.slides) / preset.height : (CROPS.find((c) => c.id === doc.crop)?.ratio ?? null),
     cropX: doc.cropX,
     cropY: doc.cropY,
     slides: doc.slides,
@@ -772,6 +800,17 @@ export default function Editor() {
     await openPhoto(uri);
     if (warning) setStatus(warning);
   };
+  // A photo made on another screen (the collage) opens here as a new project.
+  const openImportedRef = useRef(openImported);
+  useEffect(() => {
+    openImportedRef.current = openImported;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const uri = takePendingPhoto();
+      if (uri) void openImportedRef.current(uri, null);
+    }, []),
+  );
   const web = useWebImport(openImported, setStatus);
   useSharedPhoto(openImported, setStatus);
 
@@ -851,7 +890,7 @@ export default function Editor() {
     if (aiOp === 'upscale') return runUpscale();
     if (!image || aiBusy) return;
     const text = aiText.trim();
-    if (aiOp !== 'expand' && !text) {
+    if ((aiOp === 'background' || aiOp === 'remove') && !text) {
       setStatus('Describe what you want first.');
       return;
     }
@@ -873,15 +912,35 @@ export default function Editor() {
       const aspect = aiOp === 'expand' ? closestAspect(fullW, preset.height) : closestAspect(image.width(), image.height());
       const result = await runAiEdit({ op: aiOp, image: small.encodeToBase64(ImageFormat.JPEG, 90), aspect, prompt: text });
       setAiUsage({ used: result.used, limit: result.limit });
-      await openPhoto(await aiResultUri(result.image, result.mimeType));
+      if (aiOp === 'cutout') {
+        // The AI draws the subject on flat green; the green is made transparent here, on the device.
+        const png = greenScreenToPng(result.image);
+        if (!png) throw new CutoutError();
+        await openPhoto(await aiResultUri(png, 'image/png'));
+        setFormat('png');
+      } else {
+        await openPhoto(await aiResultUri(result.image, result.mimeType));
+      }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
+      edit(
+        {
+          rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0,
+          ...(aiOp === 'cutout' ? { background: 'transparent' as const, shadow: false } : null),
+        },
+        'ai-reset',
+      );
       setStatus('Done. Your original photo is still in Projects.');
       track('ai_edit', { op: aiOp, ok: true });
     } catch (err) {
       track('ai_edit', { op: aiOp, ok: false });
       if (!(err instanceof AccountError)) reportError(err, 'ai', { op: aiOp });
-      setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
+      setStatus(
+        err instanceof AccountError
+          ? err.message
+          : err instanceof CutoutError
+            ? 'The background couldn’t be removed cleanly this time. Try again, or try a photo where the subject stands out more.'
+            : 'The AI edit didn’t work. Try again.',
+      );
     } finally {
       setAiBusy(false);
     }
@@ -919,6 +978,35 @@ export default function Editor() {
             style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Projects</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              flushSave();
+              router.push('/collage');
+            }}
+            style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Collage</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              flushSave();
+              router.push('/batch');
+            }}
+            style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Batch</Text>
+          </Pressable>
+          {Platform.OS === 'web' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                flushSave();
+                router.push('/video');
+              }}
+              style={styles.iconBtn}>
+              <Text style={styles.iconBtnText}>Video</Text>
+            </Pressable>
+          ) : null}
           <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Settings</Text>
           </Pressable>
@@ -1031,28 +1119,15 @@ export default function Editor() {
         {tab === 'size' && (
           <>
             <Label>Fit to</Label>
-            <ChipRow>
-              {SIZE_GROUPS.map((g) => (
-                <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
-              ))}
-            </ChipRow>
-            <ChipRow style={styles.gapTop}>
-              {sizesIn(sizeGroup).map((p) => (
-                <Chip
-                  key={p.id}
-                  label={p.short}
-                  sublabel={`${p.width}×${p.height}`}
-                  selected={p.id === preset.id}
-                  onPress={() => edit({ presetId: p.id }, 'preset')}
-                />
-              ))}
-              <Chip
-                label="Custom"
-                sublabel={`${doc.customW}×${doc.customH}`}
-                selected={preset.id === 'custom'}
-                onPress={() => edit({ presetId: 'custom' }, 'preset')}
-              />
-            </ChipRow>
+            <SizePicker
+              selectedId={preset.id}
+              onSelect={(p) => edit({ presetId: p.id }, 'preset')}
+              custom={{
+                selected: preset.id === 'custom',
+                sublabel: `${doc.customW}×${doc.customH}`,
+                onPress: () => edit({ presetId: 'custom' }, 'preset'),
+              }}
+            />
             {preset.safeZone ? (
               <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>Safe zone: {preset.safeZone}</Text>
             ) : null}
@@ -1270,7 +1345,7 @@ export default function Editor() {
               />
             </View>
             <Label style={styles.gapTop}>Crop photo</Label>
-            <View style={styles.row}>
+            <ChipRow>
               {CROPS.map((c) => (
                 <Chip
                   key={c.id}
@@ -1279,7 +1354,10 @@ export default function Editor() {
                   onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')}
                 />
               ))}
-            </View>
+            </ChipRow>
+            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
+              Match size crops to the shape of the size you picked, so nothing is stretched or padded.
+            </Text>
             {doc.crop !== 'original' && (
               <>
                 <SliderRow
@@ -1402,22 +1480,55 @@ export default function Editor() {
 
         {tab === 'filter' && (
           <>
-            <Label>Looks</Label>
+            <Label>Styles</Label>
             <ChipRow>
-              {LOOKS.map((l) => (
+              {STYLE_PRESETS.map((p) => (
+                <Chip
+                  key={p.id}
+                  label={p.name}
+                  selected={doc.look === p.look && JSON.stringify(adj) === JSON.stringify({ ...NO_ADJUSTMENTS, ...p.adj })}
+                  onPress={() => {
+                    setLookCat(null);
+                    edit({ look: p.look, lookStrength: p.strength, adj: { ...NO_ADJUSTMENTS, ...p.adj } }, `style-${p.id}`);
+                  }}
+                />
+              ))}
+            </ChipRow>
+            <Label style={styles.gapTop}>Filters · {LOOK_CATEGORIES.reduce((n, c) => n + looksIn(c).length, 0)}</Label>
+            <ChipRow>
+              {LOOK_CATEGORIES.map((c) => (
+                <Chip key={c} label={c} selected={c === (lookCat ?? categoryOfLook(doc.look))} onPress={() => setLookCat(c)} />
+              ))}
+            </ChipRow>
+            <ChipRow style={styles.gapTop}>
+              {looksIn(lookCat ?? categoryOfLook(doc.look)).map((l) => (
                 <Chip key={l.id} label={l.name} selected={doc.look === l.id} onPress={() => edit({ look: l.id }, 'look')} />
               ))}
             </ChipRow>
+            {doc.look !== 'original' ? (
+              <SliderRow label="Filter strength" value={doc.lookStrength} min={0} max={100} unit="%" onChange={(v) => edit({ lookStrength: Math.round(v) }, 'look-strength')} />
+            ) : null}
+            <Label style={styles.gapTop}>Adjust</Label>
+            <SliderRow label="Exposure" value={adj.exposure} min={-100} max={100} onChange={(v) => setAdj({ exposure: v }, 'adj-exposure')} />
             <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />
             <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ contrast: v }, 'adj-contrast')} />
             <SliderRow label="Saturation" value={adj.saturation} min={-100} max={100} onChange={(v) => setAdj({ saturation: v }, 'adj-saturation')} />
             <SliderRow label="Warmth" value={adj.warmth} min={-100} max={100} onChange={(v) => setAdj({ warmth: v }, 'adj-warmth')} />
             <SliderRow label="Tint" value={adj.tint} min={-100} max={100} onChange={(v) => setAdj({ tint: v }, 'adj-tint')} />
+            <SliderRow label="Clarity" value={adj.clarity} min={-100} max={100} onChange={(v) => setAdj({ clarity: v }, 'adj-clarity')} />
             <SliderRow label="Fade" value={adj.fade} min={0} max={100} onChange={(v) => setAdj({ fade: v }, 'adj-fade')} />
+            <SliderRow label="Grain" value={adj.grain} min={0} max={100} onChange={(v) => setAdj({ grain: v }, 'adj-grain')} />
             <SliderRow label="Vignette" value={adj.vignette} min={0} max={100} onChange={(v) => setAdj({ vignette: v }, 'adj-vignette')} />
             <SliderRow label="Sharpen" value={adj.sharpen} min={0} max={100} onChange={(v) => setAdj({ sharpen: v }, 'adj-sharpen')} />
             <View style={styles.row}>
-              <Chip label="Reset adjustments" selected={false} onPress={() => edit({ adj: NO_ADJUSTMENTS }, 'adj-reset')} />
+              <Chip
+                label="Reset filter and adjustments"
+                selected={false}
+                onPress={() => {
+                  setLookCat(null);
+                  edit({ look: 'original', lookStrength: 100, adj: NO_ADJUSTMENTS }, 'adj-reset');
+                }}
+              />
             </View>
           </>
         )}
@@ -1760,69 +1871,11 @@ function TextControls({
   );
 }
 
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  unit = '',
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  const shown = Math.round(value);
-  return (
-    <View style={styles.gapTop}>
-      <View style={styles.sliderHead}>
-        <Label style={{ marginBottom: 0 }}>{label}</Label>
-        <Text style={styles.sliderValue}>
-          {shown > 0 && min < 0 ? '+' : ''}
-          {shown}
-          {unit}
-        </Text>
-      </View>
-      <Slider
-        accessibilityLabel={label}
-        style={styles.slider}
-        accessibilityValue={{ min, max, now: shown, text: `${shown}${unit}` }}
-        // react-native-web's slider has no keyboard support, so add the ARIA values, a tab stop and the arrow keys.
-        {...(Platform.OS === 'web'
-          ? ({
-              'aria-valuemin': min,
-              'aria-valuemax': max,
-              'aria-valuenow': shown,
-              'aria-valuetext': `${shown}${unit}`,
-              tabIndex: 0,
-              onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-                const next = sliderKeyValue(e.key, value, min, max, 1);
-                if (next === null) return;
-                e.preventDefault();
-                onChange(next);
-              },
-            } as object)
-          : null)}
-        minimumValue={min}
-        maximumValue={max}
-        step={1}
-        value={value}
-        onValueChange={onChange}
-        minimumTrackTintColor={Colors.emberHot}
-        maximumTrackTintColor={Colors.line}
-        thumbTintColor={Colors.cream}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.ink },
   top: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
@@ -1837,7 +1890,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xs,
   },
   resetText: { color: Colors.cream, fontSize: 13, flexShrink: 1 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs },
   iconBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.sm },
   iconBtnOff: { opacity: 0.35 },
   iconBtnText: { color: Colors.muted, fontWeight: '700' },
@@ -1895,9 +1948,6 @@ const styles = StyleSheet.create({
   },
   stickerGlyph: { color: Colors.cream, fontSize: 22 },
   emojiGlyph: { fontSize: 26 },
-  slider: { height: 44 }, // 44 px target; the track and thumb stay centred in it
-  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   aiText: { color: Colors.muted, lineHeight: 21 },
   input: {
     minHeight: 48,

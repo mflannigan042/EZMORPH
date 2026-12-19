@@ -1,3 +1,5 @@
+import { LIBRARY } from './sizeLibrary.ts';
+
 /** Output sizes for each platform, in pixels. Exports use these exact sizes. */
 export type SizePreset = {
   id: string;
@@ -19,22 +21,9 @@ export type SizePreset = {
   maxKB?: number;
 };
 
-export const SIZE_GROUPS = [
-  'Popular',
-  'Instagram',
-  'Facebook',
-  'YouTube',
-  'TikTok',
-  'Snapchat',
-  'Pinterest',
-  'X',
-  'LinkedIn',
-  'Chat & streaming',
-  'Marketplaces',
-  'Print',
-  'Screens',
-] as const;
-export type SizeGroup = (typeof SIZE_GROUPS)[number];
+/** A destination, such as "Instagram" or "Steam". `Popular` is the quick-pick row. */
+export type SizeGroup = string;
+
 
 /** Date the sizes marked `checked` were compared with the pages below. */
 const CHECKED_ON = '2026-12-18';
@@ -146,36 +135,127 @@ export const MORE_SIZES: SizePreset[] = [
   more('li-square', 'LinkedIn', 'LinkedIn Square Post', 'LI Square', 1200, 1200, S.LinkedIn),
   more('li-company', 'LinkedIn', 'LinkedIn Company Cover', 'LI Company', 1128, 191, S.LinkedIn),
   more('li-profile', 'LinkedIn', 'LinkedIn Profile Photo', 'LI Profile', 400, 400, S.LinkedIn),
-  more('wa-profile', 'Chat & streaming', 'WhatsApp Profile Photo', 'WA Profile', 500, 500, S.Chat),
-  more('dc-icon', 'Chat & streaming', 'Discord Server Icon', 'Discord Icon', 512, 512, S.Chat),
-  more('dc-banner', 'Chat & streaming', 'Discord Server Banner', 'Discord Banner', 960, 540, DISCORD_BANNER, undefined, CHECKED_ON),
-  more('twitch-banner', 'Chat & streaming', 'Twitch Profile Banner', 'Twitch Banner', 1200, 480, S.Chat),
-  more('twitch-offline', 'Chat & streaming', 'Twitch Offline Screen', 'Twitch Offline', 1920, 1080, S.Chat),
-  more('amazon', 'Marketplaces', 'Amazon Main Image', 'Amazon', 2000, 2000, S.Marketplaces, 10240),
-  more('etsy', 'Marketplaces', 'Etsy Listing Photo', 'Etsy', 2700, 2025, S.Marketplaces, 1024),
-  more('etsy-icon', 'Marketplaces', 'Etsy Shop Icon', 'Etsy Icon', 500, 500, S.Marketplaces),
-  more('etsy-banner', 'Marketplaces', 'Etsy Shop Banner', 'Etsy Banner', 3360, 840, S.Marketplaces),
-  more('ebay', 'Marketplaces', 'eBay Listing Photo', 'eBay', 1600, 1600, S.Marketplaces),
-  more('shopify', 'Marketplaces', 'Shopify Product Image', 'Shopify', 2048, 2048, SHOPIFY_MEDIA, undefined, CHECKED_ON),
-  more('poshmark', 'Marketplaces', 'Poshmark Listing Photo', 'Poshmark', 1200, 1200, S.Marketplaces),
-  more('depop', 'Marketplaces', 'Depop Listing Photo', 'Depop', 1280, 1280, S.Marketplaces),
-  more('mercari', 'Marketplaces', 'Mercari Listing Photo', 'Mercari', 1200, 1200, S.Marketplaces),
-  more('walmart', 'Marketplaces', 'Walmart Item Image', 'Walmart', 2200, 2200, S.Marketplaces),
+  more('wa-profile', 'WhatsApp', 'WhatsApp Profile Photo', 'WA Profile', 500, 500, S.Chat),
+  more('dc-icon', 'Discord', 'Discord Server Icon', 'Discord Icon', 512, 512, S.Chat),
+  more('dc-banner', 'Discord', 'Discord Server Banner', 'Discord Banner', 960, 540, DISCORD_BANNER, undefined, CHECKED_ON),
+  more('twitch-banner', 'Twitch', 'Twitch Profile Banner', 'Twitch Banner', 1200, 480, S.Chat),
+  more('twitch-offline', 'Twitch', 'Twitch Offline Screen', 'Twitch Offline', 1920, 1080, S.Chat),
+  more('amazon', 'Amazon', 'Amazon Main Image', 'Amazon', 2000, 2000, S.Marketplaces, 10240),
+  more('etsy', 'Etsy', 'Etsy Listing Photo', 'Etsy', 2700, 2025, S.Marketplaces, 1024),
+  more('etsy-icon', 'Etsy', 'Etsy Shop Icon', 'Etsy Icon', 500, 500, S.Marketplaces),
+  more('etsy-banner', 'Etsy', 'Etsy Shop Banner', 'Etsy Banner', 3360, 840, S.Marketplaces),
+  more('ebay', 'eBay', 'eBay Listing Photo', 'eBay', 1600, 1600, S.Marketplaces),
+  more('shopify', 'Shopify', 'Shopify Product Image', 'Shopify', 2048, 2048, SHOPIFY_MEDIA, undefined, CHECKED_ON),
+  more('poshmark', 'Poshmark', 'Poshmark Listing Photo', 'Poshmark', 1200, 1200, S.Marketplaces),
+  more('depop', 'Depop', 'Depop Listing Photo', 'Depop', 1280, 1280, S.Marketplaces),
+  more('mercari', 'Mercari', 'Mercari Listing Photo', 'Mercari', 1200, 1200, S.Marketplaces),
+  more('walmart', 'Walmart', 'Walmart Item Image', 'Walmart', 2200, 2200, S.Marketplaces),
   more('print-5x7', 'Print', 'Print 5×7 in', 'Print 5×7', 2100, 1500, S.Print),
   more('print-a4', 'Print', 'Print A4', 'Print A4', 3508, 2480, S.Print),
   more('print-a5', 'Print', 'Print A5', 'Print A5', 2480, 1748, S.Print),
-  more('passport-us', 'Print', 'US Passport Photo 2×2 in', 'US Passport', 600, 600, S.Print),
+  more('passport-us', 'ID & passport', 'US Passport Photo 2×2 in', 'US Passport', 600, 600, S.Print),
   more('iphone-wallpaper', 'Screens', 'iPhone Wallpaper', 'iPhone Wall', 1170, 2532, S.Screens),
   more('android-wallpaper', 'Screens', 'Android Wallpaper', 'Android Wall', 1080, 2400, S.Screens),
   more('desktop-4k', 'Screens', 'Desktop 4K', '4K', 3840, 2160, S.Screens),
   more('app-icon', 'Screens', 'App Icon', 'App Icon', 1024, 1024, S.Screens),
 ];
 
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** Sizes from the destination library (`sizeLibrary.ts`). None is marked checked until someone compares it. */
+const LIBRARY_SIZES: SizePreset[] = LIBRARY.flatMap((c) =>
+  c.groups.flatMap((g) =>
+    g.sizes.map(([item, width, height]) => ({
+      id: `${slug(g.group)}-${slug(item)}`,
+      group: g.group,
+      name: item.toLowerCase().includes(g.group.toLowerCase()) ? item : `${g.group} ${item}`,
+      short: item,
+      width,
+      height,
+      source: g.help,
+    })),
+  ),
+);
+
 /** Every size the picker can show. */
-export const ALL_SIZES: SizePreset[] = [...SIZE_PRESETS, ...MORE_SIZES];
+export const ALL_SIZES: SizePreset[] = [...SIZE_PRESETS, ...MORE_SIZES, ...LIBRARY_SIZES];
+
+/** A set of destinations in the picker, for example Social or Shops & marketplaces. */
+export type SizeCategory = { id: string; label: string; groups: SizeGroup[] };
+export const SIZE_CATEGORIES: SizeCategory[] = [
+  { id: 'popular', label: 'Popular', groups: ['Popular'] },
+  ...LIBRARY.map((c) => ({ id: c.id, label: c.label, groups: c.groups.map((g) => g.group) })),
+];
+
+/** Every destination in picker order, starting with the quick-pick row. */
+export const SIZE_GROUPS: SizeGroup[] = SIZE_CATEGORIES.flatMap((c) => c.groups);
 
 export function sizesIn(group: SizeGroup): SizePreset[] {
   return group === 'Popular' ? SIZE_PRESETS.filter((p) => p.popular) : ALL_SIZES.filter((p) => p.group === group);
+}
+
+/** The category a destination sits in, or null if none lists it. */
+export function categoryOf(group: SizeGroup): SizeCategory | null {
+  return SIZE_CATEGORIES.find((c) => c.groups.includes(group)) ?? null;
+}
+
+const ALIASES: Record<string, readonly string[]> = Object.fromEntries(
+  LIBRARY.flatMap((c) => c.groups.map((g) => [g.group, g.also ?? []] as const)),
+);
+
+/** Width over height in lowest terms ("4:5"), or a decimal ("1.91:1") when the ratio isn't a small whole one. */
+export function ratioLabel(width: number, height: number): string {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const d = gcd(width, height);
+  const [a, b] = [width / d, height / d];
+  if (a <= 21 && b <= 21) return `${a}:${b}`;
+  const r = width / height;
+  return r >= 1 ? `${(Math.round(r * 100) / 100).toString()}:1` : `1:${(Math.round((1 / r) * 100) / 100).toString()}`;
+}
+
+const normalize = (t: string) => t.toLowerCase().replace(/[×x*]/g, 'x').replace(/[^a-z0-9:.x ]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Finds sizes by what a person types: a destination ("insta story"), a format ("thumbnail"),
+ * pixels ("1080x1350" or "1080 × 1350") or a ratio ("9:16"). Every word must match somewhere;
+ * name matches rank before destination, alias, size and ratio matches.
+ */
+export function searchSizes(query: string, limit = 60): SizePreset[] {
+  const q = normalize(query);
+  if (!q) return [];
+  const dims = /^(\d{2,5}) ?x ?(\d{2,5})$/.exec(q);
+  const tokens = q.split(' ');
+  const scored: { p: SizePreset; score: number }[] = [];
+  for (const p of ALL_SIZES) {
+    const name = normalize(p.name);
+    const group = normalize(p.group);
+    const also = (ALIASES[p.group] ?? []).map(normalize).join(' ');
+    const size = `${p.width}x${p.height}`;
+    const ratio = ratioLabel(p.width, p.height);
+    if (dims) {
+      if (size === `${dims[1]}x${dims[2]}`) scored.push({ p, score: p.popular ? 1 : 2 });
+      continue;
+    }
+    let score = 0;
+    let ok = true;
+    for (const t of tokens) {
+      if (name.startsWith(t) || name.includes(` ${t}`)) score += 3;
+      else if (group.startsWith(t) || group.includes(` ${t}`)) score += 3;
+      else if (also.split(' ').some((w) => w.startsWith(t))) score += 2;
+      else if (name.includes(t) || group.includes(t) || also.includes(t)) score += 1;
+      else if (size.includes(t) || ratio === t) score += 1;
+      else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) scored.push({ p, score: score + (p.popular ? 1 : 0) });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.p);
 }
 
 /** File-size limits offered on export, in KB of 1,024 bytes (so 1024 is 1 MB). */

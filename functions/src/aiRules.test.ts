@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildPrompt, imageFromResponse, monthKey, monthlyLimit, refund, reserve, usageFor } from './aiRules.js';
+import { AI_OPS, buildPrompt, imageFromResponse, monthKey, monthlyLimit, refund, reserve, usageFor } from './aiRules.js';
 
 test('allowance follows the plan, and a trial is always 5', () => {
   assert.equal(monthlyLimit('monthly', 'active'), 60);
@@ -48,7 +48,7 @@ test('prompts name the request and forbid added text', () => {
   assert.match(buildPrompt('background', '  a   beach at sunset '), /to: a beach at sunset\./);
   assert.match(buildPrompt('remove', 'the red car'), /^Remove the red car from this photo/);
   assert.match(buildPrompt('expand', ''), /fills the whole frame/);
-  for (const op of ['expand', 'background', 'remove'] as const) assert.match(buildPrompt(op, 'x'), /watermarks/);
+  for (const op of ['expand', 'background', 'remove', 'cutout'] as const) assert.match(buildPrompt(op, 'x'), /watermarks/);
 });
 
 test('imageFromResponse finds the model image and ignores the rest', () => {
@@ -62,4 +62,15 @@ test('imageFromResponse finds the model image and ignores the rest', () => {
   assert.equal(imageFromResponse({ steps: [{ type: 'model_output', content: [{ type: 'text', text: 'no' }] }] }), null);
   assert.equal(imageFromResponse(null), null);
   assert.equal(imageFromResponse({}), null);
+});
+
+test('the cut-out prompt asks for one flat pure green background and an untouched subject', () => {
+  const p = buildPrompt('cutout', '');
+  assert.match(p, /pure bright green \(#00FF00\)/);
+  assert.match(p, /uniform/);
+  assert.match(p, /subject/);
+});
+
+test('every AI tool is known to the server', () => {
+  assert.deepEqual([...AI_OPS].sort(), ['background', 'cutout', 'expand', 'remove']);
 });

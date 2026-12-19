@@ -2,8 +2,8 @@
  * Rules for AI edits that need no Firebase or network, so they can be tested directly.
  */
 
-export type AiOp = 'expand' | 'background' | 'remove';
-export const AI_OPS: readonly AiOp[] = ['expand', 'background', 'remove'];
+export type AiOp = 'expand' | 'background' | 'remove' | 'cutout';
+export const AI_OPS: readonly AiOp[] = ['expand', 'background', 'remove', 'cutout'];
 
 /** Monthly AI edits per plan. A free trial gets the smallest allowance whatever the plan. */
 export const AI_LIMITS = { monthly: 60, yearly: 60, lifetime: 30, trial: 5 } as const;
@@ -55,6 +55,8 @@ export function buildPrompt(op: AiOp, text: string): string {
       return `Extend this photo outward so it fills the whole frame. Keep the original photo exactly as it is and continue the scene naturally past its edges, matching the lighting, perspective and detail. ${tail}`;
     case 'background':
       return `Change only the background of this photo to: ${clean}. Keep the people and objects in the foreground exactly as they are, with clean edges, the same pose, lighting and colors. ${tail}`;
+    case 'cutout':
+      return `Remove the entire background of this photo and replace it with a single flat, solid, pure bright green (#00FF00) color that fills the whole frame, edge to edge. Keep the main subject (the people, animals or objects in the foreground) exactly as it is, with sharp clean edges, natural fine detail such as hair, and no green tint, glow or shadow on the subject. The green must be perfectly uniform with no gradient, texture, floor shadow or reflection. ${tail}`;
     case 'remove':
       return `Remove ${clean} from this photo and fill the space so it looks natural and matches the surroundings. Change nothing else. ${tail}`;
   }
