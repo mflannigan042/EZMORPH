@@ -19,7 +19,7 @@ const SLIDES = [
   },
   {
     title: 'AI that fills the frame.',
-    body: 'AI Expand paints new scenery around your photo, swaps backgrounds and erases what you don’t want.',
+    body: 'AI Expand paints new scenery around your photo, removes or swaps backgrounds and erases what you don’t want.',
   },
 ];
 

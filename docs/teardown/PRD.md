@@ -50,13 +50,15 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 
 | Story | State | Left for release 1 |
 | --- | --- | --- |
-| As a user I can size a photo for a platform without cropping (55 sizes in 12 tabs, and custom) | Built, driven in a web browser on 17 December (all 12 tabs, 56 entries with Custom) | Device test. None of the 39 newer sizes is marked `checked` against its platform's help page |
+| As a user I can size a photo for a platform without cropping (348 sizes in 89 destinations with search, and custom) | Built. The 55-size picker was driven in a web browser on 17 December; the 19 December library and search were driven in Chrome (search for "steam" and "1080x1350", the destinations from the brief) | Device test. Only 17 of the 55 older sizes are marked `checked`; none of the library sizes is, and the picker says "Not yet compared" |
 | As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB; 1 KB = 1,024 bytes) | Built, unit-tested, driven in a web browser on 17 December (3840×2160 at 100 KB gave 102,082 bytes; an unreachable limit gave the "could not get under" message; 1024×1024 at 500 KB gave 413,801 bytes) | Device test. Decided: "100 KB" means 102,400 bytes (FR-10) |
 | As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
 | As a user I can come back to a saved project | Built, tried on web | Device test |
 | As a user I can export or share a full-size JPG | Built | Device test |
-| As a user I can use AI Expand, background swap and object removal | Built, not tested with a live key | `GEMINI_API_KEY`, deploy, live test |
+| As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | `GEMINI_API_KEY`, deploy, live test |
+| As a user I can resize or convert up to 50 photos at once, and make a collage | Built 19 December, driven in Chrome | Device test |
+| As a user I can resize a video | Not built | See `docs/FEATURES.md` |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
 | As an Android user I can buy a plan | Built (RevenueCat, `revenuecatWebhook`), not run against Google Play | Play Console products, RevenueCat project, keys, deploy, test on a phone (`docs/android-billing.md`) |
 | As a user I can delete my account | Built | Deploy |
@@ -171,7 +173,7 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 - Every user is a paying or trialing user. There is no free tier and no guest mode.
 - Ordinary editing stays on the device.
 
-**Non-goals for release 1.** Video editing, collage layouts, a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
+**Non-goals for release 1.** Video editing and resizing (not built, see `docs/FEATURES.md`), a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
 
 **Non-goals (decided).**
 - A free tier or guest mode.
@@ -253,13 +255,13 @@ These IDs are Part B's feature IDs. Part A has its own FR-1 to FR-12 (access, bi
 | FR-4 | Fit modes | **Fill** (crop, with pan, pinch/scroll zoom and a one-tap centre anchor), **Fit** (whole photo inside, background = blurred copy, colour, transparent for PNG/WebP), **Stretch** (off by default, labelled). Blur is a clean Gaussian, not a rippled one. Test: portrait photo into 1:1 at each mode shows no distortion except Stretch. | C | Reviews: no centred anchoring, ugly rippled blur. Original blur via `ctx.filter` with a downsample fallback (`93346`). |
 | FR-5 | Border and frame | Solid, gradient, thickness and corner radius, optional inner photo scale, with 20 hand-made styles. Test: 40 px border changes content area and export size stays exact. | C | Reviews: borders loved; white border removed on Android. |
 | FR-6 | Text | Add text with 8 open fonts, size, colour, alignment, outline and shadow, drag/rotate/pinch. Test: text stays inside the exported frame at the same relative position. | S | Original has text layers (`265246`). |
-| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 12 original filters (hand-written colour maths, no copied LUTs). Test: values round-trip and export matches preview within tolerance. | S | Play listing "130+ filters"; reviewers like filters. |
+| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 189 original filters in 13 families plus 12 one-tap styles (hand-written colour maths, no copied LUTs), and exposure, tint, clarity, fade and grain. Test: values round-trip and export matches preview within tolerance. | C | Play listing "130+ filters"; reviewers like filters. |
 | FR-8 | Export | Format JPG, PNG, WebP. Quality slider. **Target file size** ("under N KB") using a quality search that lowers quality in steps until under the limit. If the limit still cannot be met, the picture is never shrunk: the app keeps the exact size and says how small it got (DECISIONS). Shows final size and dimensions before saving. EXIF orientation applied; location data stripped by default. Test: "under 100 KB" returns a file under 100 KB or says exactly why not. | C | Original loop: start at preset quality, minus 8 per step, floor 40 (`00cgvv…` 3008). We add a reported failure and no dimension step. |
 | FR-9 | Save and share | Web: download. App: save to gallery, share sheet. Copy to clipboard on web. File name from original + preset. Test: file lands in gallery with correct dimensions. | C | |
 | FR-10 | Undo/redo and reset | 60-step history in memory, "reset to original" with confirm. | S | |
 | FR-11 | Recents | Last 12 exports as thumbnails with settings, stored on the device only. "Edit again" restores the settings. | S | Original has a recent-sessions strip (`695060`). |
-| FR-12 | Batch resize (pro, next) | Pick up to 50 photos, one preset, export as a zip (web) or to the gallery (app). Test: 20 photos, all exact. | N | Original lists "batch 200" on free but the resizer says one at a time (inconsistent). |
-| FR-13 | Remove background | Background swap already exists as a server-side AI tool and counts against the allowance (Part A). An on-device model (web: WASM/WebGPU; app: native module) would cut cost and is a later option, with a clear notice if a server call is ever used. | N | Original's most promoted tool; reviews do not complain about quality, only cost. |
+| FR-12 | Batch resize (pro) | Pick up to 50 photos, one preset (or each photo's own shape), export as a zip (web) or to the gallery (app). Built 19 December. Test: 5 photos on web, all exact; 20 not run. | C | Original lists "batch 200" on free but the resizer says one at a time (inconsistent). |
+| FR-13 | Remove background | Built 19 December as the AI `cutout` tool (Gemini draws the subject on green, the device makes it transparent; one AI edit). Background swap is the other server-side tool (Part A). An on-device model (web: WASM/WebGPU; app: native module) would cut cost and is a later option, with a clear notice if a server call is ever used. | N | Original's most promoted tool; reviews do not complain about quality, only cost. |
 | FR-14 | Upscale and unblur | Enlarge (2x to 4x) is built as Part A FR-12, metered and server-side with a notice. Unblur is not promised. | S (Enlarge built) | |
 | FR-15 | Purchases | RevenueCat entitlement `pro` (the app checks the entitlement, never a product ID); store billing on Android/iOS, Stripe on web; restore purchases; clear cancel link. | C (flagged) | Section 10 and 14. |
 | FR-16 | Settings | Built: account, plan, AI edits used, manage subscription, default export format, delete local data, restore purchases (phones), sign out, delete account. No strip-metadata toggle: exports never carry metadata. Restore purchases becomes real with RevenueCat. | S | |

@@ -11,7 +11,7 @@ export const TRIAL_DAYS = 3;
 /** Release 1 is the web app and Google Play. Add iPhone here when the iPhone app ships (release 2). */
 export const PERKS = [
   'Every size, border, filter and font',
-  'AI Expand, background swap and object removal',
+  'AI Expand, background removal, background swap and object removal',
   'Exports up to 4K with no watermark',
   'Works on Android and the web',
 ] as const;

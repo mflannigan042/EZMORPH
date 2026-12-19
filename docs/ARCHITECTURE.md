@@ -15,14 +15,17 @@
 | `src/app/` | Screens. Access rules are in `_layout.tsx` |
 | `src/features/editor/` | Canvas, looks, layers, fonts, undo/redo, saving images |
 | `src/features/projects/` | Saved projects (IndexedDB on web, files on phones) |
-| `src/features/ai/` | App side of the AI tools |
+| `src/features/ai/` | App side of the AI tools. `chromaKey.ts` (pure) and `cutout.ts` turn a subject on green into a transparent PNG |
+| `src/features/sizes/` | `SizePicker` (search, categories, destinations), custom size, file-size search |
+| `src/features/batch/` | Batch rules, ZIP writer (pure, tested), photo picking and saving (`.web.ts` variants) |
+| `src/features/collage/` | Collage layouts and placement maths (pure, tested) and `CollageScene` |
 | `src/lib/auth/` | Sign-in. `index.web.ts` is the Firebase JS SDK, `index.ts` is React Native Firebase |
 | `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is RevenueCat (Google Play on Android), `copy.ts` is the paywall wording |
 | `src/lib/session.tsx` | Onboarding, user and Pro state |
 | `src/lib/network/` | Offline state. `index.ts` uses NetInfo, `index.web.ts` the browser events |
 | `src/lib/monitoring/` | Sentry error reporting and the scrubbing of reports |
 | `src/lib/analytics/` | Usage statistics (PostHog EU) behind consent |
-| `src/constants/`, `src/content/` | Theme, size presets, legal text |
+| `src/constants/`, `src/content/` | Theme, size presets (`sizeLibrary.ts` is the data, `presets.ts` the search and grouping), legal text |
 | `functions/src/` | Checkout, portal, webhook, account deletion, AI edits |
 
 Files ending in `.web.ts` replace their neighbor in the web build.

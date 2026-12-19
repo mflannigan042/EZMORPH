@@ -925,7 +925,7 @@ export default function Editor() {
       edit(
         {
           rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0,
-          ...(aiOp === 'cutout' ? { background: 'transparent' as const } : null),
+          ...(aiOp === 'cutout' ? { background: 'transparent' as const, shadow: false } : null),
         },
         'ai-reset',
       );

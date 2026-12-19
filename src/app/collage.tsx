@@ -234,19 +234,34 @@ export default function Collage() {
         <Text style={styles.hint}>
           {filledCount === 0
             ? `Choose ${MIN_PHOTOS} to ${MAX_PHOTOS} photos. They stay on this device.`
-            : 'Tap a photo to move or zoom it. Tap an empty square to add one.'}
+            : 'Tap a photo to move or zoom it, or an empty square to add one.'}
         </Text>
 
         <View style={styles.stage}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Collage preview. Tap a photo to select it."
-            onPress={(e) => onTap(e.nativeEvent.locationX, e.nativeEvent.locationY)}
+          <View
+            accessibilityLabel="Collage preview. Tap a photo to select it, or use the photo buttons below."
+            onStartShouldSetResponder={() => true}
+            onResponderRelease={(e) => onTap(e.nativeEvent.locationX, e.nativeEvent.locationY)}
             style={{ width: pw, height: ph }}>
             <Canvas style={{ width: pw, height: ph }}>{scene(pw, ph, true)}</Canvas>
-          </Pressable>
+          </View>
         </View>
 
+        {filledCount > 0 ? (
+          <>
+            <Label>Adjust a photo</Label>
+            <ChipRow>
+              {layout.cells.map((_, i) => (
+                <Chip
+                  key={i}
+                  label={slots[i] ? `Photo ${i + 1}` : `Add photo ${i + 1}`}
+                  selected={selected === i}
+                  onPress={() => (slots[i] ? setSelected(i) : fill(i))}
+                />
+              ))}
+            </ChipRow>
+          </>
+        ) : null}
         {selected !== null && slots[selected] ? (
           <View style={styles.panel}>
             <Label>Selected photo</Label>

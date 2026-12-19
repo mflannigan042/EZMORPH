@@ -75,7 +75,7 @@ export const getAiUsage = onCall(async (request) => {
 type Request = { op?: unknown; image?: unknown; mimeType?: unknown; aspect?: unknown; prompt?: unknown };
 
 /**
- * Runs one AI edit (AI Expand, background swap or object removal) on a photo
+ * Runs one AI edit (AI Expand, background removal, background swap or object removal) on a photo
  * and returns the new picture. The photo is sent to Google's Gemini API for
  * this edit only; nothing is kept here after the answer goes back. A failed
  * edit doesn't count against the monthly allowance.
