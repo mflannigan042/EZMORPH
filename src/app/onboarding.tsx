@@ -1,10 +1,15 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { Button, LogoMark, Screen, Wordmark } from '@/components/ui';
-import { Colors, Spacing, Type } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { Button, Screen, Wordmark } from '@/components/ui';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+
+const SAMPLE = require('@/assets/images/sample.jpg');
+const SAMPLE_RATIO = 1600 / 1100;
 
 const SLIDES = [
   {
@@ -12,8 +17,8 @@ const SLIDES = [
     body: 'Fit photos to Instagram, TikTok, YouTube and more without cutting anything off.',
   },
   {
-    title: 'Borders, filters and text.',
-    body: 'Blur or color borders, 30+ looks and clean captions make every post look finished.',
+    title: 'A size for every platform.',
+    body: 'Pick a size for Instagram, TikTok, YouTube, Pinterest and more, or type your own. Then add a border, a filter or text.',
   },
   {
     title: 'AI that fills the frame.',
@@ -21,12 +26,108 @@ const SLIDES = [
   },
 ];
 
+// The widest visual is about 320 px; smaller windows shrink it instead of overflowing.
+const VISUAL_BASE = 320;
+
+/** The sample photo shown whole in a frame of any shape, with its own blurred copy filling the gaps. */
+function Frame({ w, h, radius = Radius.md }: { w: number; h: number; radius?: number }) {
+  return (
+    <View style={[styles.frame, { width: w, height: h, borderRadius: radius }]}>
+      <Image source={SAMPLE} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={16} />
+      <Image source={SAMPLE} style={StyleSheet.absoluteFill} contentFit="contain" />
+    </View>
+  );
+}
+
+function BeforeAfter({ scale }: { scale: number }) {
+  const h = 120 * scale;
+  const beforeW = 112 * scale;
+  return (
+    <View
+      style={styles.visual}
+      accessible
+      accessibilityLabel="The sample photo before, then fitted whole into a 4 by 5 frame and a 9 by 16 frame">
+      <View style={styles.col}>
+        <Frame w={beforeW} h={beforeW / SAMPLE_RATIO} radius={Radius.tile} />
+        <Text style={styles.cap}>Before</Text>
+        <Text style={styles.capSub}>1600 × 1100</Text>
+      </View>
+      <View style={[styles.divider, { height: h }]} />
+      <View style={styles.col}>
+        <Frame w={h * 0.8} h={h} radius={Radius.tile} />
+        <Text style={styles.capAfter}>After</Text>
+        <Text style={styles.capSub}>1080 × 1350</Text>
+      </View>
+      <View style={styles.col}>
+        <Frame w={h * 0.5625} h={h} radius={Radius.tile} />
+        <Text style={styles.capAfter}>After</Text>
+        <Text style={styles.capSub}>1080 × 1920</Text>
+      </View>
+    </View>
+  );
+}
+
+// Letters, not platform logos. Ratios match the matching size presets.
+const PLATFORMS = [
+  { badge: 'IG', ratio: '4:5', w: 4, h: 5 },
+  { badge: 'TT', ratio: '9:16', w: 9, h: 16 },
+  { badge: 'YT', ratio: '16:9', w: 16, h: 9 },
+  { badge: 'Pin', ratio: '2:3', w: 2, h: 3 },
+] as const;
+
+function PlatformRow({ scale }: { scale: number }) {
+  const max = 88 * scale;
+  return (
+    <View
+      style={styles.visual}
+      accessible
+      accessibilityLabel="The sample photo fitted to four frame shapes: 4 by 5, 9 by 16, 16 by 9 and 2 by 3">
+      {PLATFORMS.map((p) => {
+        const k = max / Math.max(p.w, p.h);
+        return (
+          <View key={p.badge} style={styles.col}>
+            <Frame w={p.w * k} h={p.h * k} />
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{p.badge}</Text>
+            </View>
+            <Text style={styles.capSub}>{p.ratio}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const AI_TOOLS: { icon: IconName; name: string; note: string }[] = [
+  { icon: 'upscale', name: 'Expand', note: 'Adds scenery around the edges' },
+  { icon: 'images', name: 'Background', note: 'Replaces what is behind your subject' },
+  { icon: 'trash', name: 'Remove', note: 'Erases what you don’t want' },
+];
+
+function AiTiles() {
+  return (
+    <View style={styles.tiles} accessible accessibilityLabel="AI tools: Expand, Background and Remove">
+      {AI_TOOLS.map((t) => (
+        <View key={t.name} style={styles.tile}>
+          <View style={styles.tileIcon}>
+            <Icon name={t.icon} size={22} />
+          </View>
+          <Text style={styles.tileName}>{t.name}</Text>
+          <Text style={styles.tileNote}>{t.note}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function Onboarding() {
   const [index, setIndex] = useState(0);
   const { completeOnboarding } = useSession();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const slide = SLIDES[index];
   const last = index === SLIDES.length - 1;
+  const scale = Math.min(1, (width - Spacing.xl * 2) / VISUAL_BASE);
 
   const next = () => {
     if (!last) return setIndex(index + 1);
@@ -38,7 +139,7 @@ export default function Onboarding() {
     <Screen style={styles.wrap}>
       <Wordmark />
       <View style={styles.hero}>
-        <LogoMark size={112} />
+        {index === 0 ? <BeforeAfter scale={scale} /> : index === 1 ? <PlatformRow scale={scale} /> : <AiTiles />}
         <Text style={styles.title}>{slide.title}</Text>
         <Text style={styles.body}>{slide.body}</Text>
       </View>
@@ -56,8 +157,50 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'space-between', gap: Spacing.xl },
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.lg },
-  title: { ...Type.hero, color: Colors.cream, textAlign: 'center', marginTop: Spacing.xl },
+  title: { ...Type.hero, color: Colors.cream, textAlign: 'center', marginTop: Spacing.lg },
   body: { ...Type.body, color: Colors.muted, textAlign: 'center', lineHeight: 24, maxWidth: 360 },
+  visual: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.md },
+  col: { alignItems: 'center', gap: Spacing.xs },
+  frame: { overflow: 'hidden', backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
+  divider: { width: 1, backgroundColor: Colors.line, marginBottom: 40 },
+  cap: { color: Colors.muted, fontSize: 12, fontWeight: '700', marginTop: Spacing.xs },
+  capAfter: { color: Colors.glow, fontSize: 12, fontWeight: '700', marginTop: Spacing.xs },
+  capSub: { color: Colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  badge: {
+    minWidth: 28,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    alignItems: 'center',
+    marginTop: Spacing.xs,
+  },
+  badgeText: { color: Colors.cream, fontSize: 11, fontWeight: '800' },
+  tiles: { flexDirection: 'row', gap: Spacing.sm, alignSelf: 'stretch' },
+  tile: {
+    flex: 1,
+    minHeight: 148,
+    padding: Spacing.md,
+    borderRadius: Radius.tile,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  tileIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xs,
+  },
+  tileName: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  tileNote: { color: Colors.muted, fontSize: 12, lineHeight: 16, textAlign: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.line },
   dotOn: { backgroundColor: Colors.emberHot, width: 22 },

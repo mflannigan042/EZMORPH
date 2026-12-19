@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { IconButton } from '@/components/IconButton';
+import { AppFrame } from '@/components/layout/AppFrame';
 import { LegalLinks } from '@/components/legal';
 import { Button, Label, PreviewNote, Screen } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -52,56 +54,60 @@ export default function Settings() {
   };
 
   return (
-    <Screen scroll style={styles.wrap}>
-      <View style={styles.row}>
-        <Text style={styles.title}>Settings</Text>
-        <Button label="Done" variant="ghost" onPress={() => router.back()} />
-      </View>
+    <AppFrame active="settings">
+      <Screen scroll style={styles.wrap}>
+        <View style={styles.row}>
+          <IconButton icon="close" label="Done" onPress={() => router.back()} />
+          <Text style={styles.title} accessibilityRole="header">
+            Settings
+          </Text>
+        </View>
 
-      <View style={styles.card}>
-        <Label>Account</Label>
-        <Text style={styles.value}>{user?.displayName ?? user?.email ?? user?.phone ?? 'Not signed in'}</Text>
-        <Text style={styles.sub}>Signed in with {user?.method ?? '-'}</Text>
-      </View>
+        <View style={styles.card}>
+          <Label>Account</Label>
+          <Text style={styles.value}>{user?.displayName ?? user?.email ?? user?.phone ?? 'Not signed in'}</Text>
+          <Text style={styles.sub}>Signed in with {user?.method ?? '-'}</Text>
+        </View>
 
-      <View style={styles.card}>
-        <Label>Plan</Label>
-        <Text style={styles.value}>
-          {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
-        </Text>
-        <Text style={styles.sub}>{planDetail(entitlement)}</Text>
-        {usage ? <Text style={styles.sub}>AI edits this month: {usage.used} of {usage.limit}</Text> : null}
-      </View>
+        <View style={styles.card}>
+          <Label>Plan</Label>
+          <Text style={styles.value}>
+            {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
+          </Text>
+          <Text style={styles.sub}>{planDetail(entitlement)}</Text>
+          {usage ? <Text style={styles.sub}>AI edits this month: {usage.used} of {usage.limit}</Text> : null}
+        </View>
 
-      {billing.canManage(entitlement) && (
-        <Button
-          label={opening ? 'Opening…' : 'Manage subscription'}
-          variant="secondary"
-          onPress={manage}
-          disabled={opening}
-        />
-      )}
-      {error && <Text style={styles.error}>{error}</Text>}
+        {billing.canManage(entitlement) && (
+          <Button
+            label={opening ? 'Opening…' : 'Manage subscription'}
+            variant="secondary"
+            onPress={manage}
+            disabled={opening}
+          />
+        )}
+        {error && <Text style={styles.error}>{error}</Text>}
 
-      <Button label="Sign out" variant="secondary" onPress={signOut} />
-      <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
-      <LegalLinks />
-      {billing.isPreview ? (
-        <PreviewNote>Preview build: plans on phones connect to the store once the store accounts exist.</PreviewNote>
-      ) : null}
-    </Screen>
+        <Button label="Sign out" variant="secondary" onPress={signOut} />
+        <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
+        <LegalLinks />
+        {billing.isPreview ? (
+          <PreviewNote>Preview build: plans on phones connect to the store once the store accounts exist.</PreviewNote>
+        ) : null}
+      </Screen>
+    </AppFrame>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.lg },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   title: { ...Type.title, color: Colors.cream },
   card: {
     backgroundColor: Colors.panel,
     borderColor: Colors.line,
     borderWidth: 1,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.tile,
     padding: Spacing.lg,
   },
   value: { color: Colors.cream, fontSize: 17, fontWeight: '700' },

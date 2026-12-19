@@ -2,7 +2,8 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { Fragment } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Screen, Wordmark } from '@/components/ui';
+import { IconButton } from '@/components/IconButton';
+import { Screen, Wordmark } from '@/components/ui';
 import { LEGAL_UPDATED, SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { LegalBlock } from '@/content/legal';
@@ -50,14 +51,14 @@ export function LegalPage({
     <Screen scroll style={styles.wrap}>
       <View style={styles.top}>
         <Wordmark size={20} />
-        <Button label="Close" variant="ghost" onPress={close} />
+        <IconButton icon="close" label="Close" onPress={close} />
       </View>
       <Text style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {showUpdated && <Text style={styles.updated}>Last updated {LEGAL_UPDATED}</Text>}
       {blocks.map((block, i) => (
-        <View key={i} style={styles.block}>
+        <View key={i} style={[styles.block, i > 0 && styles.blockRule]}>
           {block.heading && (
             <Text style={styles.heading} accessibilityRole="header">
               {block.heading}
@@ -111,12 +112,13 @@ const styles = StyleSheet.create({
   title: { ...Type.title, color: Colors.cream, marginTop: Spacing.md },
   updated: { ...Type.small, color: Colors.muted },
   block: { gap: Spacing.sm, marginTop: Spacing.sm },
+  blockRule: { borderTopWidth: 1, borderTopColor: Colors.line, paddingTop: Spacing.lg },
   heading: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 23 },
   bulletRow: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: Spacing.xs },
-  bulletDot: { ...Type.body, color: Colors.emberHot, lineHeight: 23 },
+  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 23 },
   bulletText: { flex: 1 },
-  link: { color: Colors.glow, textDecorationLine: 'underline' },
+  link: { color: Colors.cream, textDecorationLine: 'underline' },
   links: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -126,5 +128,5 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   sep: { color: Colors.muted },
-  footerLink: { ...Type.small, color: Colors.muted, textDecorationLine: 'underline', paddingVertical: 6 },
+  footerLink: { ...Type.small, color: Colors.muted, textDecorationLine: 'underline', paddingVertical: 12 },
 });

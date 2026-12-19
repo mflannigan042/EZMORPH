@@ -1,8 +1,11 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/IconButton';
+import { AppFrame } from '@/components/layout/AppFrame';
 import { Button, Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { recentExports } from '@/features/projects/recents';
@@ -15,7 +18,7 @@ function when(ms: number): string {
 }
 
 /**
- * Saved projects on this device. Every photo chosen in the editor becomes a
+ * My images: saved projects on this device. Every photo chosen in the editor becomes a
  * project and saves itself as it's edited; tap one to keep editing.
  */
 export default function Projects() {
@@ -35,7 +38,7 @@ export default function Projects() {
       })
       .catch(() => {
         setProjects([]);
-        setError('Projects can’t be saved on this device or browser right now.');
+        setError('Your images can’t be saved on this device or browser right now.');
       });
   }, [owner]);
 
@@ -50,7 +53,7 @@ export default function Projects() {
     try {
       await deleteProject(owner, id);
     } catch {
-      setError('That project couldn’t be deleted. Please try again.');
+      setError('That image couldn’t be deleted. Please try again.');
     }
     refresh();
   };
@@ -60,93 +63,107 @@ export default function Projects() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/editor'));
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
-      <View style={styles.head}>
-        <Text style={styles.title}>Projects</Text>
-        <Button label="Back to editor" variant="ghost" onPress={back} />
-      </View>
-      <Text style={styles.note}>
-        Every photo you choose is saved here as you edit, on this device only. Tap a project to keep editing.
-      </Text>
-      {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
-
-      {recent.length > 0 ? (
-        <View style={styles.recent}>
-          <Text style={styles.recentTitle}>Recent exports</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.recentRow}>
-            {recent.map((p) => (
-              <Pressable
-                key={p.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
-                onPress={() => open(p.id)}
-                style={styles.recentCard}>
-                <View style={styles.recentThumb}>
-                  {p.thumb ? (
-                    <Image source={{ uri: p.thumb }} style={styles.thumb} resizeMode="contain" />
-                  ) : (
-                    <Text style={styles.noThumb}>No preview</Text>
-                  )}
-                </View>
-                <Text style={styles.cardLabel} numberOfLines={1}>
-                  {p.label || 'Photo'}
-                </Text>
-                <Text style={styles.cardDate}>{when(p.exportedAt)}</Text>
-                <Text style={styles.editAgain}>Edit again</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+    <AppFrame active="projects">
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.head}>
+          <IconButton icon="back" label="Back" onPress={back} />
+          <Text style={styles.title} accessibilityRole="header">
+            My images
+          </Text>
         </View>
-      ) : null}
+        <ScrollView contentContainerStyle={styles.page}>
+          <Text style={styles.note}>
+            Every photo you choose is saved here as you edit, on this device only. Tap one to keep editing.
+          </Text>
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
 
-      <ScrollView contentContainerStyle={styles.grid}>
-        {projects === null ? null : projects.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No projects yet</Text>
-            <Text style={styles.note}>Choose a photo in the editor and it will appear here.</Text>
-            <Button label="Choose a photo" onPress={back} />
-          </View>
-        ) : (
-          projects.map((p) => (
-            <View key={p.id} style={styles.card}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Open project, ${p.label}, edited ${when(p.updatedAt)}`}
-                onPress={() => open(p.id)}
-                style={styles.thumbWrap}>
-                {p.thumb ? (
-                  <Image source={{ uri: p.thumb }} style={styles.thumb} resizeMode="contain" />
-                ) : (
-                  <Text style={styles.noThumb}>No preview</Text>
-                )}
-              </Pressable>
-              <Text style={styles.cardLabel} numberOfLines={1}>
-                {p.label || 'Photo'}
-              </Text>
-              <Text style={styles.cardDate}>{when(p.updatedAt)}</Text>
-              {confirming === p.id ? (
-                <View style={styles.confirm}>
-                  <Chip label="Delete" selected onPress={() => remove(p.id)} />
-                  <Chip label="Keep" selected={false} onPress={() => setConfirming(null)} />
+          {recent.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Recent exports</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.recentRow}>
+                {recent.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+                    onPress={() => open(p.id)}
+                    style={styles.recentCard}>
+                    <Thumb uri={p.thumb} size={RECENT_SIZE} />
+                    <Text style={styles.cardLabel} numberOfLines={1}>
+                      {p.label || 'Photo'}
+                    </Text>
+                    <Text style={styles.cardDate}>{when(p.exportedAt)}</Text>
+                    <Text style={styles.editAgain}>Edit again</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            {projects && projects.length > 0 ? <Text style={styles.sectionTitle}>All images</Text> : null}
+            <View style={styles.grid}>
+              {projects === null ? null : projects.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>No images yet</Text>
+                  <Text style={styles.emptyNote}>Choose a photo in the editor and it will appear here.</Text>
+                  <Button label="Choose a photo" onPress={back} />
                 </View>
               ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete project, ${p.label}`}
-                  onPress={() => setConfirming(p.id)}
-                  style={styles.deleteBtn}>
-                  <Text style={styles.deleteText}>Delete</Text>
-                </Pressable>
+                projects.map((p) => (
+                  <View key={p.id} style={styles.card}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open, ${p.label || 'Photo'}, edited ${when(p.updatedAt)}`}
+                      onPress={() => open(p.id)}>
+                      <Thumb uri={p.thumb} size={TILE_SIZE} />
+                    </Pressable>
+                    <Text style={styles.cardLabel} numberOfLines={1}>
+                      {p.label || 'Photo'}
+                    </Text>
+                    <Text style={styles.cardDate}>{when(p.updatedAt)}</Text>
+                    {confirming === p.id ? (
+                      <View style={styles.confirm}>
+                        <Chip label="Delete" selected onPress={() => remove(p.id)} />
+                        <Chip label="Keep" selected={false} onPress={() => setConfirming(null)} />
+                      </View>
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete image, ${p.label || 'Photo'}`}
+                        onPress={() => setConfirming(p.id)}
+                        style={styles.deleteBtn}>
+                        <Text style={styles.deleteText}>Delete</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ))
               )}
             </View>
-          ))
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </AppFrame>
+  );
+}
+
+const TILE_SIZE = 140;
+const RECENT_SIZE = 120;
+
+/** The saved preview, cropped square for the grid. */
+function Thumb({ uri, size }: { uri: string | null; size: number }) {
+  return (
+    <View style={[styles.thumb, { width: size, height: size }]}>
+      {uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <Text style={styles.noThumb}>No preview</Text>
+      )}
+    </View>
   );
 }
 
@@ -155,65 +172,49 @@ const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
   },
   title: { ...Type.title, color: Colors.cream },
-  note: { color: Colors.muted, lineHeight: 20, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
-  error: { color: Colors.danger, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-    width: '100%',
-    maxWidth: 960,
-    alignSelf: 'center',
-  },
-  empty: { width: '100%', alignItems: 'center', gap: Spacing.md, paddingTop: Spacing.xxl },
+  page: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: Spacing.lg, gap: Spacing.lg },
+  note: { color: Colors.muted, lineHeight: 20 },
+  error: { color: Colors.danger },
+  section: { gap: Spacing.sm },
+  sectionTitle: { ...Type.title, color: Colors.cream, fontSize: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  empty: { width: '100%', alignItems: 'center', gap: Spacing.md, paddingTop: Spacing.xl },
   emptyTitle: { ...Type.title, color: Colors.cream },
+  emptyNote: { color: Colors.muted, lineHeight: 20, textAlign: 'center' },
   card: {
-    width: 160,
+    width: TILE_SIZE + Spacing.sm * 2,
     backgroundColor: Colors.panel,
-    borderRadius: Radius.md,
+    borderRadius: Radius.tile,
     borderWidth: 1,
     borderColor: Colors.line,
     padding: Spacing.sm,
   },
-  thumbWrap: {
-    height: 140,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.ink,
+  thumb: {
+    borderRadius: Radius.md,
+    backgroundColor: Colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  thumb: { width: '100%', height: '100%' },
   noThumb: { color: Colors.muted, fontSize: 12 },
   cardLabel: { color: Colors.cream, fontWeight: '700', fontSize: 13, marginTop: Spacing.sm },
   cardDate: { color: Colors.muted, fontSize: 12, marginTop: 2 },
   confirm: { flexDirection: 'row', gap: Spacing.xs, marginTop: Spacing.sm },
-  recent: { paddingTop: Spacing.md, width: '100%', maxWidth: 960, alignSelf: 'center' },
-  recentTitle: { ...Type.title, color: Colors.cream, fontSize: 16, paddingHorizontal: Spacing.lg },
-  recentRow: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xs },
+  recentRow: { gap: Spacing.md, paddingBottom: Spacing.xs },
   recentCard: {
-    width: 120,
+    width: RECENT_SIZE + Spacing.sm * 2,
     backgroundColor: Colors.panel,
-    borderRadius: Radius.md,
+    borderRadius: Radius.tile,
     borderWidth: 1,
     borderColor: Colors.line,
     padding: Spacing.sm,
   },
-  recentThumb: {
-    height: 90,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  editAgain: { color: Colors.ember, fontWeight: '700', fontSize: 13, marginTop: Spacing.xs },
+  editAgain: { color: Colors.cream, fontWeight: '700', fontSize: 13, marginTop: Spacing.xs, textDecorationLine: 'underline' },
   deleteBtn: { minHeight: 44, justifyContent: 'center' },
   deleteText: { color: Colors.danger, fontWeight: '700', fontSize: 13 },
 });

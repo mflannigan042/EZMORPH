@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { IconButton } from '@/components/IconButton';
 import { LegalLinks } from '@/components/legal';
 import { Button, Screen, Wordmark } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/constants/legal';
@@ -64,7 +65,7 @@ export default function DeleteAccount() {
     <Screen scroll style={styles.wrap}>
       <View style={styles.top}>
         <Wordmark size={20} />
-        <Button label="Close" variant="ghost" onPress={close} />
+        <IconButton icon="close" label="Close" onPress={close} />
       </View>
       <Text style={styles.title} accessibilityRole="header">
         Delete your account
@@ -125,17 +126,30 @@ export default function DeleteAccount() {
               {error}
             </Text>
           )}
-          <Button
+          <DangerButton
             label={busy ? 'Deleting…' : 'Delete my account'}
             onPress={onDelete}
             disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}
-            style={styles.danger}
           />
           <Button label="Keep my account" variant="ghost" onPress={close} disabled={busy} />
         </>
       )}
       <LegalLinks />
     </Screen>
+  );
+}
+
+/** Solid red, not the orange gradient: the one destructive action on the page. */
+function DangerButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.danger, pressed && { opacity: 0.85 }, disabled && { opacity: 0.45 }]}>
+      <Text style={styles.dangerText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -154,28 +168,36 @@ const styles = StyleSheet.create({
   title: { ...Type.title, color: Colors.cream, marginTop: Spacing.md },
   body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 23 },
   strong: { fontWeight: '700', opacity: 1 },
-  link: { color: Colors.glow, textDecorationLine: 'underline' },
+  link: { color: Colors.cream, textDecorationLine: 'underline' },
   card: {
     gap: Spacing.sm,
     backgroundColor: Colors.panel,
     borderColor: Colors.line,
     borderWidth: 1,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.tile,
     padding: Spacing.lg,
   },
   bulletRow: { flexDirection: 'row', gap: Spacing.sm },
-  bulletDot: { ...Type.body, color: Colors.emberHot, lineHeight: 23 },
+  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 23 },
   fieldLabel: { ...Type.small, color: Colors.muted },
   input: {
     minHeight: 52,
-    borderRadius: Radius.md,
+    borderRadius: Radius.tile,
     borderWidth: 1,
     borderColor: Colors.line,
-    backgroundColor: Colors.panel,
+    backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,
     fontSize: 16,
   },
   error: { color: Colors.danger, fontSize: 14, lineHeight: 20 },
-  danger: { backgroundColor: Colors.danger },
+  danger: {
+    minHeight: 52,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.danger,
+  },
+  dangerText: { color: Colors.onEmber, fontSize: 16, fontWeight: '700' },
 });

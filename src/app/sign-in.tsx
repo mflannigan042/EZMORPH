@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -9,6 +9,9 @@ import { auth, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMe
 type Mode = 'choose' | 'email' | 'email-sent' | 'email-confirm' | 'reset-sent' | 'phone' | 'phone-code';
 
 const RECAPTCHA_ID = 'recaptcha-container';
+
+// From this window width the form sits in a centered card instead of on the bare page.
+const CARD_FROM_WIDTH = 640;
 
 /**
  * Sign-in with Apple, Google, an emailed link or a texted code. When sign-in
@@ -23,6 +26,7 @@ export default function SignIn() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [confirmation, setConfirmation] = useState<PhoneConfirmation | null>(null);
+  const { width } = useWindowDimensions();
 
   // Opened from an emailed sign-in link (web): finish signing in.
   useEffect(() => {
@@ -114,110 +118,112 @@ export default function SignIn() {
   return (
     <Screen scroll style={styles.wrap}>
       <Wordmark />
-      <View style={styles.head}>
-        <Text style={styles.title}>{TITLES[mode]}</Text>
-        <Text style={styles.body}>
-          {mode === 'email' && usePassword
-            ? 'Sign in with your email and password. New here? The same step creates your account.'
-            : BODIES[mode]}
-        </Text>
-      </View>
-
-      {mode === 'choose' && (
-        <View style={styles.list}>
-          {ordered.map(({ method, label }, i) => (
-            <Button
-              key={method}
-              label={label}
-              variant={i === 0 ? 'primary' : 'secondary'}
-              disabled={busy}
-              onPress={() => choose(method)}
-            />
-          ))}
+      <View style={[styles.form, width >= CARD_FROM_WIDTH && styles.card]}>
+        <View style={styles.head}>
+          <Text style={styles.title}>{TITLES[mode]}</Text>
+          <Text style={styles.body}>
+            {mode === 'email' && usePassword
+              ? 'Sign in with your email and password. New here? The same step creates your account.'
+              : BODIES[mode]}
+          </Text>
         </View>
-      )}
 
-      {(mode === 'email' || mode === 'email-confirm') && (
-        <View style={styles.list}>
-          <Field
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            keyboardType="email-address"
-            autoComplete="email"
-            label="Email address"
-          />
-          {usePassword && mode === 'email' ? (
-            <>
-              <Field
-                value={password}
-                onChangeText={setPassword}
-                placeholder="At least 6 characters"
-                secureTextEntry
-                autoComplete="password"
-                label="Password"
+        {mode === 'choose' && (
+          <View style={styles.list}>
+            {ordered.map(({ method, label }, i) => (
+              <Button
+                key={method}
+                label={label}
+                variant={i === 0 ? 'primary' : 'secondary'}
+                disabled={busy}
+                onPress={() => choose(method)}
               />
-              <Button label="Continue" disabled={busy} onPress={signInWithPassword} />
-              <Button label="Forgot password?" variant="ghost" disabled={busy} onPress={resetPassword} />
-            </>
-          ) : (
-            <Button
-              label={mode === 'email' ? 'Send sign-in link' : 'Sign in'}
-              disabled={busy}
-              onPress={mode === 'email' ? sendLink : confirmLink}
+            ))}
+          </View>
+        )}
+
+        {(mode === 'email' || mode === 'email-confirm') && (
+          <View style={styles.list}>
+            <Field
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoComplete="email"
+              label="Email address"
             />
-          )}
-          <Button label="Back" variant="ghost" onPress={() => setMode('choose')} />
-        </View>
-      )}
+            {usePassword && mode === 'email' ? (
+              <>
+                <Field
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="At least 6 characters"
+                  secureTextEntry
+                  autoComplete="password"
+                  label="Password"
+                />
+                <Button label="Continue" disabled={busy} onPress={signInWithPassword} />
+                <Button label="Forgot password?" variant="ghost" disabled={busy} onPress={resetPassword} />
+              </>
+            ) : (
+              <Button
+                label={mode === 'email' ? 'Send sign-in link' : 'Sign in'}
+                disabled={busy}
+                onPress={mode === 'email' ? sendLink : confirmLink}
+              />
+            )}
+            <Button label="Back" variant="ghost" onPress={() => setMode('choose')} />
+          </View>
+        )}
 
-      {mode === 'reset-sent' && (
-        <View style={styles.list}>
-          <Button label="Back to sign in" variant="secondary" onPress={() => setMode('email')} />
-        </View>
-      )}
+        {mode === 'reset-sent' && (
+          <View style={styles.list}>
+            <Button label="Back to sign in" variant="secondary" onPress={() => setMode('email')} />
+          </View>
+        )}
 
-      {mode === 'email-sent' && (
-        <View style={styles.list}>
-          <Button label="Use a different email" variant="secondary" onPress={() => setMode('email')} />
-        </View>
-      )}
+        {mode === 'email-sent' && (
+          <View style={styles.list}>
+            <Button label="Use a different email" variant="secondary" onPress={() => setMode('email')} />
+          </View>
+        )}
 
-      {mode === 'phone' && (
-        <View style={styles.list}>
-          <Field
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="(555) 123-4567"
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            label="US phone number"
-          />
-          <Button label="Text me a code" disabled={busy} onPress={sendCode} />
-          <Button label="Back" variant="ghost" onPress={() => setMode('choose')} />
-        </View>
-      )}
+        {mode === 'phone' && (
+          <View style={styles.list}>
+            <Field
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="(555) 123-4567"
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              label="US phone number"
+            />
+            <Button label="Text me a code" disabled={busy} onPress={sendCode} />
+            <Button label="Back" variant="ghost" onPress={() => setMode('choose')} />
+          </View>
+        )}
 
-      {mode === 'phone-code' && (
-        <View style={styles.list}>
-          <Field
-            value={code}
-            onChangeText={setCode}
-            placeholder="123456"
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            label="6-digit code"
-          />
-          <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={confirmCode} />
-          <Button label="Send a new code" variant="ghost" onPress={() => setMode('phone')} />
-        </View>
-      )}
+        {mode === 'phone-code' && (
+          <View style={styles.list}>
+            <Field
+              value={code}
+              onChangeText={setCode}
+              placeholder="123456"
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              label="6-digit code"
+            />
+            <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={confirmCode} />
+            <Button label="Send a new code" variant="ghost" onPress={() => setMode('phone')} />
+          </View>
+        )}
 
-      {error ? (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+      </View>
 
       {/* Invisible reCAPTCHA for phone sign-in on the web. */}
       <View nativeID={RECAPTCHA_ID} />
@@ -284,17 +290,25 @@ function Field({
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.xl },
-  head: { gap: Spacing.sm, marginTop: Spacing.xxl },
+  form: { gap: Spacing.xl },
+  card: {
+    backgroundColor: Colors.panel,
+    borderColor: Colors.line,
+    borderWidth: 1,
+    borderRadius: Radius.sheet,
+    padding: Spacing.xl,
+  },
+  head: { gap: Spacing.sm, marginTop: Spacing.lg },
   title: { ...Type.title, color: Colors.cream },
   body: { ...Type.body, color: Colors.muted, lineHeight: 22 },
   list: { gap: Spacing.md },
   fieldLabel: { ...Type.small, color: Colors.muted },
   input: {
     minHeight: 52,
-    borderRadius: Radius.md,
+    borderRadius: Radius.tile,
     borderWidth: 1,
     borderColor: Colors.line,
-    backgroundColor: Colors.panel,
+    backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,
     fontSize: 16,

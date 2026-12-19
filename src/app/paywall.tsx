@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { LegalLinks } from '@/components/legal';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
@@ -29,6 +31,16 @@ const PERKS = [
   'AI Expand, background swap and object removal',
   'Exports up to 4K with no watermark',
   'Works on iPhone, Android and the web',
+];
+
+// The product, tool by tool. Counts match the limits in the design spec.
+const TOOLS: { icon: IconName; name: string; note: string }[] = [
+  { icon: 'resize', name: 'Resize', note: 'Any platform size' },
+  { icon: 'compress', name: 'Compress', note: 'Hit a file size' },
+  { icon: 'upscale', name: 'Upscale', note: '2× to 4×' },
+  { icon: 'sparkles', name: 'AI edits', note: 'Expand, swap, erase' },
+  { icon: 'batch', name: 'Batch', note: 'Up to 50 photos' },
+  { icon: 'collage', name: 'Collage', note: '2 to 9 photos' },
 ];
 
 export default function Paywall() {
@@ -84,10 +96,19 @@ export default function Paywall() {
     <Screen scroll style={styles.wrap}>
       <Wordmark />
       <Text style={styles.title}>Unlock EZMorph Pro</Text>
+      <View style={styles.tools}>
+        {TOOLS.map((t) => (
+          <View key={t.name} style={styles.tool}>
+            <Icon name={t.icon} size={24} />
+            <Text style={styles.toolName}>{t.name}</Text>
+            <Text style={styles.toolNote}>{t.note}</Text>
+          </View>
+        ))}
+      </View>
       <View style={styles.perks}>
         {PERKS.map((p) => (
           <Text key={p} style={styles.perk}>
-            <Text style={{ color: Colors.emberHot }}>{'✓  '}</Text>
+            <Text style={{ color: Colors.cream }}>{'✓  '}</Text>
             {p}
           </Text>
         ))}
@@ -104,13 +125,16 @@ export default function Paywall() {
               disabled={busy}
               onPress={() => setPlan(p.id)}
               style={[styles.plan, on && styles.planOn]}>
+              <View style={[styles.radio, on && styles.radioOn]}>
+                {on ? <Icon name="check" size={16} color={Colors.cream} /> : null}
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.planName}>{p.name}</Text>
-                <Text style={styles.planNote}>{p.note}</Text>
+                <Text style={[styles.planName, on && styles.onSelected]}>{p.name}</Text>
+                <Text style={[styles.planNote, on && styles.onSelected]}>{p.note}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Text style={styles.badge}>{p.badge}</Text>
-                <Text style={styles.price}>{p.price}</Text>
+                <Text style={[styles.price, on && styles.onSelected]}>{p.price}</Text>
               </View>
             </Pressable>
           );
@@ -125,7 +149,7 @@ export default function Paywall() {
           {error}
         </Text>
       )}
-      <Button label={cta} onPress={buy} disabled={busy} />
+      <PrimaryButton label={cta} onPress={buy} disabled={busy} />
       <Text style={styles.terms}>{termsFor(plan)}</Text>
       <View style={styles.links}>
         {!IS_WEB && <Button label="Restore purchases" variant="ghost" onPress={buy} />}
@@ -180,6 +204,21 @@ const styles = StyleSheet.create({
   info: { ...Type.small, color: Colors.muted, textAlign: 'center' },
   error: { ...Type.small, color: Colors.danger, textAlign: 'center' },
   title: { ...Type.hero, color: Colors.cream, marginTop: Spacing.lg },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  tool: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 96,
+    minHeight: 96,
+    padding: Spacing.md,
+    borderRadius: Radius.tile,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    gap: 2,
+  },
+  toolName: { color: Colors.cream, fontSize: 15, fontWeight: '700', marginTop: Spacing.xs },
+  toolNote: { color: Colors.muted, fontSize: 12, lineHeight: 16 },
   perks: { gap: Spacing.sm },
   perk: { ...Type.body, color: Colors.cream },
   plans: { gap: Spacing.md, marginTop: Spacing.sm },
@@ -188,12 +227,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
+    minHeight: 72,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
     borderColor: Colors.line,
-    backgroundColor: Colors.panel,
+    backgroundColor: Colors.raised,
   },
-  planOn: { borderColor: Colors.emberHot, backgroundColor: '#1F2420' },
+  planOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
+  onSelected: { color: Colors.onChipOn },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: Colors.onChipOn, backgroundColor: Colors.onChipOn },
   planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   planNote: { color: Colors.muted, fontSize: 13 },
   badge: {
