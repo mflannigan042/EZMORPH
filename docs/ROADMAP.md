@@ -16,6 +16,14 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
 - [x] Photo import (FR-1): drag and drop, paste, file dialog, HEIC on web, Camera button, Android share-in, 100 MP limit and 40 MP warning, "couldn't be opened" message. Web driven in Chrome; camera and share-in untested (need a phone and a new development build)
 - [x] Reset all edits with a confirm (FR-10) and a Recent exports row on Projects with Edit again (FR-11). Web driven in Chrome; not tested on a phone
+- [x] Redesign (19 December, branch `feat/redesign-batch-collage`): one dark theme, phone dock and desktop rail shells, Home, Resize and crop, Compress and Upscale as their own tools with Original size and a before/after slider, Batch (up to 50 photos, ZIP) and Collage (2 to 9 photos, 25 or more layouts). Driven in Chrome on the web; not tried on a phone
+- [ ] Try the redesign on a real Android phone (dock, gestures, Compress estimate time, Batch memory, Collage drag and pinch, native gradient button)
+- [ ] Free-form crop handles (drag the corners). Crop is fixed ratios only for now; the crop grid is a guide
+- [x] Collage takes dropped photos on the web (Home, Batch and Collage all take drops)
+- [ ] A non-drag way to move a text or sticker layer, the photo in its frame and a photo in a Collage cell (X and Y sliders or arrow keys); today it is drag only
+- [ ] Add `public/index.html` with the dark background so first paint is not white; add a skip-to-content link
+- [ ] Upscale and Compress opened from Resize still show the old preset in the size line while the cards show the photo's own size; make them agree
+- [ ] My images: name project cards by file name or date, not only the preset
 - [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
