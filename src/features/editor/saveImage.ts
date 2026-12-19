@@ -43,6 +43,18 @@ export async function saveAndShareMany(
   return { saved: true, shared: false, message: `Saved ${items.length} slides to your photos, in posting order.` };
 }
 
+/** iOS and Android, batch: no zip file; every photo goes to the photo library, in order. */
+export async function saveZip(items: { base64: string; fileName: string }[], _zipName: string): Promise<SaveResult> {
+  const result = await saveAndShareMany(items);
+  const n = items.length;
+  return {
+    ...result,
+    message: result.saved
+      ? `Saved ${n} ${n === 1 ? 'photo' : 'photos'} to your photos.`
+      : 'Turn on photo access for EZMorph in Settings to save these photos.',
+  };
+}
+
 export async function saveAndShare(base64: string, fileName: string, format: ExportFormat = 'jpg'): Promise<SaveResult> {
   const { mime, uti } = EXPORT_FORMATS[format];
   const file = await writeTemp(base64, fileName);

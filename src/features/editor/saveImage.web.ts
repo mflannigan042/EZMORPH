@@ -1,12 +1,17 @@
+import { makeZipParts } from '../batch/zip';
 import { EXPORT_FORMATS, type ExportFormat } from './exportFormat';
 
 export type SaveResult = { saved: boolean; shared: boolean; message: string };
 
-function toBlob(base64: string, mime = 'image/jpeg'): Blob {
+function toBytes(base64: string): Uint8Array<ArrayBuffer> {
   const bytes = atob(base64);
   const buffer = new Uint8Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) buffer[i] = bytes.charCodeAt(i);
-  return new Blob([buffer], { type: mime });
+  return buffer;
+}
+
+function toBlob(base64: string, mime = 'image/jpeg'): Blob {
+  return new Blob([toBytes(base64)], { type: mime });
 }
 
 /**
@@ -78,6 +83,19 @@ export async function saveAndShareMany(
     await new Promise((r) => setTimeout(r, 250));
   }
   return { saved: true, shared: false, message: `Downloaded ${files.length} slides, numbered in posting order.` };
+}
+
+/**
+ * Web, batch: every file in one stored zip, downloaded as `zipName`. Each photo is decoded only when it is
+ * added and moved into a Blob straight away, so the browser never holds every decoded file at once.
+ */
+export async function saveZip(items: { base64: string; fileName: string }[], zipName: string): Promise<SaveResult> {
+  const parts: Blob[] = [];
+  for (const part of makeZipParts(items.map((i) => ({ name: i.fileName, data: () => toBytes(i.base64) })))) {
+    parts.push(new Blob([part as Uint8Array<ArrayBuffer>]));
+  }
+  download(new Blob(parts, { type: 'application/zip' }), zipName);
+  return { saved: true, shared: false, message: `Downloaded ${items.length} ${items.length === 1 ? 'photo' : 'photos'} in ${zipName}.` };
 }
 
 export type CopyResult = { copied: boolean; message: string };

@@ -1,0 +1,123 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  MAX_BATCH,
+  addToQueue,
+  fromPicked,
+  markDone,
+  markFailed,
+  markWorking,
+  nextQueued,
+  skipQueued,
+  summary,
+  type BatchItem,
+} from './queue.ts';
+
+const photo = (id: string, skipped: string | null = null) => ({
+  id,
+  uri: `blob:${id}`,
+  name: `${id}.jpg`,
+  width: null,
+  height: null,
+  skipped,
+});
+
+const item = (id: string, status: BatchItem['status'] = 'queued'): BatchItem => ({
+  id,
+  name: `${id}.jpg`,
+  status,
+  inBytes: null,
+  outBytes: null,
+  reason: null,
+});
+
+test('fromPicked starts skipped photos as skipped with their reason', () => {
+  const items = fromPicked([photo('a'), photo('b', 'Too big'), photo('c')]);
+  assert.deepEqual(
+    items.map((i) => [i.id, i.status, i.reason]),
+    [
+      ['a', 'queued', null],
+      ['b', 'skipped', 'Too big'],
+      ['c', 'queued', null],
+    ],
+  );
+  assert.equal(items[1].name, 'b.jpg');
+});
+
+test('nextQueued skips everything that is not queued, and is null when nothing is left', () => {
+  const items = [item('a', 'done'), item('b', 'skipped'), item('c', 'working'), item('d'), item('e')];
+  assert.equal(nextQueued(items)?.id, 'd');
+  assert.equal(nextQueued([item('a', 'failed')]), null);
+  assert.equal(nextQueued([]), null);
+});
+
+test('markWorking, markDone and markFailed change only their own item', () => {
+  const items = [item('a'), item('b'), item('c')];
+  const working = markWorking(items, 'b');
+  assert.deepEqual(working.map((i) => i.status), ['queued', 'working', 'queued']);
+  const done = markDone(working, 'b', 4_000_000, 600_000);
+  assert.deepEqual(done[1], { ...items[1], status: 'done', inBytes: 4_000_000, outBytes: 600_000 });
+  const failed = markFailed(done, 'c', 'Could not read this photo.');
+  assert.equal(failed[2].status, 'failed');
+  assert.equal(failed[2].reason, 'Could not read this photo.');
+  assert.deepEqual(failed[0], items[0]);
+  assert.deepEqual(failed[1], done[1]);
+  assert.notEqual(items[2].status, 'failed', 'input is not mutated');
+});
+
+test('skipQueued marks only waiting photos', () => {
+  const items = [item('a', 'done'), item('b'), item('c', 'failed'), item('d')];
+  const out = skipQueued(items, 'Cancelled');
+  assert.deepEqual(out.map((i) => [i.status, i.reason]), [
+    ['done', null],
+    ['skipped', 'Cancelled'],
+    ['failed', null],
+    ['skipped', 'Cancelled'],
+  ]);
+});
+
+test('summary counts, sums and progress', () => {
+  let items = [item('a'), item('b'), item('c'), item('d')];
+  assert.equal(summary(items).percent, 0);
+  items = markDone(items, 'a', 1000, 400);
+  items = markDone(items, 'b', 3000, 600);
+  const s = summary(items);
+  assert.deepEqual(
+    [s.total, s.done, s.failed, s.skipped, s.inBytes, s.outBytes, s.percent],
+    [4, 2, 0, 0, 4000, 1000, 50],
+  );
+  items = markFailed(items, 'c', 'x');
+  items = skipQueued(items, 'Cancelled');
+  const end = summary(items);
+  assert.deepEqual([end.done, end.failed, end.skipped, end.percent], [2, 1, 1, 100]);
+});
+
+test('summary of an empty queue is all zeros, and percent never passes 100', () => {
+  assert.deepEqual(summary([]), { total: 0, done: 0, failed: 0, skipped: 0, inBytes: 0, outBytes: 0, percent: 0 });
+  const many = Array.from({ length: 7 }, (_, i) => item(`i${i}`, 'done'));
+  assert.equal(summary(many).percent, 100);
+  assert.equal(summary(markWorking([item('a')], 'a')).percent, 0);
+});
+
+test('Totals compare like with like when an input size is unknown', () => {
+  let items = [item('a'), item('b')];
+  items = markDone(items, 'a', null, 500);
+  items = markDone(items, 'b', 2000, 300);
+  const s = summary(items);
+  assert.equal(s.inBytes, 2000);
+  assert.equal(s.outBytes, 300);
+});
+
+test('The queue holds at most MAX_BATCH photos and says how many were left out', () => {
+  assert.equal(MAX_BATCH, 50);
+  const first = Array.from({ length: 45 }, (_, i) => item(`a${i}`));
+  const more = Array.from({ length: 10 }, (_, i) => item(`b${i}`));
+  const r = addToQueue(first, more);
+  assert.equal(r.items.length, MAX_BATCH);
+  assert.equal(r.dropped, 5);
+  assert.equal(r.items[49].id, 'b4');
+  assert.deepEqual(addToQueue([], [item('x')]), { items: [item('x')], dropped: 0 });
+  assert.equal(addToQueue(first.concat(more).slice(0, 50), [item('z')]).dropped, 1);
+});
