@@ -35,7 +35,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Owner: make sure `support@ezmorph.app` is a working mailbox
 - [ ] Owner: Stripe live mode (steps in [web-payments.md](web-payments.md))
 - [ ] Remove the "Preview build" and "Test mode" notes as each part goes live
-- [ ] Store listing: text, screenshots, data safety form
+- [ ] Store listing: text, screenshots. Data safety form: answers written in [play-data-safety.md](play-data-safety.md), owner enters them in Play Console
 - [ ] Work through [CHECKLIST.md](CHECKLIST.md)
 
 ## Release 2: iPhone
