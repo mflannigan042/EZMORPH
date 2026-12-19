@@ -6,7 +6,7 @@ import { checkSize, isHeic, isSupportedPhoto, readImageSize, UNSUPPORTED_MESSAGE
 const HEADER_BYTES = 1 << 20;
 
 /** Throws an Error whose message is meant for the user. */
-async function toPhotoUri(file: File): Promise<{ uri: string; warning: string | null }> {
+export async function toPhotoUri(file: File): Promise<{ uri: string; warning: string | null }> {
   if (!isSupportedPhoto(file.name, file.type)) throw new Error(UNSUPPORTED_MESSAGE);
 
   let blob: Blob = file;

@@ -24,6 +24,12 @@ export function checkSize(width: number, height: number): SizeCheck {
   return { level: 'ok' };
 }
 
+/** Keeps the first `max` photos and says how many were left out. */
+export function capPhotos<T>(items: T[], max: number): { keep: T[]; dropped: number } {
+  const keep = items.slice(0, Math.max(0, max));
+  return { keep, dropped: items.length - keep.length };
+}
+
 export const UNSUPPORTED_MESSAGE = 'That file isn’t a photo EZMorph can open. Use JPG, PNG, WebP, GIF or HEIC.';
 
 const SUPPORTED_MIME = /^image\/(jpeg|png|webp|gif|heic|heif)$/i;

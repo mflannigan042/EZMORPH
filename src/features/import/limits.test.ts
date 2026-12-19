@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkSize, isHeic, isSupportedPhoto, readImageSize } from './limits.ts';
+import { capPhotos, checkSize, isHeic, isSupportedPhoto, readImageSize } from './limits.ts';
 
 const bytes = (...n: number[]) => Uint8Array.from(n);
 const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -68,4 +68,10 @@ test('returns null for anything it does not recognise', () => {
   assert.equal(readImageSize(bytes(1, 2, 3)), null);
   assert.equal(readImageSize(bytes(...text('this is a text file, not a photo at all'))), null);
   assert.equal(readImageSize(bytes(0xff, 0xd8, 0xff, 0xd9, 0, 0, 0, 0, 0, 0, 0, 0)), null);
+});
+
+test('capPhotos keeps the first max photos and counts the rest', () => {
+  assert.deepEqual(capPhotos([1, 2, 3, 4], 3), { keep: [1, 2, 3], dropped: 1 });
+  assert.deepEqual(capPhotos([], 5), { keep: [], dropped: 0 });
+  assert.deepEqual(capPhotos([1, 2], 5), { keep: [1, 2], dropped: 0 });
 });
