@@ -17,8 +17,10 @@ export type SizePreset = {
   checked?: string;
   /** What the platform's own help page says about the area that stays visible or gets covered. Only written from an official page. */
   safeZone?: string;
-  /** A size limit the platform asks for, in KB. */
+  /** A size limit the platform asks for, in KB. Only set where an official page states it. */
   maxKB?: number;
+  /** Which file types the platform's own help page accepts, and anything it says about transparency. Only written from an official page (docs/FORMATS.md has the page and date). */
+  formatNote?: string;
 };
 
 /** A destination, such as "Instagram" or "Steam". `Popular` is the quick-pick row. */
@@ -40,6 +42,22 @@ const LI_BANNER = 'https://www.linkedin.com/help/linkedin/answer/a549049';
 const DISCORD_BANNER = 'https://support.discord.com/hc/en-us/articles/360028716472-Server-Banners';
 const SHOPIFY_MEDIA = 'https://help.shopify.com/en/manual/products/product-media/product-media-types';
 const SNAP_ADS = 'https://forbusiness.snapchat.com/advertising/ad-formats';
+const IG_RES = 'https://help.instagram.com/1631821640426723';
+const TWITCH_SETUP = 'https://help.twitch.tv/s/article/channel-page-setup';
+const AMAZON_IMG = 'https://sellercentral.amazon.com/help/hub/reference/external/G1881';
+const ETSY_IMG = 'https://help.etsy.com/hc/en-us/articles/115015663347-Requirements-and-Best-Practices-for-Images-in-Your-Etsy-Shop';
+const EBAY_PHOTOS = 'https://export.ebay.com/en/first-steps/manage-listings/photo-tips/';
+const WALMART_IMG = 'https://marketplacelearn.walmart.com/guides/Item%20setup/Item%20content,%20imagery,%20and%20media/Product-detail-page:-Image-guidelines-&-requirements';
+const PLAY_ASSETS = 'https://support.google.com/googleplay/android-developer/answer/9866151';
+
+const FMT_ETSY = 'Etsy lists JPG, GIF, PNG, SVG and HEIC. It does not list WebP, and transparent areas of a PNG show as black.';
+const FMT_AMAZON = 'Amazon accepts JPEG (recommended), TIFF, PNG and non-animated GIF. It does not list WebP.';
+const FMT_WALMART = 'Walmart accepts JPEG, JPG, PNG and BMP, not GIF, and 5 MB or less. It does not list WebP.';
+const FMT_PINTEREST = 'Pinterest accepts BMP, JPEG, PNG, TIFF and WebP, up to 20 MB on the web.';
+const FMT_TWITCH = 'Twitch accepts a JPEG, PNG or GIF profile picture of 10 MB or less. It does not list WebP.';
+const FMT_YT_PROFILE = 'YouTube accepts a JPG, GIF, BMP or PNG profile picture of 15 MB or less. It does not list WebP.';
+const FMT_PLAY_ICON = 'Google Play wants a 32-bit PNG (alpha allowed) of 1,024 KB or less.';
+const FMT_PLAY_SHOT = 'Google Play screenshots are JPEG or 24-bit PNG with no alpha, 8 MB or less, each side 320 to 3,840 px.';
 
 export const SIZE_PRESETS: SizePreset[] = [
   { id: 'ig-portrait', name: 'Instagram Portrait', short: 'IG Portrait', width: 1080, height: 1350, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
@@ -48,7 +66,7 @@ export const SIZE_PRESETS: SizePreset[] = [
   { id: 'ig-landscape', name: 'Instagram Landscape', short: 'IG Landscape', width: 1080, height: 566, group: 'Instagram', popular: true, source: IG_FEED, checked: CHECKED_ON },
   { id: 'youtube', name: 'YouTube Thumbnail', short: 'YouTube', width: 1280, height: 720, group: 'YouTube', popular: true, source: YT_THUMB, checked: CHECKED_ON },
   { id: 'x-post', name: 'X Post', short: 'X Post', width: 1920, height: 1080, group: 'X', popular: true, source: X_ADS, checked: CHECKED_ON },
-  { id: 'pinterest', name: 'Pinterest Pin', short: 'Pinterest', width: 1000, height: 1500, group: 'Pinterest', popular: true, source: PIN_SPECS, checked: CHECKED_ON },
+  { id: 'pinterest', name: 'Pinterest Pin', short: 'Pinterest', width: 1000, height: 1500, group: 'Pinterest', popular: true, source: PIN_SPECS, checked: CHECKED_ON, formatNote: FMT_PINTEREST },
   { id: 'facebook', name: 'Facebook Post', short: 'Facebook', width: 1200, height: 630, group: 'Facebook', popular: true, source: META_RATIOS, checked: CHECKED_ON },
   { id: 'linkedin', name: 'LinkedIn Post', short: 'LinkedIn', width: 1200, height: 627, group: 'LinkedIn', popular: true },
   { id: 'facebook-cover', name: 'Facebook Cover', short: 'FB Cover', width: 1640, height: 624, group: 'Facebook', popular: true },
@@ -69,7 +87,11 @@ const S = {
   X: 'https://help.x.com',
   LinkedIn: 'https://www.linkedin.com/help/linkedin',
   Chat: 'https://support.discord.com',
-  Marketplaces: 'https://sellercentral.amazon.com',
+  Poshmark: 'https://support.poshmark.com',
+  Depop: 'https://www.depop.com',
+  Mercari: 'https://www.mercari.com/us/help_center',
+  WhatsApp: 'https://faq.whatsapp.com',
+  Twitch: 'https://help.twitch.tv',
   Print: 'https://en.wikipedia.org/wiki/Photographic_print_sizes',
   Screens: 'https://developer.apple.com/design/human-interface-guidelines',
 } as const;
@@ -84,6 +106,7 @@ const more = (
   source: string,
   maxKB?: number,
   checked?: string,
+  formatNote?: string,
 ): SizePreset => ({
   id,
   group,
@@ -94,6 +117,7 @@ const more = (
   source,
   ...(maxKB ? { maxKB } : {}),
   ...(checked ? { checked } : {}),
+  ...(formatNote ? { formatNote } : {}),
 });
 
 /** The host of a preset's help page, for a short "checked against" line. */
@@ -118,38 +142,38 @@ export function describeCheck(p: Pick<SizePreset, 'checked' | 'source'>): string
  * point at the platform's help centre and stay unmarked until someone compares them.
  */
 export const MORE_SIZES: SizePreset[] = [
-  more('ig-grid', 'Instagram', 'Instagram Grid 3:4', 'IG Grid', 1080, 1440, S.Instagram),
+  more('ig-grid', 'Instagram', 'Instagram Grid 3:4', 'IG Grid', 1080, 1440, IG_RES, undefined, CHECKED_ON),
   more('ig-profile', 'Instagram', 'Instagram Profile Photo', 'IG Profile', 320, 320, S.Instagram),
   more('fb-square', 'Facebook', 'Facebook Square Post', 'FB Square', 1080, 1080, META_MIN_PX, undefined, CHECKED_ON),
   more('fb-story', 'Facebook', 'Facebook Story', 'FB Story', 1080, 1920, META_RATIOS, undefined, CHECKED_ON),
   more('fb-event', 'Facebook', 'Facebook Event Cover', 'FB Event', 1920, 1005, S.Facebook),
   more('fb-group', 'Facebook', 'Facebook Group Cover', 'FB Group', 1640, 856, S.Facebook),
   more('fb-profile', 'Facebook', 'Facebook Profile Photo', 'FB Profile', 170, 170, S.Facebook),
-  more('yt-profile', 'YouTube', 'YouTube Channel Icon', 'YT Icon', 800, 800, S.YouTube),
+  more('yt-profile', 'YouTube', 'YouTube Channel Icon', 'YT Icon', 800, 800, YT_BRANDING, undefined, undefined, FMT_YT_PROFILE),
   more('yt-shorts', 'YouTube', 'YouTube Shorts Cover', 'Shorts', 1080, 1920, S.YouTube),
   more('snap-story', 'Snapchat', 'Snapchat Snap / Story', 'Snap · Story', 1080, 1920, SNAP_ADS, undefined, CHECKED_ON),
   more('tt-profile', 'TikTok', 'TikTok Profile Photo', 'TT Profile', 200, 200, S.TikTok),
-  more('pin-square', 'Pinterest', 'Pinterest Square Pin', 'Pin Square', 1000, 1000, S.Pinterest),
-  more('pin-long', 'Pinterest', 'Pinterest Long Pin', 'Pin Long', 1000, 2100, S.Pinterest),
+  more('pin-square', 'Pinterest', 'Pinterest Square Pin', 'Pin Square', 1000, 1000, S.Pinterest, undefined, undefined, FMT_PINTEREST),
+  more('pin-long', 'Pinterest', 'Pinterest Long Pin', 'Pin Long', 1000, 2100, S.Pinterest, undefined, undefined, FMT_PINTEREST),
   more('x-profile', 'X', 'X Profile Photo', 'X Profile', 400, 400, X_PHOTOS, undefined, CHECKED_ON),
   more('li-square', 'LinkedIn', 'LinkedIn Square Post', 'LI Square', 1200, 1200, S.LinkedIn),
   more('li-company', 'LinkedIn', 'LinkedIn Company Cover', 'LI Company', 1128, 191, S.LinkedIn),
   more('li-profile', 'LinkedIn', 'LinkedIn Profile Photo', 'LI Profile', 400, 400, S.LinkedIn),
-  more('wa-profile', 'WhatsApp', 'WhatsApp Profile Photo', 'WA Profile', 500, 500, S.Chat),
+  more('wa-profile', 'WhatsApp', 'WhatsApp Profile Photo', 'WA Profile', 500, 500, S.WhatsApp),
   more('dc-icon', 'Discord', 'Discord Server Icon', 'Discord Icon', 512, 512, S.Chat),
   more('dc-banner', 'Discord', 'Discord Server Banner', 'Discord Banner', 960, 540, DISCORD_BANNER, undefined, CHECKED_ON),
-  more('twitch-banner', 'Twitch', 'Twitch Profile Banner', 'Twitch Banner', 1200, 480, S.Chat),
-  more('twitch-offline', 'Twitch', 'Twitch Offline Screen', 'Twitch Offline', 1920, 1080, S.Chat),
-  more('amazon', 'Amazon', 'Amazon Main Image', 'Amazon', 2000, 2000, S.Marketplaces, 10240),
-  more('etsy', 'Etsy', 'Etsy Listing Photo', 'Etsy', 2700, 2025, S.Marketplaces, 1024),
-  more('etsy-icon', 'Etsy', 'Etsy Shop Icon', 'Etsy Icon', 500, 500, S.Marketplaces),
-  more('etsy-banner', 'Etsy', 'Etsy Shop Banner', 'Etsy Banner', 3360, 840, S.Marketplaces),
-  more('ebay', 'eBay', 'eBay Listing Photo', 'eBay', 1600, 1600, S.Marketplaces),
+  more('twitch-banner', 'Twitch', 'Twitch Profile Banner', 'Twitch Banner', 1200, 480, TWITCH_SETUP, undefined, CHECKED_ON),
+  more('twitch-offline', 'Twitch', 'Twitch Offline Screen', 'Twitch Offline', 1920, 1080, S.Twitch),
+  more('amazon', 'Amazon', 'Amazon Main Image', 'Amazon', 2000, 2000, AMAZON_IMG, undefined, CHECKED_ON, FMT_AMAZON),
+  more('etsy', 'Etsy', 'Etsy Listing Photo', 'Etsy', 2700, 2025, ETSY_IMG, 1024, CHECKED_ON, FMT_ETSY),
+  more('etsy-icon', 'Etsy', 'Etsy Shop Logo', 'Etsy Icon', 500, 500, ETSY_IMG, undefined, CHECKED_ON, FMT_ETSY),
+  more('etsy-banner', 'Etsy', 'Etsy Shop Banner', 'Etsy Banner', 1600, 400, ETSY_IMG, undefined, CHECKED_ON, FMT_ETSY),
+  more('ebay', 'eBay', 'eBay Listing Photo', 'eBay', 1600, 1600, EBAY_PHOTOS, undefined, CHECKED_ON),
   more('shopify', 'Shopify', 'Shopify Product Image', 'Shopify', 2048, 2048, SHOPIFY_MEDIA, undefined, CHECKED_ON),
-  more('poshmark', 'Poshmark', 'Poshmark Listing Photo', 'Poshmark', 1200, 1200, S.Marketplaces),
-  more('depop', 'Depop', 'Depop Listing Photo', 'Depop', 1280, 1280, S.Marketplaces),
-  more('mercari', 'Mercari', 'Mercari Listing Photo', 'Mercari', 1200, 1200, S.Marketplaces),
-  more('walmart', 'Walmart', 'Walmart Item Image', 'Walmart', 2200, 2200, S.Marketplaces),
+  more('poshmark', 'Poshmark', 'Poshmark Listing Photo', 'Poshmark', 1200, 1200, S.Poshmark),
+  more('depop', 'Depop', 'Depop Listing Photo', 'Depop', 1280, 1280, S.Depop),
+  more('mercari', 'Mercari', 'Mercari Listing Photo', 'Mercari', 1200, 1200, S.Mercari),
+  more('walmart', 'Walmart', 'Walmart Item Image', 'Walmart', 2200, 2200, WALMART_IMG, 5120, CHECKED_ON, FMT_WALMART),
   more('print-5x7', 'Print', 'Print 5×7 in', 'Print 5×7', 2100, 1500, S.Print),
   more('print-a4', 'Print', 'Print A4', 'Print A4', 3508, 2480, S.Print),
   more('print-a5', 'Print', 'Print A5', 'Print A5', 2480, 1748, S.Print),
@@ -166,18 +190,37 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-/** Sizes from the destination library (`sizeLibrary.ts`). None is marked checked until someone compares it. */
+/**
+ * Library sizes someone has compared with an official help page, by preset id. Every other library
+ * size stays "Not yet compared". Add an entry only after reading the page (docs/DECISIONS.md).
+ */
+const LIBRARY_CHECKS: Record<string, Pick<SizePreset, 'source' | 'checked' | 'formatNote' | 'maxKB'>> = {
+  'etsy-square-listing-photo': { source: ETSY_IMG, checked: CHECKED_ON, formatNote: FMT_ETSY },
+  'etsy-portrait-listing-photo': { source: ETSY_IMG, checked: CHECKED_ON, formatNote: FMT_ETSY },
+  'etsy-mini-banner': { source: ETSY_IMG, checked: CHECKED_ON, formatNote: FMT_ETSY },
+  'etsy-order-receipt-banner': { source: ETSY_IMG, checked: CHECKED_ON, formatNote: FMT_ETSY },
+  // Twitch's page gives file types for the profile picture but no pixel size, so this one stays unchecked.
+  'twitch-profile-photo': { source: TWITCH_SETUP, formatNote: FMT_TWITCH },
+  'google-play-app-icon': { source: PLAY_ASSETS, checked: CHECKED_ON, formatNote: FMT_PLAY_ICON, maxKB: 1024 },
+  'google-play-phone-screenshot': { source: PLAY_ASSETS, checked: CHECKED_ON, formatNote: FMT_PLAY_SHOT },
+};
+
+/** Sizes from the destination library (`sizeLibrary.ts`). Unmarked unless `LIBRARY_CHECKS` lists them. */
 const LIBRARY_SIZES: SizePreset[] = LIBRARY.flatMap((c) =>
   c.groups.flatMap((g) =>
-    g.sizes.map(([item, width, height]) => ({
-      id: `${slug(g.group)}-${slug(item)}`,
-      group: g.group,
-      name: item.toLowerCase().includes(g.group.toLowerCase()) ? item : `${g.group} ${item}`,
-      short: item,
-      width,
-      height,
-      source: g.help,
-    })),
+    g.sizes.map(([item, width, height]) => {
+      const id = `${slug(g.group)}-${slug(item)}`;
+      return {
+        id,
+        group: g.group,
+        name: item.toLowerCase().includes(g.group.toLowerCase()) ? item : `${g.group} ${item}`,
+        short: item,
+        width,
+        height,
+        source: g.help,
+        ...LIBRARY_CHECKS[id],
+      };
+    }),
   ),
 );
 
