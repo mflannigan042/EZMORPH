@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { SIZE_PRESETS } from '../../constants/presets.ts';
-import { CROPS, START_DOC, editStateFromDoc, restoreDoc, startDocFor } from './doc.ts';
+import { CROPS, ORIGINAL_START, START_DOC, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor } from './doc.ts';
 import { NO_ADJUSTMENTS } from './looks.ts';
 
 test('Nothing saved gives the starting doc', () => {
@@ -65,4 +65,18 @@ test('Edit state follows the doc, with the crop ratio looked up and the matrix p
   assert.equal(s.matrix, matrix);
   assert.equal(s.vignette, NO_ADJUSTMENTS.vignette);
   assert.equal(editStateFromDoc(START_DOC, matrix).crop, null);
+});
+
+test('Original size draws the photo edge to edge: no border padding or shadow', () => {
+  for (const d of [startDocFor('compress'), startDocFor('upscale'), startDocFor('resize', 'crop'), ORIGINAL_START]) {
+    assert.equal(d.presetId, 'original');
+    assert.equal(d.padding, 0);
+    assert.equal(d.shadow, false);
+  }
+  assert.equal(startDocFor('resize').padding, START_DOC.padding);
+});
+
+test('Choosing Original size drops the default border but keeps one the user picked', () => {
+  assert.deepEqual(originalSizePatch(START_DOC), { presetId: 'original', padding: 0, shadow: false });
+  assert.deepEqual(originalSizePatch({ ...START_DOC, frame: 'solid', padding: 8 }), { presetId: 'original' });
 });

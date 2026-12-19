@@ -119,10 +119,21 @@ export function editStateFromDoc(doc: Doc, matrix: number[]): EditState {
   };
 }
 
+/** The starting doc for work on the photo's own size: no border or shadow, so every pixel of the photo is output. */
+export const ORIGINAL_START: Doc = { ...START_DOC, presetId: 'original', padding: 0, shadow: false };
+
+/**
+ * Choosing Original size: the default border would shrink the photo inside its own pixels, so it goes,
+ * unless the user picked a border style.
+ */
+export function originalSizePatch(d: Doc): Partial<Doc> {
+  return d.frame === 'none' ? { presetId: 'original', padding: 0, shadow: false } : { presetId: 'original' };
+}
+
 /** The doc a new visit starts from: Compress, Upscale and Resize > Crop work on the photo's own size. */
 export function startDocFor(tool: ToolId | undefined, sub?: string): Doc {
   if (tool === 'compress' || tool === 'upscale' || (tool === 'resize' && sub === 'crop')) {
-    return { ...START_DOC, presetId: 'original' };
+    return { ...ORIGINAL_START };
   }
   return { ...START_DOC };
 }

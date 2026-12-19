@@ -1,45 +1,48 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { SliderRow } from '@/components/SliderRow';
 import { Chip, Label } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
 import { EMOJI, SHAPES, newEmoji, newShape } from '@/features/editor/layers';
 
-import { ColorRow, SliderRow, styles } from './shared';
+import { Card, ColorRow, styles } from './shared';
 
 export function StickersPanel() {
   const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
   const { layers, slides } = doc;
   return (
     <>
-      <Label>Shapes</Label>
-      <View style={styles.row}>
-        {SHAPES.map((d) => (
-          <Pressable
-            key={d.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${d.name}`}
-            onPress={() => addLayer(newShape(d.id, slides, layers.length))}
-            style={styles.stickerBtn}>
-            <Text style={styles.stickerGlyph}>{d.glyph}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Label style={styles.gapTop}>Emoji</Label>
-      <View style={styles.row}>
-        {EMOJI.map((e) => (
-          <Pressable
-            key={e}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${e} sticker`}
-            onPress={() => addLayer(newEmoji(e, slides, layers.length))}
-            style={styles.stickerBtn}>
-            <Text style={styles.emojiGlyph}>{e}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Card title="Shapes">
+        <View style={styles.row}>
+          {SHAPES.map((d) => (
+            <Pressable
+              key={d.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${d.name}`}
+              onPress={() => addLayer(newShape(d.id, slides, layers.length))}
+              style={styles.stickerBtn}>
+              <Text style={styles.stickerGlyph}>{d.glyph}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+      <Card title="Emoji">
+        <View style={styles.row}>
+          {EMOJI.map((e) => (
+            <Pressable
+              key={e}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${e} sticker`}
+              onPress={() => addLayer(newEmoji(e, slides, layers.length))}
+              style={styles.stickerBtn}>
+              <Text style={styles.emojiGlyph}>{e}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
       {selected && selected.kind !== 'text' ? (
-        <>
-          <Label style={styles.gapTop}>Selected sticker</Label>
+        <Card>
+          <Label>Selected sticker</Label>
           <SliderRow
             label="Size"
             value={selected.size}
@@ -67,7 +70,7 @@ export function StickersPanel() {
             <Chip label="Center" selected={false} onPress={() => centerLayer(selected)} />
             <Chip label="Delete" selected={false} onPress={() => deleteLayer(selected.id)} />
           </View>
-        </>
+        </Card>
       ) : (
         <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo.</Text>
       )}

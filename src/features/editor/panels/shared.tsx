@@ -1,7 +1,8 @@
-import Slider from '@react-native-community/slider';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
@@ -142,69 +143,44 @@ export function TextControls({
   );
 }
 
-export function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  unit = '',
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  const shown = Math.round(value);
+/** A raised group of related controls with a small heading. */
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <View style={styles.gapTop}>
-      <View style={styles.sliderHead}>
-        <Label style={{ marginBottom: 0 }}>{label}</Label>
-        <Text style={styles.sliderValue}>
-          {shown > 0 && min < 0 ? '+' : ''}
-          {shown}
-          {unit}
-        </Text>
-      </View>
-      <Slider
-        accessibilityLabel={label}
-        minimumValue={min}
-        maximumValue={max}
-        step={1}
-        value={value}
-        onValueChange={onChange}
-        minimumTrackTintColor={Colors.emberHot}
-        maximumTrackTintColor={Colors.line}
-        thumbTintColor={Colors.cream}
-      />
+    <View style={styles.card}>
+      {title ? <Label>{title}</Label> : null}
+      {children}
     </View>
   );
 }
 
 export const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.raised,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    padding: Spacing.lg,
+  },
   times: { color: Colors.muted, fontSize: 18, paddingBottom: 12 },
   hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gapTop: { marginTop: Spacing.lg },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: Colors.line },
-  swatchOn: { borderColor: Colors.emberHot, transform: [{ scale: 1.08 }] },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.line },
+  swatchOn: { borderColor: Colors.chipOn, transform: [{ scale: 1.08 }] },
   stickerBtn: {
     width: 48,
     height: 48,
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.line,
+    backgroundColor: Colors.panel,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stickerGlyph: { color: Colors.cream, fontSize: 22 },
   emojiGlyph: { fontSize: 26 },
-  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
-  aiText: { color: Colors.muted, lineHeight: 21 },
+    aiText: { color: Colors.muted, lineHeight: 21 },
   input: {
     minHeight: 48,
     borderRadius: Radius.md,

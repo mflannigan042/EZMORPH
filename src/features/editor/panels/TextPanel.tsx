@@ -4,13 +4,13 @@ import { Chip } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
 import { newText, type TextLayer } from '@/features/editor/layers';
 
-import { TextControls, styles } from './shared';
+import { Card, TextControls, styles } from './shared';
 
 export function TextPanel() {
   const { doc, selected, selectedId, setSelectedId, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
   const { layers, slides } = doc;
   return (
-    <>
+    <Card>
       <View style={styles.row}>
         {layers
           .filter((l): l is TextLayer => l.kind === 'text')
@@ -36,6 +36,6 @@ export function TextPanel() {
           Add text, or press text on the photo to edit it. Drag it on the photo to move it.
         </Text>
       )}
-    </>
+    </Card>
   );
 }

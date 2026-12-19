@@ -10,6 +10,15 @@ import type { EditState } from './EditorCanvas';
 import type { ExportFormat } from './exportFormat';
 import type { Layer, TextLayer } from './layers';
 import type { Adjustments } from './looks';
+import type { ToolId } from './tools';
+import type { SizeEstimate } from './useSizeEstimate';
+
+/** The two views of the Resize tool. */
+export type ResizeSub = 'size' | 'crop';
+export const isResizeSub = (v: unknown): v is ResizeSub => v === 'size' || v === 'crop';
+
+/** Sizes before and after a finished enlargement, while its result is the open photo. */
+export type UpscaleDone = { beforeW: number; beforeH: number; afterW: number; afterH: number };
 
 /** What the editor's tool panels read and change. Built by the editor screen, which keeps all the state. */
 export type EditorApi = {
@@ -23,6 +32,14 @@ export type EditorApi = {
   fonts: SkTypefaceFontProvider | null;
   photoW: number;
   photoH: number;
+  /** The open photo's address (what the size tiles draw), or null before one is chosen. */
+  photoUri: string | number | null;
+  /** The photo's own output size after rotation and crop; null until it is decoded. `scaled` when capped at 17 MP. */
+  original: { width: number; height: number; scaled: boolean } | null;
+  tool: ToolId;
+  setTool: (tool: ToolId) => void;
+  sub: ResizeSub;
+  setSub: (sub: ResizeSub) => void;
   setStatus: (message: string | null) => void;
   rotateBy: (delta: 90 | -90) => void;
   setAdj: (patch: Partial<Adjustments>, key: string) => void;
@@ -40,6 +57,14 @@ export type EditorApi = {
   setCustomOn: (on: boolean) => void;
   customText: string;
   setCustomText: (text: string) => void;
+
+  /** The measured size of the file the current settings would save. Only measured while Compress is open. */
+  estimate: SizeEstimate;
+  /** Size in bytes of the photo's own file, or null when unknown. Only read while Compress is open. */
+  originalBytes: number | null;
+  /** Whether the canvas shows the before/after view for the open tool. Off again when the tool changes. */
+  compare: boolean;
+  setCompare: (on: boolean) => void;
 
   // Text and stickers
   selectedId: string | null;
@@ -62,6 +87,8 @@ export type EditorApi = {
   setUpscaleFactor: (f: UpscaleFactor) => void;
   runAi: () => Promise<void>;
   runUpscale: () => Promise<void>;
+  /** Set once an enlargement has finished and its result is open; null otherwise. */
+  upscaleDone: UpscaleDone | null;
 };
 
 const EditorContext = createContext<EditorApi | null>(null);

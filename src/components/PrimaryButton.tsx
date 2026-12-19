@@ -12,16 +12,19 @@ export function PrimaryButton({
   disabled,
   icon,
   style,
+  accessibilityHint,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  accessibilityHint?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}

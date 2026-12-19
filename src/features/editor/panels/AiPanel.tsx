@@ -1,10 +1,9 @@
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Chip, ChipRow, Label } from '@/components/ui';
-import { Colors } from '@/constants/theme';
+import { Button, Label } from '@/components/ui';
+import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { AiOp } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
-import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, scaleOf } from '@/features/ai/upscale';
 import { useEditor } from '@/features/editor/EditorContext';
 
 import { styles } from './shared';
@@ -27,90 +26,72 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     blurb: 'Erases something from the photo and fills in the space.',
     field: { label: 'What should be removed?', placeholder: 'The red car on the left' },
   },
-  {
-    id: 'upscale',
-    label: 'Enlarge',
-    blurb: 'Makes your photo bigger with more pixels, using Google’s AI upscaler. Best for small or low-resolution photos. It adds size and detail, but it won’t fix every blur.',
-  },
 ];
 
 export function AiPanel() {
-  const {
-    image,
-    label,
-    photoW,
-    photoH,
-    aiOp,
-    setAiOp,
-    aiText,
-    setAiText,
-    aiBusy,
-    aiUsage,
-    upscaleFactors,
-    chosenFactor,
-    setUpscaleFactor,
-    runAi,
-  } = useEditor();
+  const { image, label, aiOp, setAiOp, aiText, setAiText, aiBusy, aiUsage, runAi } = useEditor();
+  const active = AI_TOOLS.find((t) => t.id === aiOp);
   return (
     <>
-      <Label>AI tools</Label>
-      <View style={styles.row}>
-        {AI_TOOLS.map((t) => (
-          <Chip key={t.id} label={t.label} selected={aiOp === t.id} onPress={() => setAiOp(t.id)} />
-        ))}
+      <View style={local.tiles}>
+        {AI_TOOLS.map((t) => {
+          const on = aiOp === t.id;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => setAiOp(t.id)}
+              style={[local.tile, on && local.tileOn]}>
+              <Text style={[local.tileTitle, on && { color: Colors.onChipOn }]}>{t.label}</Text>
+              <Text style={[local.tileBlurb, on && { color: Colors.onChipOn }]}>{t.blurb}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <Text style={styles.aiText}>{AI_TOOLS.find((t) => t.id === aiOp)?.blurb}</Text>
-      {aiOp === 'expand' && (
-        <Text style={styles.hint}>Expands to the {label} shape you picked on the Size tab.</Text>
-      )}
-      {AI_TOOLS.find((t) => t.id === aiOp)?.field && (
-        <>
-          <Label>{AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}</Label>
+      {aiOp === 'expand' && <Text style={styles.hint}>Expands to the {label} shape you picked in Resize & crop.</Text>}
+      {active?.field && (
+        <View>
+          <Label>{active.field.label}</Label>
           <TextInput
             value={aiText}
             onChangeText={setAiText}
-            placeholder={AI_TOOLS.find((t) => t.id === aiOp)?.field?.placeholder}
+            placeholder={active.field.placeholder}
             placeholderTextColor={Colors.muted}
             maxLength={200}
             style={styles.input}
-            accessibilityLabel={AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}
+            accessibilityLabel={active.field.label}
           />
-        </>
+        </View>
       )}
-      {aiOp === 'upscale' &&
-        (upscaleFactors.length > 0 ? (
-          <>
-            <Label>Enlarge by</Label>
-            <ChipRow>
-              {UPSCALE_FACTORS.filter((f) => upscaleFactors.includes(f.id)).map((f) => (
-                <Chip key={f.id} label={f.label} selected={chosenFactor === f.id} onPress={() => setUpscaleFactor(f.id)} />
-              ))}
-            </ChipRow>
-            {chosenFactor ? (
-              <Text style={styles.hint}>
-                {photoW} × {photoH} becomes {photoW * scaleOf(chosenFactor)} × {photoH * scaleOf(chosenFactor)}.
-              </Text>
-            ) : null}
-          </>
-        ) : (
-          <Text style={styles.hint}>
-            {image
-              ? `This photo is already large (${((photoW * photoH) / 1_000_000).toFixed(1)} megapixels). Enlarging works on photos up to about ${MAX_ENLARGEABLE_MP} megapixels.`
-              : 'Choose a photo first.'}
-          </Text>
-        ))}
       <Button
-        label={aiBusy ? 'Working… this can take a minute' : aiOp === 'upscale' ? 'Enlarge photo' : 'Apply with AI'}
+        label={aiBusy ? 'Working… this can take a minute' : 'Apply with AI'}
+        variant="secondary"
         onPress={runAi}
-        disabled={!image || aiBusy || (aiOp === 'upscale' && !chosenFactor)}
+        disabled={!image || aiBusy}
       />
       <Text style={styles.hint}>
         {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
-        {aiOp === 'upscale'
-          ? 'Your photo is sent to Google Cloud’s Vertex AI to be enlarged. We don’t store it, and Google may keep it for a limited time to check for misuse. This uses one AI edit, and a failed one isn’t counted.'
-          : 'Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.'}
+        Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited
+        time to check for misuse. A failed edit isn’t counted.
       </Text>
       <ReportAiResult op={aiOp} />
     </>
   );
 }
+
+const local = StyleSheet.create({
+  tiles: { gap: Spacing.sm },
+  tile: {
+    minHeight: 44,
+    padding: Spacing.md,
+    gap: 2,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.raised,
+  },
+  tileOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  tileTitle: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  tileBlurb: { color: Colors.muted, fontSize: 13, lineHeight: 18 },
+});
