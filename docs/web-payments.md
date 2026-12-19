@@ -1,23 +1,23 @@
 # Web payments (Stripe)
 
-The web app sells Pro through Stripe Checkout with **Managed Payments** turned on. Stripe is the merchant of record, so it calculates and pays sales tax, screens fraud, handles disputes and sends receipts. iPhone and Android purchases will go through Apple and Google with RevenueCat instead (store rules).
+The web app sells the three paid plans (Pro, Ultimate, Max; all monthly, no free trial) through Stripe Checkout with **Managed Payments** turned on. Stripe is the merchant of record, so it calculates and pays sales tax, screens fraud, handles disputes and sends receipts. iPhone and Android purchases will go through Apple and Google with RevenueCat instead (store rules).
 
 ## How it works
 
 ```
-Paywall (web) ──createCheckoutSession──▶ Cloud Function ──▶ Stripe Checkout page
+Plans screen (web) ──createCheckoutSession──▶ Cloud Function ──▶ Stripe Checkout page
                                                               │ customer pays
 Stripe ──webhook──▶ stripeWebhook (Cloud Function) ──▶ Firestore entitlements/{uid}
                                                               │ live listener
-App unlocks Pro ◀─────────────────────────────────────────────┘
+App unlocks the plan ◀─────────────────────────────────────────────┘
 Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Customer Portal
 ```
 
 | Piece | Where |
 | --- | --- |
 | Cloud Functions (`createCheckoutSession`, `createPortalSession`, `stripeWebhook`) | `functions/src/` |
-| Pro access the app reads | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
-| Stripe customer link, Lifetime record | Firestore `billing/{uid}` (server only) |
+| Plan the app reads (`pro` = has any paid plan, `plan` = pro / ultimate / max) | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
+| Stripe customer link | Firestore `billing/{uid}` (server only) |
 | Security rules | `firestore.rules` |
 | App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is RevenueCat for phones, see [android-billing.md](android-billing.md)) |
 
@@ -25,11 +25,26 @@ Plans are found by price **lookup key**, so test and live mode need no code chan
 
 | Plan | Lookup key | Price |
 | --- | --- | --- |
-| Monthly | `ezmorph_monthly` | $9.99 / month, 3-day free trial for first-time subscribers, card required |
-| Yearly | `ezmorph_yearly` | $80 / year |
-| Lifetime | `ezmorph_lifetime` | $150 once |
+| Plan | Lookup key | Price | AI edits a month | At once |
+| --- | --- | --- | --- | --- |
+| Pro | `ezmorph_pro_monthly` | $39.99 / month | 60 | 2 |
+| Ultimate | `ezmorph_ultimate_monthly` | $59 / month | 150 | 4 |
+| Max | `ezmorph_max_monthly` | $259 / month | 500 | 8 |
 
-Prices are tax-exclusive; Managed Payments adds sales tax at checkout. A Lifetime purchase stops any running subscription from renewing. A full refund of Lifetime removes Pro.
+Free ($0) has no Stripe price: signed-in people with no subscription have no `entitlements/{uid}` access and no AI tools. There is no trial, yearly or lifetime price any more. The limits are enforced by `aiEdit` and `upscaleImage` (`functions/src/plans.ts`, `aiRules.ts`).
+
+Prices are tax-exclusive; Managed Payments adds sales tax at checkout. Someone who already has a paid plan can't start a second subscription in Checkout (the function refuses); they change plan in the Customer Portal.
+
+### Moving from the old prices (owner step, not done)
+
+The earlier test setup had one product with prices `ezmorph_monthly`, `ezmorph_yearly` and `ezmorph_lifetime`. The code no longer looks for those. In the Stripe dashboard (test mode first, then live):
+
+1. Create three recurring monthly prices in USD, **tax-exclusive**, on a product with an eligible tax code, with the lookup keys `ezmorph_pro_monthly` ($39.99), `ezmorph_ultimate_monthly` ($59) and `ezmorph_max_monthly` ($259). Name the products Pro, Ultimate and Max (or one product "EZMorph" with three prices).
+2. Archive the old three prices (or transfer their lookup keys away) so they can't be sold.
+3. Customer Portal settings: turn on "Customers can switch plans" and list all three new prices, so Manage subscription is where Pro, Ultimate and Max upgrade and downgrade. Proration is Stripe's setting; choose what you want.
+4. Redeploy the functions (below). Until you do, the deployed functions still run the old code and old lookup keys.
+
+An old test subscription on a retired price still counts as a paid plan, with the Pro limits (`plan` is empty).
 
 ## One-time setup (test mode)
 
@@ -114,4 +129,4 @@ The site lives at **https://ezmorph.app** (registered at Namecheap; email for th
 1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
 2. In live mode, recreate the product (same tax code), the three prices with the **same lookup keys**, the Customer Portal settings and the webhook endpoint.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again.
-4. Remove the "Test mode" note on the paywall.
+4. Remove the "Test mode" note on the plans screen.

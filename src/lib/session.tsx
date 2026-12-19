@@ -2,24 +2,29 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type P
 
 import { track } from '@/lib/analytics';
 import { auth, type AuthUser } from '@/lib/auth';
+import { tierFor, type Tier } from '@/constants/plans';
 import { billing, NO_ENTITLEMENT, type Entitlement, type PlanId } from '@/lib/billing';
 import { setMonitoringUser } from '@/lib/monitoring';
 import { readLocal, writeLocal } from '@/lib/storage';
 
 /**
- * App-wide session state: onboarding, signed-in user and Pro access.
+ * App-wide session state: onboarding, signed-in user and plan.
  *
  * - `user` comes from Firebase Auth (JS SDK on web, React Native Firebase on phones).
  * - `entitlement` comes from the billing service. On web it is the
  *   Firestore entitlements/{uid} document that Cloud Functions keep in step
- *   with Stripe. On iOS and Android it is the RevenueCat `pro` entitlement.
+ *   with Stripe. On iOS and Android it is built from the RevenueCat entitlements (`pro`, `ultimate`, `max`).
+ * - `tier` is the plan the person is on: Free when they have no paid plan.
  */
 type Session = {
   ready: boolean;
   hasOnboarded: boolean;
   user: AuthUser | null;
   entitlement: Entitlement;
-  isPro: boolean;
+  /** Free, Pro, Ultimate or Max. */
+  tier: Tier;
+  /** True with any paid plan (Pro, Ultimate or Max); false on Free. */
+  isPaid: boolean;
   completeOnboarding: () => void;
   /** Starts a purchase. On web this navigates away to Stripe Checkout; on phones the store's sheet opens. */
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
@@ -39,8 +44,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [hasOnboarded, setHasOnboarded] = useState(() => readLocal(ONBOARDED_KEY) === '1');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement>(NO_ENTITLEMENT);
-  // Which user the current entitlement belongs to; avoids showing the paywall
-  // for a moment while a signed-in user's entitlement is still loading.
+  // Which user the current entitlement belongs to; avoids showing Free for a
+  // moment while a signed-in user's entitlement is still loading.
   const [entitlementFor, setEntitlementFor] = useState<string | null>(null);
 
   // True once Firebase has told us who is signed in at launch. A user who appears after that signed in
@@ -75,7 +80,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   // A previous user's entitlement is never shown to the next user.
   const current = loaded ? entitlement : NO_ENTITLEMENT;
 
-  // Pro turning on during this visit (the trial or purchase went through). Pro that was already on
+  // A paid plan turning on during this visit (a purchase went through). A plan that was already on
   // when the entitlement first loaded is not a conversion, so it is not counted.
   const proSeen = useRef<{ uid: string; pro: boolean } | null>(null);
   useEffect(() => {
@@ -96,7 +101,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
       hasOnboarded,
       user,
       entitlement: current,
-      isPro: current.pro,
+      tier: tierFor(current),
+      isPaid: current.pro,
       completeOnboarding: () => {
         writeLocal(ONBOARDED_KEY, '1');
         setHasOnboarded(true);

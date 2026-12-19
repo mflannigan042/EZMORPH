@@ -1,5 +1,10 @@
 import { Linking, Platform } from 'react-native';
-import Purchases, { PURCHASES_ERROR_CODE, type CustomerInfo, type PurchasesError } from 'react-native-purchases';
+import Purchases, {
+  PURCHASES_ERROR_CODE,
+  type CustomerInfo,
+  type PurchasesError,
+  type PurchasesPackage,
+} from 'react-native-purchases';
 
 import { callFunction } from '@/lib/account';
 import { reportError } from '@/lib/monitoring';
@@ -15,7 +20,7 @@ export * from './types';
  * iOS and Android: purchases go through RevenueCat (Google Play Billing on Android; the App Store
  * on iPhone once the Apple account exists, release 2). RevenueCat's customer ID is the Firebase uid.
  *
- * - Access is the RevenueCat entitlement `pro`. The app never looks at product IDs.
+ * - Access is the RevenueCat entitlements `pro`, `ultimate` and `max` (the plan is the highest active one). The app never looks at product IDs.
  * - The same entitlement reaches Firestore `entitlements/{uid}` through the `revenuecatWebhook`
  *   Cloud Function, and `syncPlayEntitlement` is called after a purchase or restore so the AI
  *   functions see it straight away.
@@ -27,8 +32,12 @@ const LIVE = Boolean(API_KEY);
 const PREVIEW = !LIVE && __DEV__;
 const STORE_NAME = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
-/** The standard RevenueCat package for each plan (set up in the RevenueCat dashboard, see docs/android-billing.md). */
-const PACKAGE_FOR_PLAN = { monthly: 'monthly', yearly: 'annual', lifetime: 'lifetime' } as const;
+/**
+ * The RevenueCat package for each plan: a custom package in the current offering whose identifier is the plan id
+ * (set up in the RevenueCat dashboard, see docs/android-billing.md).
+ */
+const packageFor = (offering: { availablePackages: PurchasesPackage[] } | null | undefined, plan: PlanId) =>
+  offering?.availablePackages.find((p) => p.identifier === plan);
 
 const listeners = new Set<(e: Entitlement) => void>();
 let current: Entitlement = NO_ENTITLEMENT;
@@ -68,7 +77,7 @@ async function syncServer(): Promise<void> {
 export const billing: BillingService = {
   isPreview: PREVIEW,
 
-  canManage: (e) => e.source === (Platform.OS === 'ios' ? 'app_store' : 'play_store') && e.plan !== 'lifetime' && e.plan !== null,
+  canManage: (e) => e.pro && e.source === (Platform.OS === 'ios' ? 'app_store' : 'play_store'),
 
   subscribe(uid, onChange) {
     if (!LIVE) {
@@ -92,7 +101,7 @@ export const billing: BillingService = {
       })
       .catch((err) => {
         reportError(err, 'billing', { step: 'identify' });
-        // An unreachable store is treated as "no Pro found" so the app can open the paywall instead of loading forever.
+        // An unreachable store is treated as "no plan found" so the app can open the paywall instead of loading forever.
         if (active) onChange(NO_ENTITLEMENT);
       });
     return () => {
@@ -114,7 +123,7 @@ export const billing: BillingService = {
 
     try {
       const offerings = await Purchases.getOfferings();
-      const pack = offerings.current?.[PACKAGE_FOR_PLAN[plan]];
+      const pack = packageFor(offerings.current, plan);
       if (!pack) throw new BillingError('That plan isn’t available right now. Please try again later.', 'not-available');
 
       const { customerInfo } = await Purchases.purchasePackage(pack);
@@ -130,7 +139,7 @@ export const billing: BillingService = {
       const code = (err as Partial<PurchasesError> | null)?.code;
       if (code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'canceled';
       if (code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
-        throw new BillingError(`Your payment is pending. EZMorph Pro unlocks as soon as ${STORE_NAME} confirms it.`, 'pending');
+        throw new BillingError(`Your payment is pending. Your plan unlocks as soon as ${STORE_NAME} confirms it.`, 'pending');
       }
       if (code === PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR) {
         // Already owned (a reinstall, or a purchase that didn't reach us): pick it up instead of charging again.
@@ -153,7 +162,7 @@ export const billing: BillingService = {
 
   /** Asks the store for purchases made with this Google account (a new phone, a reinstall). Never charges. */
   async restore() {
-    // In preview there is no store to ask, so this only reports what this session already has. It never unlocks Pro.
+    // In preview there is no store to ask, so this only reports what this session already has. It never unlocks a plan.
     if (!LIVE) return current.pro ? 'restored' : 'none';
     if (!configured) return 'none';
     const info = await Purchases.restorePurchases();

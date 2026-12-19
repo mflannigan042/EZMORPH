@@ -1,13 +1,17 @@
+import { PLAN_IDS } from '../../constants/plans.ts';
 import { NO_ENTITLEMENT, type BillingSource, type Entitlement, type PlanId } from './types.ts';
 
 /**
  * Turns RevenueCat's CustomerInfo into the app's Entitlement. Kept free of the SDK so it can be
  * unit-tested; the structural types below list only the fields that are read.
  *
- * Access comes from the RevenueCat entitlement named `pro`, never from a product ID. The product ID
- * is only used to label the plan.
+ * Access comes from RevenueCat entitlements, never from a product ID. There is one entitlement per paid plan
+ * (`pro`, `ultimate`, `max`): the Max product unlocks all three, Ultimate unlocks `ultimate` and `pro`, Pro unlocks
+ * `pro`. The plan is the highest active one.
  */
-export const PRO_ENTITLEMENT = 'pro';
+
+/** RevenueCat entitlement ids, highest plan first. They are the same words as the plan ids. */
+export const PLAN_ENTITLEMENTS: readonly PlanId[] = [...PLAN_IDS].reverse();
 
 export type EntitlementInfoLike = {
   productIdentifier: string;
@@ -23,44 +27,27 @@ export type CustomerInfoLike = {
   managementURL: string | null;
 };
 
-/** Plan keys shared with the Stripe prices and the Play product IDs (`ezmorph_monthly:monthly-base` counts as monthly). */
-const PLAN_KEYS: Record<PlanId, string> = {
-  monthly: 'ezmorph_monthly',
-  yearly: 'ezmorph_yearly',
-  lifetime: 'ezmorph_lifetime',
-};
-
-export function planFromProductId(productId: string | null | undefined): PlanId | null {
-  if (!productId) return null;
-  const id = productId.toLowerCase();
-  return (Object.keys(PLAN_KEYS) as PlanId[]).find((plan) => id.startsWith(PLAN_KEYS[plan])) ?? null;
-}
-
 function sourceOf(store: string): BillingSource {
   return store === 'APP_STORE' || store === 'MAC_APP_STORE' ? 'app_store' : 'play_store';
 }
 
 export function entitlementFromCustomerInfo(info: CustomerInfoLike | null | undefined): Entitlement {
-  const pro = info?.entitlements.active[PRO_ENTITLEMENT];
-  if (!pro) return NO_ENTITLEMENT;
+  const plan = PLAN_ENTITLEMENTS.find((id) => info?.entitlements.active[id]);
+  const held = plan ? info?.entitlements.active[plan] : undefined;
+  if (!plan || !held) return NO_ENTITLEMENT;
 
-  const plan = planFromProductId(pro.productIdentifier);
-  const source = sourceOf(pro.store);
-  if (pro.expirationDateMillis === null) {
-    // No expiry date: a one-time purchase.
-    return { pro: true, plan: plan ?? 'lifetime', status: 'lifetime', source, renewsAt: null, endsAt: null, trialEndsAt: null };
+  const source = sourceOf(held.store);
+  if (held.expirationDateMillis === null) {
+    // No expiry date: a promotional grant from the RevenueCat dashboard. Active, with no dates to show.
+    return { pro: true, plan, status: 'active', source, renewsAt: null, endsAt: null };
   }
-
-  const trial = pro.periodType === 'TRIAL';
-  const ends = pro.willRenew ? null : pro.expirationDateMillis;
   return {
     pro: true,
     plan,
-    status: pro.billingIssueDetectedAtMillis ? 'past_due' : trial ? 'trialing' : 'active',
+    status: held.billingIssueDetectedAtMillis ? 'past_due' : 'active',
     source,
-    renewsAt: pro.willRenew ? pro.expirationDateMillis : null,
-    endsAt: ends,
-    trialEndsAt: trial ? pro.expirationDateMillis : null,
+    renewsAt: held.willRenew ? held.expirationDateMillis : null,
+    endsAt: held.willRenew ? null : held.expirationDateMillis,
   };
 }
 

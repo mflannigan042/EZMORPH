@@ -71,12 +71,12 @@ async function userExists(uid: string): Promise<boolean> {
   }
 }
 
-/** Reads the user's purchases from RevenueCat and writes `entitlements/{uid}` (unless another store's Pro would be lost). */
+/** Reads the user's purchases from RevenueCat and writes `entitlements/{uid}` (unless another store's plan would be lost). */
 async function syncFromRevenueCat(uid: string): Promise<PlayEntitlement> {
   const doc = entitlementFromSubscriber(await fetchSubscriber(uid), Date.now());
   const ref = db.collection(ENTITLEMENTS).doc(uid);
   if (!shouldWriteEntitlement((await ref.get()).data(), doc)) {
-    logger.info('Kept the Pro access granted by another store', { uid });
+    logger.info('Kept the plan granted by another store', { uid });
     return doc;
   }
   await ref.set({ ...doc, updatedAt: FieldValue.serverTimestamp() });
@@ -131,7 +131,7 @@ export const revenuecatWebhook = onRequest(
 );
 
 /**
- * Called by the app right after a purchase or a restore, so the AI functions see Pro straight away
+ * Called by the app right after a purchase or a restore, so the AI functions see the plan straight away
  * instead of waiting for the webhook. It trusts nothing from the app: it asks RevenueCat.
  */
 export const syncPlayEntitlement = onCall({ secrets: [REVENUECAT_API_KEY] }, async (request) => {

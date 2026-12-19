@@ -3,7 +3,7 @@ import * as logger from 'firebase-functions/logger';
 import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-import { allowanceFor, giveBack, takeOne } from './ai.js';
+import { allowanceFor, finishEdit, takeOne } from './ai.js';
 import { monthKey } from './aiRules.js';
 import { buildUpscaleBody, cleanUpscale, imageFromUpscale } from './upscaleRules.js';
 
@@ -38,9 +38,11 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
   if (!checked.ok) throw new HttpsError('invalid-argument', checked.message);
   const { image, factor } = checked.req;
 
-  const { limit } = await allowanceFor(uid);
+  const { limits } = await allowanceFor(uid);
   const month = monthKey(new Date());
-  const used = await takeOne(uid, limit, month);
+  const { used, slot } = await takeOne(uid, limits, month);
+  const limit = limits.aiEditsPerMonth;
+  let failed = true;
 
   try {
     const project = process.env.GCLOUD_PROJECT ?? 'ezmorph-a56a4';
@@ -66,10 +68,12 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
       throw new HttpsError('failed-precondition', 'Google couldn’t enlarge that photo. Try a different photo. You weren’t charged an edit.');
     }
     logger.info('Upscale done', { uid, factor, used, limit });
+    failed = false;
     return { image: out.data, mimeType: out.mime, used, limit };
   } catch (err) {
-    await giveBack(uid, month);
     if (err instanceof HttpsError) throw err;
     throw new HttpsError('unavailable', NOT_NOW);
+  } finally {
+    await finishEdit(uid, month, slot, failed);
   }
 });

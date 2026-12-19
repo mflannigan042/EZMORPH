@@ -11,7 +11,7 @@ export class BillingError extends Error {
 
 const MESSAGES: Record<string, string> = {
   'functions/unauthenticated': 'Please sign in again to continue.',
-  'functions/failed-precondition': 'You already have EZMorph Pro on this account.',
+  'functions/failed-precondition': 'You already have a paid plan on this account. Use Manage subscription to change it.',
   'functions/permission-denied': 'Checkout isn’t available from this web address.',
   'functions/unavailable': 'Can’t reach EZMorph right now. Check your connection and try again.',
   'functions/not-found': 'Checkout isn’t set up yet. Please try again later.',

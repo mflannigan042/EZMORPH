@@ -1,13 +1,16 @@
-export type PlanId = 'monthly' | 'yearly' | 'lifetime';
+import type { PlanId } from '../../constants/plans.ts';
 
-/** Where a Pro purchase was made: Stripe on the web, Google Play on Android, the App Store on iPhone (release 2). */
+export type { PlanId };
+
+/** Where a paid plan was bought: Stripe on the web, Google Play on Android, the App Store on iPhone (release 2). */
 export type BillingSource = 'stripe' | 'app_store' | 'play_store' | 'preview';
 
 /**
- * The user's Pro access. On web this mirrors Firestore entitlements/{uid}, which only Cloud
- * Functions write (from verified Stripe and RevenueCat events). On phones it is built from the
- * RevenueCat `pro` entitlement, which the same Cloud Functions mirror into Firestore.
- * Times are milliseconds since the epoch.
+ * The user's paid plan. `pro` is true when they have ANY paid plan (Pro, Ultimate or Max; the name is kept from
+ * when there was one plan) and `plan` says which. On web this mirrors Firestore entitlements/{uid}, which only
+ * Cloud Functions write (from verified Stripe and RevenueCat events). On phones it is built from the RevenueCat
+ * entitlements (`pro`, `ultimate`, `max`), which the same Cloud Functions mirror into Firestore.
+ * Free accounts have `pro: false`. Times are milliseconds since the epoch.
  */
 export type Entitlement = {
   pro: boolean;
@@ -16,7 +19,6 @@ export type Entitlement = {
   source: BillingSource | null;
   renewsAt: number | null;
   endsAt: number | null;
-  trialEndsAt: number | null;
 };
 
 export const NO_ENTITLEMENT: Entitlement = {
@@ -26,7 +28,6 @@ export const NO_ENTITLEMENT: Entitlement = {
   source: null,
   renewsAt: null,
   endsAt: null,
-  trialEndsAt: null,
 };
 
 export interface BillingService {
@@ -38,7 +39,7 @@ export interface BillingService {
   subscribe: (uid: string, onChange: (entitlement: Entitlement) => void) => () => void;
   /**
    * Starts a purchase. On web this leaves the app for Stripe Checkout and resolves 'redirected'.
-   * On phones the store's own sheet opens: 'unlocked' once Pro is on, 'canceled' when the user
+   * On phones the store's own sheet opens: 'unlocked' once the plan is on, 'canceled' when the user
    * closed the sheet (not an error). Rejects with a BillingError when the store says no.
    */
   purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
@@ -46,7 +47,7 @@ export interface BillingService {
   manage: () => Promise<void>;
   /**
    * Checks the account for a purchase it already owns (a new phone, a reinstall) and never charges.
-   * Resolves 'restored' when the account has Pro and 'none' when it does not; rejects when the check
+   * Resolves 'restored' when the account has a paid plan and 'none' when it does not; rejects when the check
    * can't be made (offline).
    */
   restore: (uid: string) => Promise<'restored' | 'none'>;

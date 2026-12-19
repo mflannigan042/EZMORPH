@@ -10,6 +10,12 @@ Add a row when a choice is made that someone might later undo by mistake.
 | Store billing through RevenueCat on phones | Apple and Google require in-app purchase |
 | Web and Google Play first, iPhone second | Release 1 must not depend on an Apple Developer account |
 | Prices found by lookup key | Test and live Stripe need no code change |
+| Four plans from 19 December 2026: Free $0, Pro $39.99, Ultimate $59, Max $259, all monthly; no trial, yearly or lifetime | Owner decision, modelled on the shape of Instasize's tiers. Replaces the paywall-first model (Monthly $9.99 / Yearly $80 / Lifetime $150). Names, prices and limits are in `src/constants/plans.ts` and `functions/src/plans.ts` |
+| Free needs a sign-in but no purchase; the AI tools are the paid line | Keeps accounts for sync and abuse control. AI edits cost real money per call, so they can't be free |
+| Entitlement field `pro` now means "has any paid plan"; `plan` says which | Renaming it would break deployed rules, functions and saved documents. `plan` is `pro`, `ultimate` or `max`; an old or missing plan name is treated as Pro |
+| One RevenueCat entitlement per plan, the plan is the highest active one | Keeps "check the entitlement, never product IDs"; Max's product is attached to all three entitlements |
+| "Concurrent generations" is implemented as AI edits running at once (2 / 4 / 8), plus a bigger monthly allowance (60 / 150 / 500) | The only AI work that exists is edits, so the limit applies to them. The monthly numbers are the owner-approved defaults; change them in the two `plans.ts` files. Not built, so not advertised: AI video models, AI chat editing |
+| Plans screen stays at `/paywall` | Stripe Checkout's return URL is `${origin}/paywall` |
 | Entitlement rebuilt from Stripe's current state | Safe against replayed and out-of-order webhooks |
 | AI calls go through a Cloud Function | The key stays secret and allowances can't be edited by the app |
 | Firebase Android BoM pinned to 34.19.0 | BoM 35 doesn't compile with the Kotlin version Expo SDK 58 uses |

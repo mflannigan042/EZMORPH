@@ -1,6 +1,7 @@
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
+import { isPlanId } from '@/constants/plans';
 import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
 
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
@@ -26,13 +27,13 @@ function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
   const num = (v: unknown) => (typeof v === 'number' ? v : null);
   return {
     pro: data.pro === true,
-    plan: (data.plan as PlanId | null) ?? null,
+    // A plan name we no longer sell (an old test purchase) reads as no name; the app treats it as Pro.
+    plan: isPlanId(data.plan) ? data.plan : null,
     status: (data.status as string | null) ?? null,
     // Stripe wrote every document before Google Play existed, so a missing source means Stripe.
     source: data.source === 'play_store' || data.source === 'app_store' ? data.source : 'stripe',
     renewsAt: num(data.renewsAt),
     endsAt: num(data.endsAt),
-    trialEndsAt: num(data.trialEndsAt),
   };
 }
 
@@ -40,7 +41,7 @@ function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
 export const billing: BillingService = {
   isPreview: false,
 
-  canManage: (e) => e.source === 'stripe' && e.plan !== 'lifetime' && e.plan !== null,
+  canManage: (e) => e.pro && e.source === 'stripe',
 
   subscribe(uid, onChange) {
     return onSnapshot(

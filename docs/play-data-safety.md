@@ -32,7 +32,7 @@ Everything not listed here is **not collected**: Health and fitness, Messages (e
 | Personal info: **Email address** | Yes | No | Optional | App functionality, Account management | Google and email sign-in. Phone sign-in has none. |
 | Personal info: **Phone number** | Yes | No | Optional | App functionality, Account management | Only when the person signs in by phone. |
 | Personal info: **User IDs** | Yes | No | Required | App functionality, Account management, Analytics | Firebase uid. It is also the RevenueCat customer ID and the random account ID on crash reports. |
-| Financial info: **Purchase history** | Yes | No | Required | App functionality, Analytics | Plan, status and renewal dates in Firestore `entitlements/{uid}`, and RevenueCat's purchase records. Card details never reach the app; Google Play handles payment. Do not declare "User payment info". |
+| Financial info: **Purchase history** | Yes | No | Optional | App functionality, Analytics | Plan (Pro, Ultimate or Max), status and renewal dates in Firestore `entitlements/{uid}`, and RevenueCat's purchase records. Optional since 19 December 2026: a Free account can use the app without buying anything. Card details never reach the app; Google Play handles payment. Do not declare "User payment info". |
 | Photos and videos: **Photos** | Yes | No | Optional | App functionality | Only a photo the person sends to an AI tool (AI Expand, background removal, background swap, object removal, Enlarge). Answer **No** to "processed ephemerally" (see judgment calls). |
 | App activity: **App interactions** | Yes | No | Optional | Analytics | PostHog, only after the person taps Allow. Nine events, never photo data. |
 | App activity: **Other user-generated content** | Yes | No | Optional | App functionality | The note on an AI result report (`aiReports`: tool, reason, note, account ID; never the photo). |
@@ -42,7 +42,7 @@ Everything not listed here is **not collected**: Health and fitness, Messages (e
 | Device or other IDs | Yes | No | Required | App functionality, Analytics, Fraud prevention, security and compliance | The random UUID PostHog uses (consented, not linked to the account) and the identifiers Firebase and Play Integrity use to prevent abuse in sign-in. |
 | Location: **Approximate location** | Yes | No | Required | App functionality, Analytics | Country-level, worked out from the IP address by RevenueCat, Sentry and Firebase. The app never reads GPS or the network location. |
 
-Required vs Optional is the one place where the form offers a choice that Google does not check against the code. Rule used here: it is Optional only if the person can avoid it by using another feature or sign-in method. Name, email and phone depend on the sign-in method; crash reports, the purchase record and the AI count cannot be switched off.
+Required vs Optional is the one place where the form offers a choice that Google does not check against the code. Rule used here: it is Optional only if the person can avoid it by using another feature or sign-in method. Name, email and phone depend on the sign-in method; crash reports and the AI count cannot be switched off. The purchase record became Optional when the Free plan was added (19 December 2026), because a person can use the app without buying.
 
 ## Judgment calls
 
