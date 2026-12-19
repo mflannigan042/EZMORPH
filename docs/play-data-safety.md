@@ -69,7 +69,7 @@ Required vs Optional is the one place where the form offers a choice that Google
 1. Open Play Console, App content, Data safety, and enter the tables above.
 2. **Check the merged manifest after the first Android build.** The app shows no ads and uses no advertising ID, so the `com.google.android.gms.permission.AD_ID` permission is not needed. A library can still add it. If it shows up, either remove it (`app.json`, `android.blockedPermissions`) or answer the Advertising ID question in the App content declarations.
 3. Answer the separate **Ads** declaration with "No, my app does not contain ads", and the **Advertising ID** declaration with No (unless step 2 found the permission and you kept it).
-4. In Sentry, Settings, Security and Privacy, turn on **Prevent storing IP addresses** and **Data scrubber** for the organization. They were off on 18 December. With them off, Sentry stores the IP address of every crash report. The Privacy Policy already lists IP addresses, but turning these on is cheaper than defending the entry.
+4. Sentry's **Prevent storing IP addresses** and **Data scrubber** organization settings were off; they were turned on on 19 December 2026 (read back as on). Keep them on.
 5. In PostHog, turn off IP capture and autocapture if they are on (`docs/monitoring.md`).
 6. Deleting the RevenueCat customer when an account is deleted is **not built**. Until it is, the "deleted within 30 days" promise is true for Firebase data but not for RevenueCat's copy. Either build it before launch or add a manual step to the deletion runbook.
 7. Re-check this page against `legal.ts` after any change to the Privacy Policy, SDKs or sign-in methods, and before every release that changes them.
