@@ -16,6 +16,20 @@ export const Colors = {
   muted: '#93A4AC', // secondary text
   onEmber: '#1A1008', // text on orange buttons
   danger: '#E5675C',
+  chipOn: '#F3EDE5', // selected pill or tile
+  onChipOn: '#101820', // text on a selected pill or tile
+  emberStart: '#F5B05A', // primary action gradient, light end
+  emberEnd: '#E0763A', // primary action gradient, deep end
+  scrim: 'rgba(12,19,24,0.72)', // dim layer behind floating controls
+} as const;
+
+/** Window widths that choose the layout. Desktop shell is web only. */
+export const Layout = {
+  desktopMin: 960,
+  wideRailMin: 1180,
+  railWide: 232,
+  railNarrow: 72,
+  panelWidth: 340,
 } as const;
 
 export const Spacing = {
@@ -31,6 +45,8 @@ export const Radius = {
   sm: 8,
   md: 12,
   lg: 18,
+  tile: 16,
+  sheet: 24,
   pill: 999,
 } as const;
 

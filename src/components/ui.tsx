@@ -17,6 +17,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 
+import './focusRing';
+import { emberGradient } from './gradient';
+
 const logoMark = require('@/assets/images/logo-mark.png');
 
 /** Full-height screen on the brand background, centered to a readable width. */
@@ -67,7 +70,7 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        variant === 'primary' && styles.buttonPrimary,
+        variant === 'primary' && emberGradient,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
         pressed && { opacity: 0.85 },
@@ -101,8 +104,8 @@ export function Chip({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
-      <Text style={[styles.chipText, selected && { color: Colors.cream }]}>{label}</Text>
-      {sublabel ? <Text style={styles.chipSub}>{sublabel}</Text> : null}
+      <Text style={[styles.chipText, selected && { color: Colors.onChipOn }]}>{label}</Text>
+      {sublabel ? <Text style={[styles.chipSub, selected && { color: Colors.onChipOn }]}>{sublabel}</Text> : null}
     </Pressable>
   );
 }
@@ -162,7 +165,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
-  buttonPrimary: { backgroundColor: Colors.emberHot },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },
   buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
@@ -170,14 +172,14 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     borderColor: Colors.line,
     backgroundColor: Colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipSelected: { borderColor: Colors.ember, backgroundColor: '#2A2A22' },
+  chipSelected: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
   chipText: { color: Colors.muted, fontSize: 13, fontWeight: '700' },
   chipSub: { color: Colors.muted, fontSize: 10, marginTop: 2, fontVariant: ['tabular-nums'] },
   label: { ...Type.label, color: Colors.muted, textTransform: 'uppercase', marginBottom: Spacing.sm },
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
-    borderRadius: Radius.md,
+    borderRadius: Radius.tile,
     padding: Spacing.md,
   },
   noteText: { color: Colors.muted, fontSize: 13, lineHeight: 18 },

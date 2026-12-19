@@ -1,0 +1,46 @@
+import { StyleSheet, Text } from 'react-native';
+
+import { Colors, Spacing } from '@/constants/theme';
+import type { ExportFormat } from '@/features/editor/exportFormat';
+import { specLine } from '@/features/export/spec';
+
+/**
+ * The line under the preview that always says what will be saved:
+ * `1080 × 1350 px · 4:5 · JPG 92% · ≈ 420 KB`. While a new size is being measured it says so
+ * instead of showing the old one.
+ */
+export function SpecBar({
+  width,
+  height,
+  format,
+  quality,
+  bytes,
+  slides,
+  estimating = false,
+}: {
+  width: number;
+  height: number;
+  format: ExportFormat;
+  quality: number | null;
+  bytes: number | null;
+  slides?: number;
+  estimating?: boolean;
+}) {
+  const line = specLine({ width, height, format, quality, bytes: estimating ? null : bytes, slides });
+  return (
+    <Text style={styles.text} accessibilityLiveRegion="polite" numberOfLines={2}>
+      {estimating ? `${line} · Estimating…` : line}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  text: {
+    color: Colors.muted,
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    paddingVertical: Spacing.sm,
+  },
+});
