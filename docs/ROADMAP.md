@@ -24,7 +24,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] Video resizing on the web (19 December, `/video`). Driven in Chrome
 - [x] Video resizing on Android (19 December): native module written and compiled, NOT run on a phone
 - [ ] Owner: make a new Android development build (the video module is native code) and try `/video` on a real phone: pick, trim, each fit, a size limit, Stop, Save video, Share; try the web version in Safari and Firefox
-- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
+- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database. Blaze is on and the functions deployed on 19 December 2026; the budget alert is not confirmed
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Owner: make sure the `GEMINI_API_KEY` comes from a Google Cloud project with Cloud Billing on (the Privacy Policy says Google does not use AI photos to improve its products; that holds only for paid use)
 - [ ] Test one of each AI edit with the real key
