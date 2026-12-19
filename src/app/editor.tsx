@@ -116,6 +116,7 @@ import { checkSize } from '@/features/import/limits';
 import { useWebImport } from '@/features/import/webImport';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
 import { readDefaultFormat } from '@/features/settings/localData';
+import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { AccountError } from '@/lib/account';
 import { track } from '@/lib/analytics';
 import { reportError } from '@/lib/monitoring';
@@ -996,7 +997,7 @@ export default function Editor() {
             style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Batch</Text>
           </Pressable>
-          {Platform.OS === 'web' ? (
+          {videoToolAvailable ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => {

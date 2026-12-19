@@ -2,8 +2,16 @@
  * Rules for the Video screen: output sizes, bitrate for a file-size limit, trim checks and wording. Pure, no imports.
  */
 
-/** Largest video file that is opened. The result is built in memory, so this keeps a browser tab alive. */
+/** Largest video file that is opened in the browser. The result is built in memory, so this keeps a tab alive. */
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+
+/** Largest video file that is opened on a phone. The photo picker copies it into the app first, so it still has a cap. */
+export const MAX_VIDEO_BYTES_PHONE = 1024 * 1024 * 1024;
+
+/** "500 MB" or "1 GB", for messages. */
+export function formatLimitBytes(bytes: number): string {
+  return bytes >= 1024 * 1024 * 1024 ? `${Math.round(bytes / 1024 / 1024 / 1024)} GB` : `${Math.round(bytes / 1024 / 1024)} MB`;
+}
 
 /** Longest side of an output video. 3840 is 4K. */
 export const MAX_VIDEO_SIDE = 3840;
@@ -78,6 +86,15 @@ export function bitrateForLimit(maxMB: number, seconds: number, keepSound: boole
 }
 
 /**
+ * Video bitrate for a quality level, for encoders that are told a number instead of a level (Android). About the
+ * bits per pixel per frame that the browser encoder's low, medium and high levels use, at 30 frames a second.
+ */
+export function qualityBitrate(quality: VideoQuality, width: number, height: number): number {
+  const bitsPerPixel = { low: 0.06, medium: 0.1, high: 0.16 }[quality];
+  return Math.min(40_000_000, Math.max(MIN_VIDEO_BPS, Math.round(width * height * 30 * bitsPerPixel)));
+}
+
+/**
  * A limit can ask for more bitrate than the picture needs (a 10 MB limit on a 6-second clip). Cap it at about what
  * the "best quality" setting gives for that many pixels, so a loose limit doesn't make a bigger file than needed.
  */
@@ -120,11 +137,11 @@ export function videoFileName(original: string, width: number, height: number, e
 }
 
 /** Why a picked file can't be used, or null when it can. */
-export function checkVideoFile(file: { name: string; size: number; type: string }): string | null {
+export function checkVideoFile(file: { name: string; size: number; type: string }, maxBytes: number = MAX_VIDEO_BYTES): string | null {
   const looksVideo = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv|3gp|avi)$/i.test(file.name);
   if (!looksVideo) return 'That doesn’t look like a video file.';
   if (file.size === 0) return 'That file is empty.';
-  if (file.size > MAX_VIDEO_BYTES) return `That video is over ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB, too big to make in the browser. Trim it first or use a smaller one.`;
+  if (file.size > maxBytes) return `That video is over ${formatLimitBytes(maxBytes)}, too big to make here. Trim it first or use a smaller one.`;
   return null;
 }
 

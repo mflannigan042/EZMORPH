@@ -22,7 +22,8 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Compare the new library sizes with their platform help pages and mark each `checked` with the date (none of the roughly 290 added on 19 December is checked)
 - [ ] Test AI background removal with the real key on hair, fur, glass and a green subject; adjust the prompt or the key thresholds in `src/features/ai/chromaKey.ts` if the edges are poor
 - [x] Video resizing on the web (19 December, `/video`). Driven in Chrome
-- [ ] Video resizing on Android (native module, see `docs/FEATURES.md`); try the web version in Safari and Firefox
+- [x] Video resizing on Android (19 December): native module written and compiled, NOT run on a phone
+- [ ] Owner: make a new Android development build (the video module is native code) and try `/video` on a real phone: pick, trim, each fit, a size limit, Stop, Save video, Share; try the web version in Safari and Firefox
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Owner: make sure the `GEMINI_API_KEY` comes from a Google Cloud project with Cloud Billing on (the Privacy Policy says Google does not use AI photos to improve its products; that holds only for paid use)

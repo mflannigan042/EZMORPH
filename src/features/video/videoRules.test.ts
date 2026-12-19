@@ -3,13 +3,16 @@ import { test } from 'node:test';
 
 import {
   MAX_VIDEO_BYTES,
+  MAX_VIDEO_BYTES_PHONE,
   MIN_VIDEO_BPS,
   bitrateForLimit,
   capBitrate,
   checkVideoFile,
   describeVideo,
   evenSize,
+  formatLimitBytes,
   formatClock,
+  qualityBitrate,
   trimRange,
   trimTooShort,
   trimmedSeconds,
@@ -90,6 +93,8 @@ test('checkVideoFile', () => {
   assert.match(checkVideoFile({ name: 'a.png', size: 10, type: 'image/png' }) ?? '', /video/);
   assert.match(checkVideoFile({ name: 'a.mp4', size: 0, type: 'video/mp4' }) ?? '', /empty/);
   assert.match(checkVideoFile({ name: 'a.mp4', size: MAX_VIDEO_BYTES + 1, type: 'video/mp4' }) ?? '', /500 MB/);
+  assert.equal(checkVideoFile({ name: 'a.mp4', size: MAX_VIDEO_BYTES + 1, type: 'video/mp4' }, MAX_VIDEO_BYTES_PHONE), null);
+  assert.match(checkVideoFile({ name: 'a.mp4', size: MAX_VIDEO_BYTES_PHONE + 1, type: 'video/mp4' }, MAX_VIDEO_BYTES_PHONE) ?? '', /1 GB/);
 });
 
 test('describeVideo mentions an overshoot of the limit', () => {
@@ -102,4 +107,20 @@ test('describeVideo mentions an overshoot of the limit', () => {
 test('capBitrate keeps a loose limit from inflating the file', () => {
   assert.equal(capBitrate(50_000_000, 1920, 1080), Math.round(1920 * 1080 * 6));
   assert.equal(capBitrate(1_000_000, 1920, 1080), 1_000_000);
+});
+
+test('formatLimitBytes', () => {
+  assert.equal(formatLimitBytes(500 * 1024 * 1024), '500 MB');
+  assert.equal(formatLimitBytes(1024 * 1024 * 1024), '1 GB');
+});
+
+test('qualityBitrate rises with quality and size and stays in range', () => {
+  const low = qualityBitrate('low', 1920, 1080);
+  const mid = qualityBitrate('medium', 1920, 1080);
+  const high = qualityBitrate('high', 1920, 1080);
+  assert.ok(low < mid && mid < high);
+  assert.equal(mid, Math.round(1920 * 1080 * 3));
+  assert.ok(qualityBitrate('medium', 640, 360) < mid);
+  assert.ok(qualityBitrate('high', 3840, 2160) <= 40_000_000);
+  assert.ok(qualityBitrate('low', 64, 64) >= 150_000);
 });
