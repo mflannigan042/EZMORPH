@@ -25,7 +25,7 @@ npm run android    # Android development build
 | Onboarding, sign-in, paywall, settings screens | Built |
 | Editor: 348 sizes in 89 destinations with search (see [docs/FEATURES.md](docs/FEATURES.md)) + custom size, no-crop fit, zoom, rotate/flip, 15 crop ratios, blur/color/gradient borders, corners, shadow, 189 filters + 12 one-tap styles, exposure, contrast, saturation, warmth, tint, clarity, fade, grain, vignette, sharpen, undo/redo | Built; web driven in Chrome, phones need a development build |
 | Batch (up to 50 photos, one size or each photo's own shape, format, quality, file-size limit; ZIP on web, photo library on phones) and Collage (26 layouts for 2 to 9 photos, spacing, corners, background, any size, open in the editor) | Built; web driven in Chrome, phones need a development build |
-| Video resizing | Not built. See [docs/FEATURES.md](docs/FEATURES.md) |
+| Video resizing (`/video`: destination size or keep shape, trim, MP4 or WebM, quality or a file-size limit, keep or drop sound; made in the browser, never uploaded) | Web built and driven in Chrome; Android not built, see [docs/FEATURES.md](docs/FEATURES.md) |
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
 | Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
 | Web payments: Stripe Checkout with Managed Payments, 3-day trial, Customer Portal, webhook-driven Pro access | Built and tested in Stripe test mode; needs a Firebase deploy ([docs/web-payments.md](docs/web-payments.md)) |

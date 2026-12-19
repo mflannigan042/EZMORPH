@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip } from '@/components/ui';
@@ -71,6 +71,7 @@ export default function Projects() {
       <View style={styles.tools}>
         <Button label="New collage" variant="ghost" onPress={() => router.push('/collage')} />
         <Button label="Batch edit photos" variant="ghost" onPress={() => router.push('/batch')} />
+        {Platform.OS === 'web' ? <Button label="Resize a video" variant="ghost" onPress={() => router.push('/video')} /> : null}
       </View>
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">

@@ -18,6 +18,7 @@
 | `src/features/ai/` | App side of the AI tools. `chromaKey.ts` (pure) and `cutout.ts` turn a subject on green into a transparent PNG |
 | `src/features/sizes/` | `SizePicker` (search, categories, destinations), custom size, file-size search |
 | `src/features/batch/` | Batch rules, ZIP writer (pure, tested), photo picking and saving (`.web.ts` variants) |
+| `src/features/video/` | Video rules (sizes, bitrate for a file-size limit, trim; pure, tested), `resizeVideo.web.ts` (Mediabunny, lazy-loaded) with a phone stub, `VideoPlayer.web.tsx` preview |
 | `src/features/collage/` | Collage layouts and placement maths (pure, tested) and `CollageScene` |
 | `src/lib/auth/` | Sign-in. `index.web.ts` is the Firebase JS SDK, `index.ts` is React Native Firebase |
 | `src/lib/billing/` | Pro access. `index.web.ts` is Stripe, `index.ts` is RevenueCat (Google Play on Android), `copy.ts` is the paywall wording |

@@ -58,7 +58,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 | As a user I can export or share a full-size JPG | Built | Device test |
 | As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | `GEMINI_API_KEY`, deploy, live test |
 | As a user I can resize or convert up to 50 photos at once, and make a collage | Built 19 December, driven in Chrome | Device test |
-| As a user I can resize a video | Not built | See `docs/FEATURES.md` |
+| As a user I can resize a video | Built on the web 19 December (`/video`), driven in Chrome. Not on Android | Android native module, Safari and Firefox check |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
 | As an Android user I can buy a plan | Built (RevenueCat, `revenuecatWebhook`), not run against Google Play | Play Console products, RevenueCat project, keys, deploy, test on a phone (`docs/android-billing.md`) |
 | As a user I can delete my account | Built | Deploy |
@@ -173,7 +173,7 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 - Every user is a paying or trialing user. There is no free tier and no guest mode.
 - Ordinary editing stays on the device.
 
-**Non-goals for release 1.** Video editing and resizing (not built, see `docs/FEATURES.md`), a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
+**Non-goals for release 1.** Video editing beyond resize and trim (video resizing is built for the web only, see `docs/FEATURES.md`), a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
 
 **Non-goals (decided).**
 - A free tier or guest mode.

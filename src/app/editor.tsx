@@ -996,6 +996,17 @@ export default function Editor() {
             style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Batch</Text>
           </Pressable>
+          {Platform.OS === 'web' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                flushSave();
+                router.push('/video');
+              }}
+              style={styles.iconBtn}>
+              <Text style={styles.iconBtnText}>Video</Text>
+            </Pressable>
+          ) : null}
           <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Settings</Text>
           </Pressable>

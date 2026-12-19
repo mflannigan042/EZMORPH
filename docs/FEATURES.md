@@ -18,7 +18,7 @@ What the Instasize-style feature list asks for, and where each item is in EZMorp
 | Capability | In EZMorph | State |
 | --- | --- | --- |
 | Photo resizing | Editor, Batch | Built |
-| **Video resizing** | none | **Not built** (see below) |
+| **Video resizing** | `/video` (Video in the top bar, and on Projects; web only): destination size or keep shape, trim, MP4 or WebM, quality or a file-size limit (10, 25, 50, 100 MB), keep or drop sound | Web built, driven in Chrome; **Android not built** (see below) |
 | Crop and aspect-ratio controls | Crop tab: Original, Match size, 1:1, 4:5, 5:4, 3:4, 4:3, 2:3, 3:2, 16:9, 9:16, 21:9, 2:1, 1:2, 1.91:1, plus zoom, move, rotate, flip | Built |
 | Colour editing | Filter tab: exposure, brightness, contrast, saturation, warmth, tint, clarity, fade, grain, vignette, sharpen | Built; clarity and grain shaders looked at in Chrome |
 | Filters and presets (130+) | 189 filters in 13 families, filter strength, 12 one-tap styles | Built |
@@ -38,15 +38,23 @@ Caveats:
 - Sizes with a side under 64 px (320×50 banners, 32 px favicons) are left out; custom sizes start at 64.
 - Found only through a search alias, not as their own destination: DoorDash, Uber Eats, Grubhub, OpenTable, Yelp, Square and Toast (under Food & restaurants), and Pitch, Prezi, Visme and Gamma (under Slide decks). Not in the library at all: Ko-fi and Game Jolt. Kick has a minimal group.
 
-## Video resizing: not built
+## Video resizing: web only
 
-Reasons, and the options when the owner wants it:
+Built on 19 December for the web. Android is not built.
 
-1. **Web:** needs WebCodecs (Chrome, Edge, Safari 16.4+; Firefox is partial). MP4 (H.264) encoding is missing in some browsers and in the Chromium used for testing here, so a test would only cover WebM. A library such as Mediabunny would do the work in the browser with no upload.
-2. **Android (release 1):** needs a native module. FFmpeg-Kit is retired; the realistic path is a small Expo module on Android Media3 Transformer, which needs a development build and a phone to test. Neither was available here.
-3. A web-only tool would leave Android without the feature and would sit awkwardly with the "web and Google Play" launch.
+**What it does.** Choose one video (up to 500 MB), optionally trim it, pick a destination from the size picker (or keep its shape and choose a longest side), then Fill frame, No crop (black bars) or Stretch. Output is MP4 or WebM, at Small file, Balanced or Best quality, or aimed at a file-size limit. Sound can be kept or dropped. The result plays in a preview and downloads. It uses Mediabunny (WebCodecs) in the browser, so the video is never uploaded and the Privacy Policy is unchanged.
 
-Suggested order if it is wanted: web (Mediabunny, MP4 where the browser can, WebM otherwise, a clear message when it can't) and then the Android module. It would use the same `SizePicker` and the Batch screen's progress and cancel.
+**Driven in Chromium (headless, H.264 and VP9 encoders present):**
+
+- 1280×720 MP4 with sound, trimmed from 2 s, to Instagram Story 1080×1920 gave H.264 1080×1920, 4.0 s, AAC. Fill frame cropped the middle and No crop left black bars (frames compared by eye).
+- WebM output (VP9 and Opus), keep-shape 640 px from a WebM source with sound dropped, and a 10 MB limit on a 477 MB, 60 s source (came out at 10.0 MB, in 34 s). A loose limit is capped so it doesn't make the file bigger than needed.
+- Stop mid-run, a PNG chosen by mistake, and a truncated MP4 each gave a plain message. The result plays in a 390 px wide window and downloads as `name-WxH.mp4`.
+
+**Not tried:** Safari, Firefox, iPhone, a source with rotation metadata, 4K or videos over a minute or two of real footage, and a browser with no H.264 encoder (the screen then marks MP4 "Not in this browser" and switches to WebM; that branch is written but only the supported case was seen). Output sizes are made even (video encoders need it), so 851×315 becomes 850×314 and the screen says so.
+
+**Limits to know.** The file is built in memory, hence the 500 MB cap. Quality aims are the library's presets, not frame-by-frame tuned. The file-size limit is a bitrate aim and can land a little over; the result says so. Mediabunny is MPL-2.0 and used unmodified.
+
+**Android (release 1): not built.** It needs a native module. FFmpeg-Kit is retired; the realistic path is a small Expo module on Android Media3 Transformer, which needs a development build and a phone to test. Until then the Video buttons are hidden on phones and the route, if reached, says it works in the web app. It would reuse `videoRules.ts`, the `SizePicker` and this screen.
 
 ## Things that are not what they may look like
 
