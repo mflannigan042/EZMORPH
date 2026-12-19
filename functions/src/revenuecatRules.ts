@@ -151,3 +151,15 @@ export function uidsFromEvent(event: unknown): string[] {
   }
   return [...ids];
 }
+
+/**
+ * What RevenueCat's "Delete Customer" answer means for account deletion. RevenueCat queues the deletion and
+ * answers 200; a 404 means there is no such customer (a web-only user, or one already deleted), which is
+ * the result we want. Anything else (a bad key, a rate limit, an outage) must stop the account deletion so
+ * the person can try again, rather than leave their purchase record behind with nothing left to retry from.
+ */
+export function revenueCatDeleteOutcome(status: number): 'deleted' | 'absent' | 'failed' {
+  if (status >= 200 && status < 300) return 'deleted';
+  if (status === 404) return 'absent';
+  return 'failed';
+}

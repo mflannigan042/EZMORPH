@@ -71,7 +71,7 @@ Required vs Optional is the one place where the form offers a choice that Google
 3. Answer the separate **Ads** declaration with "No, my app does not contain ads", and the **Advertising ID** declaration with No (unless step 2 found the permission and you kept it).
 4. Sentry's **Prevent storing IP addresses** and **Data scrubber** organization settings were off; they were turned on on 19 December 2026 (read back as on). Keep them on.
 5. In PostHog, turn off IP capture and autocapture if they are on (`docs/monitoring.md`).
-6. Deleting the RevenueCat customer when an account is deleted is **not built**. Until it is, the "deleted within 30 days" promise is true for Firebase data but not for RevenueCat's copy. Either build it before launch or add a manual step to the deletion runbook.
+6. Account deletion now deletes the RevenueCat customer too (`deleteAccount` in `functions/src/index.ts`), so the "deleted within 30 days" answer holds for RevenueCat's copy. It has not been run against RevenueCat yet and needs the functions deployed with the `REVENUECAT_API_KEY` secret set. Google Play and Stripe keep their own transaction records, as the Privacy Policy says.
 7. Re-check this page against `legal.ts` after any change to the Privacy Policy, SDKs or sign-in methods, and before every release that changes them.
 
 ## Not covered here

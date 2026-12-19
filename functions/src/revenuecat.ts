@@ -8,6 +8,7 @@ import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { BILLING, ENTITLEMENTS, REVENUECAT_API_KEY, REVENUECAT_WEBHOOK_AUTH, db } from './config.js';
 import {
   entitlementFromSubscriber,
+  revenueCatDeleteOutcome,
   shouldWriteEntitlement,
   uidsFromEvent,
   type PlayEntitlement,
@@ -35,6 +36,29 @@ async function fetchSubscriber(uid: string): Promise<RcSubscriber> {
   const body = (await response.json()) as { subscriber?: RcSubscriber };
   if (!body.subscriber) throw new Error('RevenueCat sent no subscriber');
   return body.subscriber;
+}
+
+/**
+ * Permanently deletes the customer's RevenueCat record (purchase history and attributes) when the person
+ * deletes their EZMorph account. This does not cancel a Google Play subscription; Play bills on its own and
+ * the app tells people to cancel there. RevenueCat queues the deletion, so a later read of the same ID can
+ * create an empty customer again: the webhook above ignores people with no Firebase account for that reason.
+ * Throws when RevenueCat refuses or can't be reached, so `deleteAccount` stops and the person can retry.
+ */
+export async function deleteRevenueCatCustomer(uid: string): Promise<'deleted' | 'absent' | 'skipped'> {
+  const key = REVENUECAT_API_KEY.value();
+  if (!key) {
+    // Not set up yet (nothing sold through RevenueCat), so there is no customer record to remove.
+    logger.warn('REVENUECAT_API_KEY is empty; skipped deleting the RevenueCat customer', { uid });
+    return 'skipped';
+  }
+  const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+  });
+  const outcome = revenueCatDeleteOutcome(response.status);
+  if (outcome === 'failed') throw new Error(`RevenueCat answered ${response.status}`);
+  return outcome;
 }
 
 async function userExists(uid: string): Promise<boolean> {
