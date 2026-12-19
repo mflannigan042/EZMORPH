@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SliderRow } from '@/components/SliderRow';
@@ -11,11 +11,15 @@ import { SizePicker } from '@/features/sizes/SizePicker';
 import { VideoPlayer } from '@/features/video/VideoPlayer';
 import {
   canMakeFormat,
-  downloadVideo,
+  deviceWord,
   makeVideo,
+  maxVideoBytes,
   pickVideo,
   readVideoInfo,
   releaseVideo,
+  saveVideo,
+  shareVideo,
+  unavailableMessage,
   videoToolAvailable,
 } from '@/features/video/resizeVideo';
 import {
@@ -30,6 +34,7 @@ import {
   checkVideoFile,
   describeVideo,
   formatClock,
+  formatLimitBytes,
   trimRange,
   trimTooShort,
   trimmedSeconds,
@@ -45,6 +50,10 @@ import { reportError } from '@/lib/monitoring';
 
 type Mode = 'destination' | 'scale';
 type Made = { url: string; fileName: string; width: number; height: number; summary: string };
+
+/** Phones only make MP4, so a format the device can't write is left out of the list instead of greyed out. */
+const hideUnsupported = deviceWord !== 'browser';
+const share = shareVideo;
 
 /**
  * Video: pick one video, choose a destination size (or keep its shape), trim it, and make a new file at that size.
@@ -113,7 +122,7 @@ export default function Video() {
     try {
       const picked = await pickVideo();
       if (!picked) return;
-      const bad = checkVideoFile({ name: picked.name, size: picked.size, type: '' });
+      const bad = checkVideoFile({ name: picked.name, size: picked.size, type: '' }, maxVideoBytes);
       if (bad) {
         setStatus(bad);
         return;
@@ -161,10 +170,13 @@ export default function Video() {
     try {
       const r = await j.done;
       madeUrl.current = r.url;
-      const fileName = videoFileName(video.name, out.width, out.height, r.ext);
-      const summary = describeVideo({ bytesIn: video.size, bytesOut: r.bytes, width: out.width, height: out.height, seconds, limitMB });
-      const soundNote = info.hasSound && keepSound && !r.keptSound ? ' The sound couldn’t be kept in this browser.' : '';
-      setMade({ url: r.url, fileName, width: out.width, height: out.height, summary: summary + soundNote });
+      const w = r.width ?? out.width;
+      const h = r.height ?? out.height;
+      const fileName = videoFileName(video.name, w, h, r.ext);
+      const summary = describeVideo({ bytesIn: video.size, bytesOut: r.bytes, width: w, height: h, seconds, limitMB });
+      const soundNote = info.hasSound && keepSound && !r.keptSound ? ` The sound couldn’t be kept on this ${deviceWord}.` : '';
+      const sizeNote = w !== out.width || h !== out.height ? ` This ${deviceWord} couldn’t make exactly ${out.width} × ${out.height}, so it made ${w} × ${h}.` : '';
+      setMade({ url: r.url, fileName, width: w, height: h, summary: summary + sizeNote + soundNote });
     } catch (err) {
       if (err instanceof VideoStopped) setStatus('Stopped. Nothing was made.');
       else if (err instanceof VideoProblem) setStatus(err.message);
@@ -187,9 +199,7 @@ export default function Video() {
         </View>
         <View style={styles.body}>
           <Text style={styles.note}>
-            {Platform.OS === 'web'
-              ? 'This browser can’t make videos. Use a current Chrome, Edge or Safari.'
-              : 'Video resizing works in the web app for now. It is not on the phone apps yet. Photos, Batch and Collage work here.'}
+            {unavailableMessage}
           </Text>
         </View>
       </SafeAreaView>
@@ -217,7 +227,7 @@ export default function Video() {
         <Text style={styles.hint}>
           {video && info
             ? `${video.name} · ${info.width} × ${info.height} · ${formatClock(info.duration)} · ${(video.size / 1024 / 1024).toFixed(1)} MB${info.hasSound ? '' : ' · no sound'}`
-            : 'Nothing chosen yet. MP4, MOV, WebM or similar, up to 500 MB.'}
+            : `Nothing chosen yet. MP4, MOV, WebM or similar, up to ${formatLimitBytes(maxVideoBytes)}.`}
         </Text>
 
         {info ? (
@@ -277,15 +287,15 @@ export default function Video() {
 
             <Label style={styles.gap}>4. File</Label>
             <ChipRow>
-              {VIDEO_FORMAT_ORDER.map((f) => (
-                <Chip key={f} label={VIDEO_FORMATS[f].label} sublabel={support?.[f] === false ? 'Not in this browser' : undefined} selected={format === f} onPress={() => setFormat(f)} />
+              {VIDEO_FORMAT_ORDER.filter((f) => !(hideUnsupported && support?.[f] === false)).map((f) => (
+                <Chip key={f} label={VIDEO_FORMATS[f].label} sublabel={support?.[f] === false ? `Not in this ${deviceWord}` : undefined} selected={format === f} onPress={() => setFormat(f)} />
               ))}
             </ChipRow>
             <Text style={styles.hint}>
               {support?.[format] === false
                 ? format === 'mp4'
-                  ? 'This browser can’t make MP4 (it has no H.264 encoder). Choose WebM, or use Chrome, Edge or Safari.'
-                  : 'This browser can’t make this size of WebM.'
+                  ? `This ${deviceWord} can’t make MP4 (it has no H.264 encoder). Choose WebM, or use Chrome, Edge or Safari.`
+                  : `This ${deviceWord} can’t make this size of WebM.`
                 : VIDEO_FORMATS[format].hint}
             </Text>
             <Label>Quality</Label>
@@ -319,7 +329,7 @@ export default function Video() {
               <Button label={makeLabel} onPress={run} disabled={busy || blocked} />
               {busy ? <Chip label="Stop" selected={false} onPress={() => job.current?.cancel()} /> : null}
             </View>
-            <Text style={styles.hint}>Keep this tab open while it works. Long or large videos take a while.</Text>
+            <Text style={styles.hint}>Keep this screen open while it works. Long or large videos take a while.</Text>
           </>
         ) : null}
 
@@ -336,7 +346,33 @@ export default function Video() {
             </Text>
             <VideoPlayer uri={made.url} width={made.width} height={made.height} />
             <View style={styles.go}>
-              <Button label="Download video" onPress={() => downloadVideo(made.url, made.fileName)} />
+              <Button
+                label={deviceWord === 'browser' ? 'Download video' : 'Save video'}
+                onPress={() => {
+                  saveVideo(made.url, made.fileName).then(setStatus, (err) => {
+                    if (err instanceof VideoProblem) setStatus(err.message);
+                    else {
+                      reportError(err, 'storage', { step: 'video-save' });
+                      setStatus('The video couldn’t be saved. Please try again.');
+                    }
+                  });
+                }}
+              />
+              {share ? (
+                <Chip
+                  label="Share"
+                  selected={false}
+                  onPress={() => {
+                    share(made.url).catch((err) => {
+                      if (err instanceof VideoProblem) setStatus(err.message);
+                      else {
+                        reportError(err, 'storage', { step: 'video-share' });
+                        setStatus('The video couldn’t be shared. Please try again.');
+                      }
+                    });
+                  }}
+                />
+              ) : null}
             </View>
           </View>
         ) : null}

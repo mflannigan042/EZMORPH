@@ -32,6 +32,9 @@ export type MadeVideo = {
   ext: string;
   /** False when the sound was asked for but could not be kept (the video has none, or the browser can't encode it). */
   keptSound: boolean;
+  /** The size actually written, when the encoder changed it from what was asked. Phones only. */
+  width?: number;
+  height?: number;
 };
 
 export type VideoJob = {

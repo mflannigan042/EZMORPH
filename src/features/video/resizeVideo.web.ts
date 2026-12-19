@@ -1,4 +1,4 @@
-import type { VideoFormat } from './videoRules';
+import { MAX_VIDEO_BYTES, type VideoFormat } from './videoRules';
 import { VideoProblem, VideoStopped, type MadeVideo, type MakeVideoOptions, type PickedVideo, type VideoInfo, type VideoJob } from './videoTypes';
 
 /**
@@ -9,7 +9,17 @@ export const videoToolAvailable = typeof window !== 'undefined' && typeof (globa
 
 const loadMediabunny = () => import('mediabunny');
 
-const TOO_OLD = 'This browser can’t make videos. Use a current Chrome, Edge or Safari.';
+/** Said when the tool can't run here. */
+export const unavailableMessage = 'This browser can’t make videos. Use a current Chrome, Edge or Safari.';
+
+/** What the screen calls the thing that does the work. */
+export const deviceWord = 'browser' as 'browser' | 'phone';
+
+/** Biggest video opened here: the result is built in memory. */
+export const maxVideoBytes = MAX_VIDEO_BYTES;
+
+/** The browser has no share sheet for files worth offering here; the file downloads instead. */
+export const shareVideo: ((url: string) => Promise<void>) | null = null;
 
 /** The browser's file dialog for one video. Must run straight from a click or tap. */
 export function pickVideo(): Promise<PickedVideo | null> {
@@ -68,7 +78,7 @@ export function makeVideo(video: PickedVideo, options: MakeVideoOptions, onProgr
   let cancelNow: () => void = () => {};
   let stopped = false;
   const done = (async (): Promise<MadeVideo> => {
-    if (!videoToolAvailable) throw new VideoProblem(TOO_OLD);
+    if (!videoToolAvailable) throw new VideoProblem(unavailableMessage);
     const { mb, input } = await openInput(video);
     try {
       const format = options.format === 'mp4' ? new mb.Mp4OutputFormat() : new mb.WebMOutputFormat();
@@ -128,13 +138,14 @@ export function makeVideo(video: PickedVideo, options: MakeVideoOptions, onProgr
 }
 
 /** Saves the made file through the browser's download. */
-export function downloadVideo(url: string, fileName: string): void {
+export async function saveVideo(url: string, fileName: string): Promise<string> {
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
+  return `Downloaded ${fileName}.`;
 }
 
 export function releaseVideo(url: string): void {

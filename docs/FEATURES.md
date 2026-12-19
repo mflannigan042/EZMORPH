@@ -18,7 +18,7 @@ What the Instasize-style feature list asks for, and where each item is in EZMorp
 | Capability | In EZMorph | State |
 | --- | --- | --- |
 | Photo resizing | Editor, Batch | Built |
-| **Video resizing** | `/video` (Video in the top bar, and on Projects; web only): destination size or keep shape, trim, MP4 or WebM, quality or a file-size limit (10, 25, 50, 100 MB), keep or drop sound | Web built, driven in Chrome; **Android not built** (see below) |
+| **Video resizing** | `/video` (Video in the top bar, and on Projects; web and Android): destination size or keep shape, trim, MP4 (or WebM on the web), quality or a file-size limit (10, 25, 50, 100 MB), keep or drop sound | Web built, driven in Chrome; **Android built and compiled, never run on a phone** (see below) |
 | Crop and aspect-ratio controls | Crop tab: Original, Match size, 1:1, 4:5, 5:4, 3:4, 4:3, 2:3, 3:2, 16:9, 9:16, 21:9, 2:1, 1:2, 1.91:1, plus zoom, move, rotate, flip | Built |
 | Colour editing | Filter tab: exposure, brightness, contrast, saturation, warmth, tint, clarity, fade, grain, vignette, sharpen | Built; clarity and grain shaders looked at in Chrome |
 | Filters and presets (130+) | 189 filters in 13 families, filter strength, 12 one-tap styles | Built |
@@ -38,9 +38,9 @@ Caveats:
 - Sizes with a side under 64 px (320×50 banners, 32 px favicons) are left out; custom sizes start at 64.
 - Found only through a search alias, not as their own destination: DoorDash, Uber Eats, Grubhub, OpenTable, Yelp, Square and Toast (under Food & restaurants), and Pitch, Prezi, Visme and Gamma (under Slide decks). Not in the library at all: Ko-fi and Game Jolt. Kick has a minimal group.
 
-## Video resizing: web only
+## Video resizing: web and Android
 
-Built on 19 December for the web. Android is not built.
+Built on 19 December. The web version was driven in Chromium. The Android version was written and compiled but **has not been run on a phone or emulator**.
 
 **What it does.** Choose one video (up to 500 MB), optionally trim it, pick a destination from the size picker (or keep its shape and choose a longest side), then Fill frame, No crop (black bars) or Stretch. Output is MP4 or WebM, at Small file, Balanced or Best quality, or aimed at a file-size limit. Sound can be kept or dropped. The result plays in a preview and downloads. It uses Mediabunny (WebCodecs) in the browser, so the video is never uploaded and the Privacy Policy is unchanged.
 
@@ -54,7 +54,11 @@ Built on 19 December for the web. Android is not built.
 
 **Limits to know.** The file is built in memory, hence the 500 MB cap. Quality aims are the library's presets, not frame-by-frame tuned. The file-size limit is a bitrate aim and can land a little over; the result says so. Mediabunny is MPL-2.0 and used unmodified.
 
-**Android (release 1): not built.** It needs a native module. FFmpeg-Kit is retired; the realistic path is a small Expo module on Android Media3 Transformer, which needs a development build and a phone to test. Until then the Video buttons are hidden on phones and the route, if reached, says it works in the web app. It would reuse `videoRules.ts`, the `SizePicker` and this screen.
+**Android (release 1): written, compiled, not run.** `modules/ezmorph-video` is a local Expo module in Kotlin on Android Media3 Transformer 1.11.1. `probe` reads size (rotation applied), length and whether there is sound; `transform` resizes with Media3's `Presentation` effect (Fill frame is scale-to-fit-with-crop, No crop is scale-to-fit with black bars, Stretch is stretch-to-fit), trims with a clipping configuration, sets the video bitrate, can drop the sound, reports progress and can be cancelled, and writes an H.264 and AAC MP4 into the app cache; `saveToMovies` copies it to Movies/EZMorph through MediaStore (Android 10 and later, no permission needed). `src/features/video/resizeVideo.ts` wraps it, picks the video with the system photo picker, and shares through the share sheet. The same `/video` screen is used. Quality levels become a bitrate through `qualityBitrate` (pure, tested); a file-size limit is the same aim as on the web.
+
+What was checked: the Kotlin compiled with Gradle against the real Media3 1.11.1 and Expo modules (`:ezmorph-video:compileDebugKotlin`), the TypeScript, lint and unit tests pass, and autolinking finds the module. **What was not:** anything at run time. No phone or emulator was available (no hardware virtualisation in the build machine). So untested: picking a video, probing a portrait phone video, trimming, each fit mode, the bitrate and file-size limit, progress, Stop, an encoder that can't make the size (the module returns the size it made and the screen says so), saving to Movies, and Share. Try these on a real phone with a new development build (`docs/CHECKLIST.md`).
+
+Android limits to know: MP4 only (no WebM); the input is capped at 1 GB because the picker copies it into the app first; a long job is not kept alive in the background (no foreground service), so keep the screen open; Android 9 and older can't save to Movies (Share works); no preview player on phones (add `expo-video` if wanted, it is another native module). iPhone has no video: the buttons are hidden and the route says so.
 
 ## Things that are not what they may look like
 

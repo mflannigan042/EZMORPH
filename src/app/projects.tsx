@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip } from '@/components/ui';
@@ -9,6 +9,7 @@ import { recentExports } from '@/features/projects/recents';
 import { deleteProject, listProjects } from '@/features/projects/store';
 import type { ProjectMeta } from '@/features/projects/types';
 import { useSession } from '@/lib/session';
+import { videoToolAvailable } from '@/features/video/resizeVideo';
 
 function when(ms: number): string {
   return new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -71,7 +72,7 @@ export default function Projects() {
       <View style={styles.tools}>
         <Button label="New collage" variant="ghost" onPress={() => router.push('/collage')} />
         <Button label="Batch edit photos" variant="ghost" onPress={() => router.push('/batch')} />
-        {Platform.OS === 'web' ? <Button label="Resize a video" variant="ghost" onPress={() => router.push('/video')} /> : null}
+        {videoToolAvailable ? <Button label="Resize a video" variant="ghost" onPress={() => router.push('/video')} /> : null}
       </View>
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">

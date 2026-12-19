@@ -58,7 +58,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 | As a user I can export or share a full-size JPG | Built | Device test |
 | As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | `GEMINI_API_KEY`, deploy, live test |
 | As a user I can resize or convert up to 50 photos at once, and make a collage | Built 19 December, driven in Chrome | Device test |
-| As a user I can resize a video | Built on the web 19 December (`/video`), driven in Chrome. Not on Android | Android native module, Safari and Firefox check |
+| As a user I can resize a video | Built 19 December (`/video`): web driven in Chrome; Android written and compiled but not run on a phone | Run on a real Android phone (new development build), Safari and Firefox check |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
 | As an Android user I can buy a plan | Built (RevenueCat, `revenuecatWebhook`), not run against Google Play | Play Console products, RevenueCat project, keys, deploy, test on a phone (`docs/android-billing.md`) |
 | As a user I can delete my account | Built | Deploy |

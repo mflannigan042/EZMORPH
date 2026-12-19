@@ -18,7 +18,8 @@
 - [ ] Export sizes match the presets exactly
 - [ ] Batch: 20 photos on a phone are saved to the library at the exact size; on web the ZIP opens
 - [ ] Collage: every layout draws on a phone, and Edit further opens the result in the editor
-- [ ] Video (web): MP4 and WebM results play in Safari and Firefox as well as Chrome; the Video button is absent on phones
+- [ ] Video (web): MP4 and WebM results play in Safari and Firefox as well as Chrome
+- [ ] Video (Android): on a real phone the Video button shows; pick a video, trim, make it at a destination size with each fit, a 10 MB limit, no sound; Stop works; Save video puts it in Movies/EZMorph and Share opens the sheet; the result plays in the Gallery at the right size and with sound. Try a portrait phone video (rotation) and one over a minute. The Video button is hidden on iPhone
 - [ ] AI background removal: transparent result exports as PNG and WebP, and a JPG export fills white
 - [ ] Account deletion removes the account and cancels the web subscription
 - [ ] No "Preview build" or "Test mode" note on anything that is live
