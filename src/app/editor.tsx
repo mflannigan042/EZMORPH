@@ -1,4 +1,3 @@
-import Slider from '@react-native-community/slider';
 import {
   Image as SkiaImage,
   ImageFormat,
@@ -9,7 +8,7 @@ import {
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement } from 'react';
 import {
   Platform,
@@ -23,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label, Wordmark } from '@/components/ui';
 import {
   ALL_SIZES,
@@ -108,13 +108,13 @@ import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
+import { takePendingPhoto } from '@/features/import/pending';
 import { greenScreenToPng } from '@/features/ai/cutout';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { useSharedPhoto } from '@/features/import/ShareIntent';
 import { checkSize } from '@/features/import/limits';
 import { useWebImport } from '@/features/import/webImport';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
-import { sliderKeyValue } from '@/features/editor/sliderKeys';
 import { readDefaultFormat } from '@/features/settings/localData';
 import { AccountError } from '@/lib/account';
 import { track } from '@/lib/analytics';
@@ -800,6 +800,17 @@ export default function Editor() {
     await openPhoto(uri);
     if (warning) setStatus(warning);
   };
+  // A photo made on another screen (the collage) opens here as a new project.
+  const openImportedRef = useRef(openImported);
+  useEffect(() => {
+    openImportedRef.current = openImported;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const uri = takePendingPhoto();
+      if (uri) void openImportedRef.current(uri, null);
+    }, []),
+  );
   const web = useWebImport(openImported, setStatus);
   useSharedPhoto(openImported, setStatus);
 
@@ -966,6 +977,24 @@ export default function Editor() {
             }}
             style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Projects</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              flushSave();
+              router.push('/collage');
+            }}
+            style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Collage</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              flushSave();
+              router.push('/batch');
+            }}
+            style={styles.iconBtn}>
+            <Text style={styles.iconBtnText}>Batch</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>Settings</Text>
@@ -1831,69 +1860,11 @@ function TextControls({
   );
 }
 
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  unit = '',
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  const shown = Math.round(value);
-  return (
-    <View style={styles.gapTop}>
-      <View style={styles.sliderHead}>
-        <Label style={{ marginBottom: 0 }}>{label}</Label>
-        <Text style={styles.sliderValue}>
-          {shown > 0 && min < 0 ? '+' : ''}
-          {shown}
-          {unit}
-        </Text>
-      </View>
-      <Slider
-        accessibilityLabel={label}
-        style={styles.slider}
-        accessibilityValue={{ min, max, now: shown, text: `${shown}${unit}` }}
-        // react-native-web's slider has no keyboard support, so add the ARIA values, a tab stop and the arrow keys.
-        {...(Platform.OS === 'web'
-          ? ({
-              'aria-valuemin': min,
-              'aria-valuemax': max,
-              'aria-valuenow': shown,
-              'aria-valuetext': `${shown}${unit}`,
-              tabIndex: 0,
-              onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-                const next = sliderKeyValue(e.key, value, min, max, 1);
-                if (next === null) return;
-                e.preventDefault();
-                onChange(next);
-              },
-            } as object)
-          : null)}
-        minimumValue={min}
-        maximumValue={max}
-        step={1}
-        value={value}
-        onValueChange={onChange}
-        minimumTrackTintColor={Colors.emberHot}
-        maximumTrackTintColor={Colors.line}
-        thumbTintColor={Colors.cream}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.ink },
   top: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
@@ -1908,7 +1879,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xs,
   },
   resetText: { color: Colors.cream, fontSize: 13, flexShrink: 1 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs },
   iconBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.sm },
   iconBtnOff: { opacity: 0.35 },
   iconBtnText: { color: Colors.muted, fontWeight: '700' },
@@ -1966,9 +1937,6 @@ const styles = StyleSheet.create({
   },
   stickerGlyph: { color: Colors.cream, fontSize: 22 },
   emojiGlyph: { fontSize: 26 },
-  slider: { height: 44 }, // 44 px target; the track and thumb stay centred in it
-  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   aiText: { color: Colors.muted, lineHeight: 21 },
   input: {
     minHeight: 48,

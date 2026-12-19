@@ -68,6 +68,10 @@ export default function Projects() {
       <Text style={styles.note}>
         Every photo you choose is saved here as you edit, on this device only. Tap a project to keep editing.
       </Text>
+      <View style={styles.tools}>
+        <Button label="New collage" variant="ghost" onPress={() => router.push('/collage')} />
+        <Button label="Batch edit photos" variant="ghost" onPress={() => router.push('/batch')} />
+      </View>
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {error}
@@ -161,6 +165,7 @@ const styles = StyleSheet.create({
   },
   title: { ...Type.title, color: Colors.cream },
   note: { color: Colors.muted, lineHeight: 20, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   error: { color: Colors.danger, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   grid: {
     flexDirection: 'row',

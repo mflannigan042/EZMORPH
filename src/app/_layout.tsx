@@ -79,6 +79,8 @@ function AppStack() {
       <Stack.Protected guard={signedIn && isPro}>
         <Stack.Screen name="editor" />
         <Stack.Screen name="projects" />
+        <Stack.Screen name="batch" />
+        <Stack.Screen name="collage" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
