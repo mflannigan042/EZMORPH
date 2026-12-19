@@ -1,0 +1,591 @@
+import { Canvas, RoundedRect, Skia, type SkImage } from '@shopify/react-native-skia';
+import { Image as PhotoImage } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { Workspace } from '@/components/layout/Workspace';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { SliderRow } from '@/components/SliderRow';
+import { SpecBar } from '@/components/SpecBar';
+import { Chip, ChipRow, Label } from '@/components/ui';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import {
+  CollageScene,
+  collageGeometry,
+  renderCollage,
+  type CellView,
+  type CollageState,
+} from '@/features/collage/CollageScene';
+import { MAX_PHOTOS, MIN_PHOTOS, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
+import { fitLayout, panFromDrag } from '@/features/editor/fit';
+import { saveAndShare } from '@/features/editor/saveImage';
+import { encodeImage } from '@/features/export/encodeImage';
+import { skiaEncoder } from '@/features/export/render';
+import { capPhotos, checkSize } from '@/features/import/limits';
+import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
+import { describeExport } from '@/features/sizes/targetSize';
+
+const SHAPES = [
+  { id: '1:1', width: 1080, height: 1080 },
+  { id: '4:5', width: 1080, height: 1350 },
+  { id: '9:16', width: 1080, height: 1920 },
+  { id: '16:9', width: 1920, height: 1080 },
+] as const;
+
+/** Background swatches: white first, then the brand colors. */
+const SWATCHES = [
+  { color: '#FFFFFF', name: 'White' },
+  { color: Colors.ink, name: 'Ink' },
+  { color: Colors.panel, name: 'Dark teal' },
+  { color: Colors.cream, name: 'Cream' },
+  { color: Colors.ember, name: 'Orange' },
+  { color: Colors.emberHot, name: 'Bright orange' },
+  { color: Colors.rust, name: 'Rust' },
+  { color: Colors.tide, name: 'Deep teal' },
+  { color: Colors.glow, name: 'Teal' },
+] as const;
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 3;
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+const PREVIEW_PAD = 16;
+
+type Slot = CellView & { id: string; uri: string; name: string; image: SkImage | null };
+
+/** Opens a picked photo with Skia. A photo that can't be opened comes back as a message instead. */
+async function decode(p: PickedPhoto): Promise<{ image: SkImage | null; error: string | null }> {
+  const failed = `${p.name} couldn’t be opened. It may be damaged or not a supported photo.`;
+  if (p.skipped) return { image: null, error: p.skipped };
+  try {
+    const image = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(p.uri));
+    if (!image) return { image: null, error: failed };
+    const check = checkSize(image.width(), image.height());
+    if (check.level === 'reject') {
+      image.dispose();
+      return { image: null, error: check.message };
+    }
+    return { image, error: null };
+  } catch {
+    return { image: null, error: failed };
+  }
+}
+
+/** Skia may still be drawing the last frame that used an image, so free it a moment after it leaves the screen. */
+const disposeLater = (images: (SkImage | null)[]) => setTimeout(() => images.forEach((i) => i?.dispose()), 500);
+
+const hit = (rects: Rect[], x: number, y: number) => rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+
+const cellFit = (s: Slot, r: Rect) =>
+  fitLayout({ ow: s.image?.width() ?? 1, oh: s.image?.height() ?? 1, width: r.w, height: r.h, pad: 0, fit: 'cover', zoom: s.zoom, panX: s.panX, panY: s.panY });
+
+type Drag = { id: string; x: number; y: number; panX: number; panY: number; dist: number; zoom: number };
+
+/**
+ * The collage at the chosen shape, fitted into the box. Tap a photo to select it, drag to move it inside
+ * its cell, pinch or scroll to zoom. An empty cell is a button that adds a photo.
+ */
+function CollagePreview({
+  box,
+  shape,
+  slots,
+  state,
+  selectedId,
+  onSelect,
+  onView,
+  onFill,
+}: {
+  box: { w: number; h: number };
+  shape: { width: number; height: number };
+  slots: Slot[];
+  state: CollageState;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onView: (id: string, patch: Partial<CellView>) => void;
+  onFill: (id: string) => void;
+}) {
+  const scale = Math.min((box.w - 2 * PREVIEW_PAD) / shape.width, (box.h - 2 * PREVIEW_PAD) / shape.height);
+  const pw = Math.floor(shape.width * scale);
+  const ph = Math.floor(shape.height * scale);
+  const frameRef = useRef<ComponentRef<typeof View>>(null);
+  const drag = useRef<Drag | null>(null);
+  const images = slots.map((s) => s.image);
+  const { rects, radius } = collageGeometry(slots.length, pw, ph, state);
+
+  // The wheel listener is added once, so it reads the newest slots and rects from here.
+  const latest = useRef({ slots, rects, onSelect, onView });
+  useEffect(() => {
+    latest.current = { slots, rects, onSelect, onView };
+  });
+  useEffect(() => {
+    const el = frameRef.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    const onWheel = (e: WheelEvent) => {
+      const { slots: s, rects: r, onSelect: select, onView: view } = latest.current;
+      const bounds = el.getBoundingClientRect();
+      const i = hit(r, e.clientX - bounds.left, e.clientY - bounds.top);
+      if (i < 0 || !s[i].image) return;
+      e.preventDefault();
+      select(s[i].id);
+      view(s[i].id, { zoom: clampZoom(s[i].zoom * Math.exp(-e.deltaY / 400)) });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  if (pw <= 0 || ph <= 0) return null;
+  const selected = slots.findIndex((s) => s.id === selectedId);
+  const sel = selected >= 0 ? rects[selected] : null;
+  const selRadius = sel ? Math.min(radius, sel.w / 2, sel.h / 2) : 0;
+
+  return (
+    <View style={styles.stage}>
+      <View ref={frameRef} style={{ width: pw, height: ph }}>
+        <Canvas style={{ width: pw, height: ph }}>
+          <CollageScene images={images} width={pw} height={ph} state={state} />
+          {sel ? (
+            <>
+              <RoundedRect x={sel.x} y={sel.y} width={sel.w} height={sel.h} r={selRadius} color={Colors.ink} style="stroke" strokeWidth={5} />
+              <RoundedRect x={sel.x} y={sel.y} width={sel.w} height={sel.h} r={selRadius} color={Colors.chipOn} style="stroke" strokeWidth={2.5} />
+            </>
+          ) : null}
+        </Canvas>
+        <View
+          style={StyleSheet.absoluteFill}
+          accessible
+          accessibilityLabel="Collage preview"
+          accessibilityHint="Drag a photo to move it. Pinch or scroll to zoom."
+          onStartShouldSetResponder={(e) => {
+            const { locationX: x, locationY: y } = e.nativeEvent;
+            const s = slots[hit(rects, x, y)];
+            if (!s?.image) return false;
+            onSelect(s.id);
+            drag.current = { id: s.id, x, y, panX: s.panX, panY: s.panY, dist: 0, zoom: s.zoom };
+            return true;
+          }}
+          onResponderTerminationRequest={() => false}
+          onResponderMove={(e) => {
+            const p = drag.current;
+            const i = p ? slots.findIndex((s) => s.id === p.id) : -1;
+            if (!p || i < 0) return;
+            const { locationX: x, locationY: y, touches } = e.nativeEvent;
+            if (touches.length >= 2) {
+              const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+              if (!p.dist) Object.assign(p, { dist, zoom: slots[i].zoom });
+              else onView(p.id, { zoom: clampZoom(p.zoom * (dist / p.dist)) });
+            } else if (p.dist) {
+              // One finger lifted after a pinch: carry on panning from where it is now.
+              Object.assign(p, { dist: 0, x, y, panX: slots[i].panX, panY: slots[i].panY });
+            } else {
+              const fit = cellFit(slots[i], rects[i]);
+              onView(p.id, { panX: panFromDrag(p.panX, x - p.x, fit.overflowX), panY: panFromDrag(p.panY, y - p.y, fit.overflowY) });
+            }
+          }}
+          onResponderRelease={() => (drag.current = null)}
+          onResponderTerminate={() => (drag.current = null)}
+        />
+        {slots.map((s, i) =>
+          s.image ? null : (
+            <Pressable
+              key={s.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Add photo to cell ${i + 1}`}
+              onPress={() => {
+                onSelect(s.id);
+                onFill(s.id);
+              }}
+              style={[
+                styles.emptyCell,
+                { left: rects[i].x, top: rects[i].y, width: rects[i].w, height: rects[i].h, borderRadius: Math.min(radius, rects[i].w / 2, rects[i].h / 2) },
+              ]}>
+              <View style={styles.addPill}>
+                <Icon name="upload" size={16} />
+                <Text style={styles.addPillText}>Add photo</Text>
+              </View>
+            </Pressable>
+          ),
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** A layout drawn as plain boxes. Many Skia canvases at once can exhaust a browser's graphics contexts. */
+function LayoutThumb({ layout, index, selected, onPress }: { layout: Layout; index: number; selected: boolean; onPress: () => void }) {
+  const inner = THUMB - 12;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Layout ${index + 1}`}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.layoutThumb, selected && styles.tileOn]}>
+      {layout.cells.map((c, i) => (
+        <View
+          key={i}
+          style={{
+            position: 'absolute',
+            left: 6 + c.x * inner + 1,
+            top: 6 + c.y * inner + 1,
+            width: Math.max(1, c.w * inner - 2),
+            height: Math.max(1, c.h * inner - 2),
+            borderRadius: 2,
+            backgroundColor: selected ? Colors.onChipOn : Colors.muted,
+          }}
+        />
+      ))}
+    </Pressable>
+  );
+}
+
+const THUMB = 56;
+
+export default function Collage() {
+  const router = useRouter();
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [layoutId, setLayoutId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [gap, setGap] = useState(12);
+  const [margin, setMargin] = useState(12);
+  const [radius, setRadius] = useState(16);
+  const [background, setBackground] = useState<string>(SWATCHES[0].color);
+  const [shapeId, setShapeId] = useState<(typeof SHAPES)[number]['id']>('1:1');
+  const [format, setFormat] = useState<ExportFormat>('jpg');
+  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const nextId = useRef(0);
+  const alive = useRef(true);
+  const slotsRef = useRef<Slot[]>([]);
+  useEffect(() => {
+    slotsRef.current = slots;
+  }, [slots]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      slotsRef.current.forEach((s) => s.image?.dispose());
+    };
+  }, []);
+
+  const count = slots.length;
+  const hasCollage = count >= MIN_PHOTOS;
+  const shape = SHAPES.find((s) => s.id === shapeId) ?? SHAPES[0];
+  const layout = pickLayout(layoutId, count);
+  const selected = slots.find((s) => s.id === selectedId) ?? null;
+  const emptyCells = slots.filter((s) => !s.image).length;
+  const canExport = hasCollage && emptyCells === 0 && !busy && !exporting;
+  const state: CollageState = {
+    layoutId: layout.id,
+    gap,
+    margin,
+    radius,
+    background,
+    cells: slots.map(({ zoom, panX, panY }) => ({ zoom, panX, panY })),
+  };
+
+  const onView = (id: string, patch: Partial<CellView>) =>
+    setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  const slotFrom = (p: PickedPhoto, image: SkImage | null): Slot => ({
+    id: `cell${nextId.current++}`,
+    uri: p.uri,
+    name: p.name,
+    image,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+  });
+
+  /** Opens up to `max` photos from the picker, one at a time so only one is decoding at once. */
+  const choose = async (max: number) => {
+    const picked = await pickPhotos(max);
+    const { keep, dropped } = capPhotos(picked, max);
+    const made: { photo: PickedPhoto; image: SkImage | null; error: string | null }[] = [];
+    if (keep.length) setStatus('Opening photos…');
+    for (const photo of keep) made.push({ photo, ...(await decode(photo)) });
+    return { made, dropped };
+  };
+
+  const addPhotos = async () => {
+    if (busy || count >= MAX_PHOTOS) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const { made, dropped } = await choose(MAX_PHOTOS - count);
+      if (!alive.current) return disposeNow(made.map((m) => m.image));
+      if (!made.length) return;
+      if (count + made.length < MIN_PHOTOS) {
+        disposeNow(made.map((m) => m.image));
+        setStatus('Choose at least 2 photos to make a collage.');
+        return;
+      }
+      setSlots((cur) => [...cur, ...made.map((m) => slotFrom(m.photo, m.image))].slice(0, MAX_PHOTOS));
+      const failed = made.filter((m) => m.error);
+      const notes = [
+        failed.length === 1 ? failed[0].error : failed.length > 1 ? `${failed.length} photos couldn’t be opened. Use Add photo on the empty cells to try others.` : null,
+        dropped > 0 ? `A collage holds up to ${MAX_PHOTOS} photos, so ${dropped} ${dropped === 1 ? 'was' : 'were'} left out.` : null,
+      ].filter(Boolean);
+      setStatus(notes.length ? notes.join(' ') : null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Puts a new photo in one cell. A photo that can't be opened leaves the cell as it was. */
+  const replacePhoto = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const { made } = await choose(1);
+      const [m] = made;
+      if (!m) return;
+      if (!alive.current || m.error || !m.image) {
+        disposeNow([m.image]);
+        if (m.error) setStatus(m.error);
+        return;
+      }
+      const old = slotsRef.current.find((s) => s.id === id)?.image ?? null;
+      setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, uri: m.photo.uri, name: m.photo.name, image: m.image, zoom: 1, panX: 0, panY: 0 } : s)));
+      disposeLater([old]);
+      setStatus(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removePhoto = (id: string) => {
+    const gone = slots.find((s) => s.id === id);
+    if (!gone) return;
+    setSelectedId(null);
+    if (count - 1 < MIN_PHOTOS) {
+      disposeLater(slots.map((s) => s.image));
+      setSlots([]);
+      setStatus('A collage needs at least 2 photos. Choose photos to start again.');
+      return;
+    }
+    // The layout follows the new count by itself: `pickLayout` falls back to the first one that fits.
+    setSlots(slots.filter((s) => s.id !== id));
+    disposeLater([gone.image]);
+    setStatus(null);
+  };
+
+  /** Render at the chosen shape's exact pixel size, then save and share it. */
+  const exportCollage = async () => {
+    if (!canExport) return;
+    setExporting(true);
+    setStatus(null);
+    let full: SkImage | null = null;
+    try {
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      const fmt = EXPORT_FORMATS[format];
+      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state });
+      const { base64, info } = encodeImage(skiaEncoder(full), { format, quality, maxKB: null });
+      const result = await saveAndShare(base64, `EZMorph-collage-${stamp}.${fmt.ext}`, format);
+      setStatus(`${result.message} ${fmt.label}, ${describeExport(info)}`);
+    } catch {
+      setStatus('Export didn’t work. Try again, or use smaller photos.');
+    } finally {
+      full?.dispose();
+      setExporting(false);
+    }
+  };
+
+  const blocked =
+    hasCollage && emptyCells > 0
+      ? emptyCells === 1
+        ? 'Add a photo to the empty cell to export.'
+        : `Add photos to the ${emptyCells} empty cells to export.`
+      : null;
+
+  const panel = hasCollage ? (
+    <>
+      <Label>Layout</Label>
+      <View style={styles.wrap}>
+        {layoutsFor(count).map((l, i) => (
+          <LayoutThumb key={l.id} layout={l} index={i} selected={l.id === layout.id} onPress={() => setLayoutId(l.id)} />
+        ))}
+      </View>
+
+      <Label style={styles.section}>Photos</Label>
+      <View style={styles.wrap}>
+        {slots.map((s, i) => (
+          <Pressable
+            key={s.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Photo ${i + 1}${s.image ? '' : ', empty'}`}
+            accessibilityState={{ selected: s.id === selectedId }}
+            onPress={() => setSelectedId(s.id)}
+            style={[styles.photoThumb, s.id === selectedId && styles.photoThumbOn]}>
+            {s.image ? <PhotoImage source={{ uri: s.uri }} style={styles.fill} contentFit="cover" accessibilityIgnoresInvertColors /> : <Icon name="upload" size={20} color={Colors.muted} />}
+          </Pressable>
+        ))}
+        {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} onPress={addPhotos} /> : null}
+      </View>
+      {selected ? (
+        <>
+          <ChipRow style={styles.section}>
+            <Chip label={selected.image ? 'Replace photo' : 'Add photo'} selected={false} onPress={() => replacePhoto(selected.id)} />
+            <Chip label="Remove photo" selected={false} onPress={() => removePhoto(selected.id)} />
+          </ChipRow>
+          {selected.image ? (
+            <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
+          ) : null}
+        </>
+      ) : (
+        <Text style={styles.hint}>Tap a photo in the preview to move or zoom it.</Text>
+      )}
+
+      <SliderRow label="Gap" value={gap} min={0} max={40} unit=" px" onChange={setGap} />
+      <SliderRow label="Margin" value={margin} min={0} max={60} unit=" px" onChange={setMargin} />
+      <SliderRow label="Corner radius" value={radius} min={0} max={80} unit=" px" onChange={setRadius} />
+
+      <Label style={styles.section}>Background</Label>
+      <View style={styles.wrap}>
+        {SWATCHES.map((s) => {
+          const on = s.color === background;
+          return (
+            <Pressable
+              key={s.color}
+              accessibilityRole="button"
+              accessibilityLabel={s.name}
+              accessibilityState={{ selected: on }}
+              onPress={() => setBackground(s.color)}
+              style={[styles.swatchRing, on && styles.swatchRingOn]}>
+              <View style={[styles.swatch, { backgroundColor: s.color }]} />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Label style={styles.section}>Shape</Label>
+      <ChipRow>
+        {SHAPES.map((s) => (
+          <Chip key={s.id} label={s.id} sublabel={`${s.width}×${s.height}`} selected={s.id === shapeId} onPress={() => setShapeId(s.id)} />
+        ))}
+      </ChipRow>
+
+      <Label style={styles.section}>Format</Label>
+      <ChipRow>
+        {FORMAT_ORDER.map((f) => (
+          <Chip key={f} label={EXPORT_FORMATS[f].label} selected={f === format} onPress={() => setFormat(f)} />
+        ))}
+      </ChipRow>
+      {EXPORT_FORMATS[format].lossy ? (
+        <SliderRow label="Quality" value={quality} min={MIN_QUALITY} max={100} unit="%" onChange={setQuality} />
+      ) : null}
+    </>
+  ) : (
+    <Text style={styles.hint}>Layouts, spacing and colors appear once you choose photos.</Text>
+  );
+
+  return (
+    <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
+      <Workspace
+        title="Collage"
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        headerRight={null}
+        active="collage"
+        renderCanvas={(box) =>
+          hasCollage ? (
+            <CollagePreview
+              box={box}
+              shape={shape}
+              slots={slots}
+              state={state}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onView={onView}
+              onFill={replacePhoto}
+            />
+          ) : (
+            <View style={styles.empty}>
+              <Icon name="collage" size={40} color={Colors.muted} />
+              <Text style={styles.emptyTitle}>Make a collage</Text>
+              <Text style={styles.emptyText}>Choose 2 to 9 photos, then pick a layout. Your photos stay on this device.</Text>
+              <PrimaryButton label={busy ? 'Opening…' : 'Choose photos'} icon="images" disabled={busy} onPress={addPhotos} />
+            </View>
+          )
+        }
+        specBar={
+          <SpecBar width={shape.width} height={shape.height} format={format} quality={EXPORT_FORMATS[format].lossy ? quality : null} bytes={null} />
+        }
+        panel={panel}
+        actions={
+          hasCollage ? (
+            <PrimaryButton label={exporting ? 'Exporting…' : 'Export'} icon="download" disabled={!canExport} onPress={exportCollage} />
+          ) : null
+        }
+        status={status ?? blocked}
+      />
+    </SafeAreaView>
+  );
+}
+
+/** Frees images right away, for ones that never reached the screen. */
+function disposeNow(images: (SkImage | null)[]) {
+  images.forEach((i) => i?.dispose());
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: Colors.ink },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fill: { width: '100%', height: '100%' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' },
+  section: { marginTop: Spacing.lg },
+  hint: { color: Colors.muted, fontSize: 13, lineHeight: 18, marginTop: Spacing.md },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.xl },
+  emptyTitle: { ...Type.title, color: Colors.cream },
+  emptyText: { color: Colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 320 },
+  emptyCell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  addPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 36,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.panel,
+    borderWidth: 1,
+    borderColor: Colors.line,
+  },
+  addPillText: { color: Colors.cream, fontSize: 13, fontWeight: '700' },
+  layoutThumb: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.line,
+  },
+  tileOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  photoThumb: {
+    width: 48,
+    height: 48,
+    minWidth: 44,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.raised,
+    borderWidth: 2,
+    borderColor: Colors.line,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoThumbOn: { borderColor: Colors.chipOn },
+  swatchRing: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchRingOn: { borderColor: Colors.chipOn },
+  swatch: { width: 32, height: 32, borderRadius: Radius.pill, borderWidth: 1, borderColor: Colors.line },
+});
