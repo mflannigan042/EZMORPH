@@ -108,6 +108,7 @@ import { useHistory } from '@/features/editor/useHistory';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
+import { greenScreenToPng } from '@/features/ai/cutout';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { useSharedPhoto } from '@/features/import/ShareIntent';
 import { checkSize } from '@/features/import/limits';
@@ -242,6 +243,11 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     field: { label: 'New background', placeholder: 'A sunny beach at sunset' },
   },
   {
+    id: 'cutout',
+    label: 'Remove background',
+    blurb: 'Cuts out the person or object and leaves the background transparent. Save it as PNG or WebP to keep the transparency, or put it on a new color on the Size tab. Works best when the subject isn’t green.',
+  },
+  {
     id: 'remove',
     label: 'Remove object',
     blurb: 'Erases something from the photo and fills in the space.',
@@ -253,6 +259,8 @@ const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: strin
     blurb: 'Makes your photo bigger with more pixels, using Google’s AI upscaler. Best for small or low-resolution photos. It adds size and detail, but it won’t fix every blur.',
   },
 ];
+/** The AI's picture could not be turned into a cut-out. */
+class CutoutError extends Error {}
 /** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
 const AI_SEND_PX = 2048;
 
@@ -871,7 +879,7 @@ export default function Editor() {
     if (aiOp === 'upscale') return runUpscale();
     if (!image || aiBusy) return;
     const text = aiText.trim();
-    if (aiOp !== 'expand' && !text) {
+    if ((aiOp === 'background' || aiOp === 'remove') && !text) {
       setStatus('Describe what you want first.');
       return;
     }
@@ -893,15 +901,35 @@ export default function Editor() {
       const aspect = aiOp === 'expand' ? closestAspect(fullW, preset.height) : closestAspect(image.width(), image.height());
       const result = await runAiEdit({ op: aiOp, image: small.encodeToBase64(ImageFormat.JPEG, 90), aspect, prompt: text });
       setAiUsage({ used: result.used, limit: result.limit });
-      await openPhoto(await aiResultUri(result.image, result.mimeType));
+      if (aiOp === 'cutout') {
+        // The AI draws the subject on flat green; the green is made transparent here, on the device.
+        const png = greenScreenToPng(result.image);
+        if (!png) throw new CutoutError();
+        await openPhoto(await aiResultUri(png, 'image/png'));
+        setFormat('png');
+      } else {
+        await openPhoto(await aiResultUri(result.image, result.mimeType));
+      }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
+      edit(
+        {
+          rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0,
+          ...(aiOp === 'cutout' ? { background: 'transparent' as const } : null),
+        },
+        'ai-reset',
+      );
       setStatus('Done. Your original photo is still in Projects.');
       track('ai_edit', { op: aiOp, ok: true });
     } catch (err) {
       track('ai_edit', { op: aiOp, ok: false });
       if (!(err instanceof AccountError)) reportError(err, 'ai', { op: aiOp });
-      setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
+      setStatus(
+        err instanceof AccountError
+          ? err.message
+          : err instanceof CutoutError
+            ? 'The background couldn’t be removed cleanly this time. Try again, or try a photo where the subject stands out more.'
+            : 'The AI edit didn’t work. Try again.',
+      );
     } finally {
       setAiBusy(false);
     }

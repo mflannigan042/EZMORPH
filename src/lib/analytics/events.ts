@@ -15,7 +15,7 @@ export type EventMap = {
   photo_open: Record<string, never>;
   export_done: { format: 'jpg' | 'webp' | 'png'; preset: string; seconds_since_photo: number };
   export_fail: { stage: 'draw' | 'encode' | 'save' | 'other' };
-  ai_edit: { op: 'expand' | 'background' | 'remove' | 'upscale'; ok: boolean };
+  ai_edit: { op: 'expand' | 'background' | 'remove' | 'cutout' | 'upscale'; ok: boolean };
 };
 
 export type EventName = keyof EventMap;

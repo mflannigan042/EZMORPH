@@ -5,7 +5,7 @@ import type { UpscaleFactor } from './upscale';
 export { closestAspect } from './aspect';
 
 /** The AI edits that go through `aiEdit` (Gemini). */
-export type AiEditOp = 'expand' | 'background' | 'remove';
+export type AiEditOp = 'expand' | 'background' | 'remove' | 'cutout';
 /** Every tool in the AI tab. `upscale` runs on Vertex AI through `upscaleImage`. */
 export type AiOp = AiEditOp | 'upscale';
 export type AiUsage = { used: number; limit: number };
