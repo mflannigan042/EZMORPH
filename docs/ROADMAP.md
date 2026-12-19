@@ -23,7 +23,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Test AI background removal with the real key on hair, fur, glass and a green subject; adjust the prompt or the key thresholds in `src/features/ai/chromaKey.ts` if the edges are poor
 - [x] Video resizing on the web (19 December, `/video`). Driven in Chrome
 - [ ] Video resizing on Android (native module, see `docs/FEATURES.md`); try the web version in Safari and Firefox
-- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
+- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database. Blaze is on and the functions deployed on 19 December 2026; the budget alert is not confirmed
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Owner: make sure the `GEMINI_API_KEY` comes from a Google Cloud project with Cloud Billing on (the Privacy Policy says Google does not use AI photos to improve its products; that holds only for paid use)
 - [ ] Test one of each AI edit with the real key
