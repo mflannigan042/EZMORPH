@@ -418,7 +418,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 - Editing, import and export run on the device. Only AI edits (including Enlarge) send a photo, and the app says so first. Test: the network log during a non-AI edit shows no request carrying image data.
 - Strip location (GPS) metadata on export by default.
 - Sign-in uses Firebase Auth (Google, email or phone). We never handle card numbers; Stripe and the stores do. Account deletion removes the account and its data (Part A, `/delete-account`).
-- Any AI call that uploads says so in a sheet before it happens. We do not store the photo after the result returns; the privacy policy also states Google's own retention for the Gemini API (Part A FR-7).
+- Any AI call that uploads says so with a plain hint under the AI button before it happens (decided 19 December 2026: a hint is enough, there is no sheet or extra confirm step). We do not store the photo after the result returns; the privacy policy also states Google's own retention for the Gemini API (Part A FR-7).
 - Secrets: only public SDK keys in the client. The Gemini key and Stripe secrets live in Cloud Functions secrets; no private keys in the repo; `.env.example` lists names only.
 - Play Data safety form completed truthfully (section 14).
 - Children: product is for everyone; no ads, no tracking of children; policy states this.

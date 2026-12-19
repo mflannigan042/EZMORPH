@@ -425,7 +425,7 @@ export const LIBRARY: readonly LibraryCategory[] = [
         sizes: [
           ['Square Listing Photo', 2000, 2000],
           ['Portrait Listing Photo', 2025, 2700],
-          ['Mini Banner', 1200, 300],
+          ['Mini Banner', 1600, 213],
           ['Order Receipt Banner', 760, 100],
         ],
       },
