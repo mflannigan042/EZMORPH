@@ -1,0 +1,54 @@
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import type { ToolId } from '@/features/editor/tools';
+
+import { Icon } from '../Icon';
+import '../focusRing';
+import { TOOLS } from './nav';
+
+/** Phone tool strip: icon over label, scrolls sideways. */
+export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: ToolId) => void }) {
+  return (
+    <View style={styles.dock}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {TOOLS.map((t) => {
+          const on = t.id === value;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="button"
+              accessibilityLabel={t.label}
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(t.id)}
+              style={[styles.item, on && styles.itemOn]}>
+              <Icon name={t.icon} size={22} color={on ? Colors.onChipOn : Colors.muted} />
+              <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.onChipOn : Colors.muted }]}>
+                {t.label}
+              </Text>
+              {on ? <View style={styles.underline} /> : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  dock: { backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },
+  row: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, gap: Spacing.xs },
+  item: {
+    minWidth: 72,
+    minHeight: 56,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  itemOn: { backgroundColor: Colors.chipOn },
+  label: { ...Type.small, fontSize: 11 },
+  underline: { position: 'absolute', left: Spacing.md, right: Spacing.md, bottom: 2, height: 3, borderRadius: 2, backgroundColor: Colors.emberHot },
+});

@@ -1,0 +1,108 @@
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+
+import { Colors, Layout, Spacing, Type } from '@/constants/theme';
+import type { ToolId } from '@/features/editor/tools';
+
+import { IconButton } from '../IconButton';
+import { AppFrame } from './AppFrame';
+import { ToolDock } from './ToolDock';
+import { useLayoutMode } from './useLayoutMode';
+
+export type WorkspaceProps = {
+  title: string;
+  onBack: () => void;
+  headerRight: ReactNode;
+  renderCanvas: (box: { w: number; h: number }) => ReactNode;
+  specBar: ReactNode;
+  tool: ToolId;
+  onTool: (id: ToolId) => void;
+  panel: ReactNode;
+  actions: ReactNode;
+  status?: string | null;
+  project?: string | null;
+};
+
+/**
+ * Lays out the slots it is given and owns no editor state, so the open photo, tool and history
+ * survive the window crossing 960 px (the parent stays mounted; only this layout changes).
+ */
+export function Workspace(p: WorkspaceProps) {
+  const mode = useLayoutMode();
+  const { height } = useWindowDimensions();
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    setBox((b) => (b.w === w && b.h === h ? b : { w, h }));
+  };
+
+  const header = (
+    <View style={styles.header}>
+      <IconButton icon="back" label="Back" onPress={p.onBack} />
+      <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>
+        {p.title}
+      </Text>
+      <View style={styles.right}>{p.headerRight}</View>
+    </View>
+  );
+  const canvas = (
+    <View style={styles.canvas} onLayout={onLayout}>
+      {box.w > 0 && box.h > 0 ? p.renderCanvas(box) : null}
+    </View>
+  );
+  const status = p.status ? <Text style={styles.status}>{p.status}</Text> : null;
+
+  if (mode === 'phone') {
+    return (
+      <View style={styles.page}>
+        {header}
+        {canvas}
+        {p.specBar}
+        <ScrollView style={{ maxHeight: height * 0.38, flexGrow: 0 }} contentContainerStyle={styles.panelPad}>
+          {p.panel}
+        </ScrollView>
+        <View style={styles.actions}>
+          {status}
+          {p.actions}
+        </View>
+        <ToolDock value={p.tool} onChange={p.onTool} />
+      </View>
+    );
+  }
+
+  return (
+    <AppFrame active={p.tool} project={p.project}>
+      <View style={styles.desktop}>
+        <View style={styles.center}>
+          {header}
+          {canvas}
+          {p.specBar}
+        </View>
+        <View style={styles.side}>
+          <ScrollView style={styles.sideScroll} contentContainerStyle={styles.panelPad}>
+            {p.panel}
+          </ScrollView>
+          <View style={styles.actions}>
+            {status}
+            {p.actions}
+          </View>
+        </View>
+      </View>
+    </AppFrame>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: Colors.ink },
+  desktop: { flex: 1, flexDirection: 'row', backgroundColor: Colors.ink },
+  center: { flex: 1, minWidth: 0 },
+  side: { width: Layout.panelWidth, backgroundColor: Colors.panel, borderLeftWidth: 1, borderLeftColor: Colors.line },
+  sideScroll: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.cream, fontSize: 18 },
+  right: { minWidth: 40, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
+  canvas: { flex: 1, minHeight: 0 },
+  panelPad: { padding: Spacing.lg, gap: Spacing.md },
+  actions: { padding: Spacing.lg, gap: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.line },
+  status: { ...Type.small, color: Colors.muted },
+});
