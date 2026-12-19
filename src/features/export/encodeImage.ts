@@ -3,7 +3,7 @@ import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality } from '..
 
 export type EncodeSettings = { format: ExportFormat; quality: number; maxKB: number | null };
 
-export type EncodeInfo = {
+type EncodeInfo = {
   bytes: number;
   quality: number | null;
   fullBytes: number | null;

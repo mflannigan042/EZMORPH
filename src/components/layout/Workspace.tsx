@@ -9,7 +9,7 @@ import { panelMaxHeightFor } from './layoutMode';
 import type { NavId } from './nav';
 import { useLayoutMode } from './useLayoutMode';
 
-export type WorkspaceProps = {
+type WorkspaceProps = {
   title: string;
   onBack: () => void;
   headerRight: ReactNode;
