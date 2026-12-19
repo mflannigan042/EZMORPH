@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  changeKind,
+  currentProductId,
   entitlementFromCustomerInfo,
   managementUrl,
   type CustomerInfoLike,
@@ -98,4 +100,30 @@ test('the manage link is RevenueCat’s, or the Play subscriptions page for this
   assert.equal(managementUrl({ managementURL: 'https://example.test/x' }), 'https://example.test/x');
   assert.match(managementUrl(null), /^https:\/\/play\.google\.com\/store\/account\/subscriptions\?package=com\.ezmorph\.app$/);
   assert.equal(managementUrl({ managementURL: null }, 'ios'), 'https://apps.apple.com/account/subscriptions');
+});
+
+test('changing plan: up is an upgrade, down is a downgrade, the same plan is neither', () => {
+  assert.equal(changeKind('pro', 'ultimate'), 'upgrade');
+  assert.equal(changeKind('pro', 'max'), 'upgrade');
+  assert.equal(changeKind('max', 'ultimate'), 'downgrade');
+  assert.equal(changeKind('ultimate', 'pro'), 'downgrade');
+  assert.equal(changeKind('max', 'max'), 'same');
+});
+
+test('the subscription to replace is the plan the user holds, without the base plan id', () => {
+  assert.equal(currentProductId(info({ productIdentifier: 'ezmorph_pro_monthly:monthly' })), 'ezmorph_pro_monthly');
+  assert.equal(currentProductId(info({ productIdentifier: 'ezmorph_pro_monthly' })), 'ezmorph_pro_monthly');
+  // Max's product is attached to all three entitlements: the highest one wins, as it does for the plan.
+  const both: CustomerInfoLike = {
+    managementURL: null,
+    entitlements: {
+      active: {
+        pro: { ...info({}).entitlements.active.pro!, productIdentifier: 'ezmorph_max_monthly:monthly' },
+        max: { ...info({}).entitlements.active.pro!, productIdentifier: 'ezmorph_max_monthly:monthly' },
+      },
+    },
+  };
+  assert.equal(currentProductId(both), 'ezmorph_max_monthly');
+  assert.equal(currentProductId(info(null)), null);
+  assert.equal(currentProductId(null), null);
 });

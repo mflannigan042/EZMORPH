@@ -61,3 +61,23 @@ export function managementUrl(
     ? 'https://apps.apple.com/account/subscriptions'
     : 'https://play.google.com/store/account/subscriptions?package=com.ezmorph.app';
 }
+
+/**
+ * Moving between two paid plans: `upgrade` charges the difference now and keeps the renewal date; `downgrade`
+ * waits for the current month to end. Plans are ranked by their order in PLAN_IDS (Pro, Ultimate, Max).
+ */
+export function changeKind(from: PlanId, to: PlanId): 'upgrade' | 'downgrade' | 'same' {
+  const a = PLAN_IDS.indexOf(from);
+  const b = PLAN_IDS.indexOf(to);
+  return b > a ? 'upgrade' : b < a ? 'downgrade' : 'same';
+}
+
+/**
+ * The Google Play subscription the user holds now, for a plan change. Play wants the subscription id, not the
+ * `subscription:basePlan` form RevenueCat reports, so anything after the first colon is dropped.
+ */
+export function currentProductId(info: Pick<CustomerInfoLike, 'entitlements'> | null | undefined): string | null {
+  const plan = PLAN_ENTITLEMENTS.find((id) => info?.entitlements.active[id]);
+  const id = plan ? info?.entitlements.active[plan]?.productIdentifier : undefined;
+  return id ? id.split(':')[0] : null;
+}

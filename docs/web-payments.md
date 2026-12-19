@@ -35,7 +35,7 @@ Free ($0) has no Stripe price: signed-in people with no subscription have no `en
 
 Prices are tax-exclusive; Managed Payments adds sales tax at checkout. Someone who already has a paid plan can't start a second subscription in Checkout (the function refuses); they change plan in the Customer Portal.
 
-### Moving from the old prices (owner step, not done)
+### Moving from the old prices (sandbox done; live still to do)
 
 The earlier test setup had one product with prices `ezmorph_monthly`, `ezmorph_yearly` and `ezmorph_lifetime`. The code no longer looks for those. In the Stripe dashboard (test mode first, then live):
 
@@ -44,11 +44,11 @@ The earlier test setup had one product with prices `ezmorph_monthly`, `ezmorph_y
 3. Customer Portal settings: turn on "Customers can switch plans" and list all three new prices, so Manage subscription is where Pro, Ultimate and Max upgrade and downgrade. Proration is Stripe's setting; choose what you want.
 4. Redeploy the functions (below). Until you do, the deployed functions still run the old code and old lookup keys.
 
-An old test subscription on a retired price still counts as a paid plan, with the Pro limits (`plan` is empty).
+The old product (EZMorph Pro, with the Monthly, Yearly and Lifetime prices) is still active in the sandbox; the code ignores it, and archiving it is optional. The portal does not list it, so nobody can switch onto it. None of this exists in live mode yet (see the live-mode steps below). An old test subscription on a retired price still counts as a paid plan, with the Pro limits (`plan` is empty).
 
 ## One-time setup (test mode)
 
-Already done in the Stripe sandbox: the product **EZMorph Pro** with an eligible tax code, the three prices, the Customer Portal settings, and a webhook endpoint pointing at
+Already done in the Stripe sandbox ("EZMORPH app sandbox", test mode): three products (EZMorph Pro, EZMorph Ultimate, EZMorph Max, tax code `txcd_10103100`) with one monthly tax-exclusive USD price each, lookup keys `ezmorph_pro_monthly` $39.99, `ezmorph_ultimate_monthly` $59 and `ezmorph_max_monthly` $259; the default Customer Portal configuration with plan switching on for those three prices (prices only, no quantity changes; upgrades are charged straight away, downgrades wait for the period end; cancelling stays at period end); and a webhook endpoint pointing at
 `https://us-central1-ezmorph-a56a4.cloudfunctions.net/stripeWebhook`.
 
 Still to do in Firebase (project `ezmorph-a56a4`):
@@ -127,6 +127,6 @@ The site lives at **https://ezmorph.app** (registered at Namecheap; email for th
 ## Going live
 
 1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
-2. In live mode, recreate the product (same tax code), the three prices with the **same lookup keys**, the Customer Portal settings and the webhook endpoint.
+2. In live mode, recreate the three products (same tax code), their three prices with the **same lookup keys**, the Customer Portal settings and the webhook endpoint.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again.
 4. Remove the "Test mode" note on the plans screen.

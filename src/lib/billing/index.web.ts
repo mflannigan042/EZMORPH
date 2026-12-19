@@ -4,6 +4,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { isPlanId } from '@/constants/plans';
 import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
 
+import { BillingError } from './errors';
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
 
 export * from './errors';
@@ -42,6 +43,13 @@ export const billing: BillingService = {
   isPreview: false,
 
   canManage: (e) => e.pro && e.source === 'stripe',
+
+  // On the web a plan is changed in the Stripe Customer Portal (Manage subscription), never in the app.
+  canChangePlan: () => false,
+
+  async changePlan() {
+    throw new BillingError('Use Manage subscription to change your plan.', 'not-available');
+  },
 
   subscribe(uid, onChange) {
     return onSnapshot(
