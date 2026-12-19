@@ -1,4 +1,3 @@
-import Slider from '@react-native-community/slider';
 import {
   Image as SkiaImage,
   ImageFormat,
@@ -8,100 +7,38 @@ import {
   type SkImage,
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
-import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, ChipRow, Label, Wordmark } from '@/components/ui';
-import {
-  ALL_SIZES,
-  BORDER_COLORS,
-  CUSTOM_MAX,
-  CUSTOM_MIN,
-  KB_LIMITS,
-  SIZE_GROUPS,
-  SIZE_PRESETS,
-  sizesIn,
-  type SizeGroup,
-  type SizePreset,
-} from '@/constants/presets';
+import { Button, Chip, Wordmark } from '@/components/ui';
+import { ALL_SIZES, SIZE_PRESETS, type SizeGroup, type SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import {
-  EditorCanvas,
-  EditorScene,
-  SlideScene,
-  placeLayers,
-  type Background,
-  type EditState,
-  type FitMode,
-  type Rotation,
-} from '@/features/editor/EditorCanvas';
-import { FONT_SOURCES, TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
-import {
-  EMOJI,
-  SHAPES,
-  clamp01,
-  hitTest,
-  layersFromSaved,
-  newEmoji,
-  newShape,
-  newText,
-  type Layer,
-  type TextLayer,
-  type TextShape,
-} from '@/features/editor/layers';
-import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments } from '@/features/editor/looks';
+import { EditorCanvas, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
+import { START_DOC, editStateFromDoc, restoreDoc, type Doc } from '@/features/editor/doc';
+import { EditorProvider, type EditorApi } from '@/features/editor/EditorContext';
+import { FONT_SOURCES } from '@/features/editor/fonts';
+import { clamp01, hitTest, type Layer, type TextLayer } from '@/features/editor/layers';
+import { buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
-import {
-  DEFAULT_QUALITY,
-  EXPORT_FORMATS,
-  FORMAT_ORDER,
-  MIN_QUALITY,
-  type ExportFormat,
-} from '@/features/editor/exportFormat';
-import {
-  MAX_CUSTOM_KB,
-  MIN_CUSTOM_KB,
-  base64Bytes,
-  describeExport,
-  formatBytes,
-  formatKB,
-  kbToBytes,
-  parseCustomKB,
-  searchQuality,
-} from '@/features/sizes/targetSize';
+import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
+import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, describeExport, formatBytes } from '@/features/sizes/targetSize';
 import { croppedSize, fitLayout, panFromDrag, pinchZoom } from '@/features/editor/fit';
-import { FRAME_STYLES } from '@/features/editor/frames';
-import {
-  DEFAULT_DPI,
-  DPI_OPTIONS,
-  SIZE_UNITS,
-  formatUnit,
-  parseSizeText,
-  setSide,
-  swapSize,
-  toPx,
-  type SizeUnit,
-} from '@/features/sizes/customSize';
 import { useHistory } from '@/features/editor/useHistory';
+import { AiPanel } from '@/features/editor/panels/AiPanel';
+import { BorderPanel } from '@/features/editor/panels/BorderPanel';
+import { CropPanel } from '@/features/editor/panels/CropPanel';
+import { FilterPanel } from '@/features/editor/panels/FilterPanel';
+import { SizePanel } from '@/features/editor/panels/SizePanel';
+import { StickersPanel } from '@/features/editor/panels/StickersPanel';
+import { TextPanel } from '@/features/editor/panels/TextPanel';
+import { encodeImage } from '@/features/export/encodeImage';
+import { renderEdit, renderSlide, skiaEncoder } from '@/features/export/render';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
-import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, factorsFor, scaleOf, type UpscaleFactor } from '@/features/ai/upscale';
-import { ReportAiResult } from '@/features/ai/ReportAiResult';
+import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
 import { aiResultUri } from '@/features/ai/resultUri';
-import { useSharedPhoto } from '@/features/import/ShareIntent';
-import { checkSize } from '@/features/import/limits';
-import { useWebImport } from '@/features/import/webImport';
+import { usePhotoPicker } from '@/features/import/usePhotoPicker';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
 import { AccountError } from '@/lib/account';
 import { useSession } from '@/lib/session';
@@ -119,128 +56,17 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'ai', label: 'AI' },
 ];
 
-const TEXT_SHAPES: { id: TextShape; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'box', label: 'Box' },
-  { id: 'rounded', label: 'Rounded' },
-  { id: 'pill', label: 'Pill' },
-];
-
-const CROPS: { id: string; label: string; ratio: number | null }[] = [
-  { id: 'original', label: 'Original', ratio: null },
-  { id: '1:1', label: 'Square', ratio: 1 },
-  { id: '4:5', label: '4:5', ratio: 4 / 5 },
-  { id: '3:2', label: '3:2', ratio: 3 / 2 },
-  { id: '16:9', label: '16:9', ratio: 16 / 9 },
-  { id: '9:16', label: '9:16', ratio: 9 / 16 },
-];
-
-/** Everything the user can change, kept together so undo and redo cover all of it. */
-type Doc = {
-  presetId: string;
-  customW: number;
-  customH: number;
-  /** How the custom size is typed and shown. The size itself is always kept in pixels. */
-  customUnit: SizeUnit;
-  customDpi: number;
-  /** Width / height while "Lock ratio" is on, otherwise null. */
-  customRatio: number | null;
-  fit: FitMode;
-  zoom: number;
-  /** Where the photo sits across its overflow, -1..1, 0 = centred (see features/editor/fit.ts). */
-  panX: number;
-  panY: number;
-  background: Background;
-  color: string;
-  padding: number;
-  radius: number;
-  shadow: boolean;
-  /** Border style id from features/editor/frames.ts, or 'none', and its colour. */
-  frame: string;
-  frameColor: string;
-  look: string;
-  adj: Adjustments;
-  /** Text and stickers over the photo, bottom to top. */
-  layers: Layer[];
-  rotation: Rotation;
-  flipH: boolean;
-  flipV: boolean;
-  crop: string;
-  cropX: number;
-  cropY: number;
-  /** 1 for a single photo; 2..10 for a carousel of that many slides. */
-  slides: number;
-};
-
-const START: Doc = {
-  presetId: SIZE_PRESETS[0].id,
-  customW: 1080,
-  customH: 1080,
-  customUnit: 'px',
-  customDpi: DEFAULT_DPI,
-  customRatio: null,
-  fit: 'contain',
-  zoom: 1,
-  panX: 0,
-  panY: 0,
-  background: 'blur',
-  color: BORDER_COLORS[0],
-  padding: 6,
-  radius: 0,
-  shadow: true,
-  frame: 'none',
-  frameColor: BORDER_COLORS[0],
-  look: 'original',
-  adj: NO_ADJUSTMENTS,
-  layers: [],
-  rotation: 0,
-  flipH: false,
-  flipV: false,
-  crop: 'original',
-  cropX: 0,
-  cropY: 0,
-  slides: 1,
-};
-
-const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: string; placeholder: string } }[] = [
-  {
-    id: 'expand',
-    label: 'AI Expand',
-    blurb: 'Fills the whole frame by continuing your photo past its edges, instead of using a border.',
-  },
-  {
-    id: 'background',
-    label: 'Swap background',
-    blurb: 'Keeps the people and objects and puts them in a new setting.',
-    field: { label: 'New background', placeholder: 'A sunny beach at sunset' },
-  },
-  {
-    id: 'remove',
-    label: 'Remove object',
-    blurb: 'Erases something from the photo and fills in the space.',
-    field: { label: 'What should be removed?', placeholder: 'The red car on the left' },
-  },
-  {
-    id: 'upscale',
-    label: 'Enlarge',
-    blurb: 'Makes your photo bigger with more pixels, using Google’s AI upscaler. Best for small or low-resolution photos. It adds size and detail, but it won’t fix every blur.',
-  },
-];
 /** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
 const AI_SEND_PX = 2048;
 
-const SLIDE_COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 /** Autosave waits this long after the last change. */
 const SAVE_DELAY_MS = 600;
 /** Longest side of a project's preview thumbnail, in pixels. */
 const THUMB_PX = 360;
 
-/** Saved settings over today's defaults, so projects saved by older versions still open. */
-function restoreDoc(saved: unknown): Doc {
-  if (!saved || typeof saved !== 'object') return START;
-  // Projects saved before text layers had a single `caption`; layersFromSaved turns it into a layer.
-  const { caption: _old, ...s } = saved as Partial<Doc> & { caption?: unknown };
-  return { ...START, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, layers: layersFromSaved(saved as never) };
+/** Remembers the export so the Projects screen can list it under Recent exports. */
+function markExported(owner: string | null, projectId: string | null, doc: Doc) {
+  if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: Date.now() }).catch(() => {});
 }
 
 /** A small JPG of the whole edit (all slides), as a data URI, for the Projects list. */
@@ -250,15 +76,12 @@ async function makeThumb(
   height: number,
   state: EditState,
   fonts: SkTypefaceFontProvider | null,
-): Promise<string | null> {
+): Promise<string> {
   const s = THUMB_PX / Math.max(width, height);
   const w = Math.max(1, Math.round(width * s));
   const h = Math.max(1, Math.round(height * s));
-  const img = await drawAsImage(<EditorScene image={image} width={w} height={h} state={state} fonts={fonts} />, {
-    width: w,
-    height: h,
-  });
-  return img ? `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}` : null;
+  const img = await renderEdit({ image, width: w, height: h, state, fonts });
+  return `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}`;
 }
 
 export default function Editor() {
@@ -292,16 +115,16 @@ export default function Editor() {
     if (imageReady) lastGood.current = { source, projectId };
   }, [imageReady, source, projectId]);
 
-  const history = useHistory<Doc>(START);
+  const history = useHistory<Doc>(START_DOC);
   const doc = history.value;
   const edit = history.update;
   const { undo, redo, reset } = history;
   const [confirmReset, setConfirmReset] = useState(false);
-  const isOriginal = JSON.stringify(doc) === JSON.stringify(START);
+  const isOriginal = JSON.stringify(doc) === JSON.stringify(START_DOC);
   /** Puts every edit back to the starting values (the photo stays). One undoable step. */
   const resetEdits = () => {
     setConfirmReset(false);
-    edit(START, 'reset');
+    edit(START_DOC, 'reset');
   };
   const [tab, setTab] = useState<Tab>('size');
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -331,30 +154,7 @@ export default function Editor() {
       : (ALL_SIZES.find((p) => p.id === doc.presetId) ?? SIZE_PRESETS[0]);
 
   const matrix = useMemo(() => buildMatrix(doc.look, adj), [doc.look, adj]);
-  const state: EditState = {
-    fit: doc.fit,
-    zoom: doc.zoom,
-    panX: doc.panX,
-    panY: doc.panY,
-    background: doc.background,
-    color: doc.color,
-    padding: doc.padding,
-    radius: doc.radius,
-    shadow: doc.shadow,
-    frame: doc.frame,
-    frameColor: doc.frameColor,
-    matrix,
-    vignette: adj.vignette,
-    sharpen: adj.sharpen,
-    layers,
-    rotation: doc.rotation,
-    flipH: doc.flipH,
-    flipV: doc.flipV,
-    crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
-    cropX: doc.cropX,
-    cropY: doc.cropY,
-    slides: doc.slides,
-  };
+  const state = editStateFromDoc(doc, matrix);
   const slides = doc.slides;
   const fullW = preset.width * slides;
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
@@ -401,11 +201,6 @@ export default function Editor() {
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  /** Remembers the export so the Projects screen can list it under Recent exports. */
-  const markExported = () => {
-    if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: Date.now() }).catch(() => {});
-  };
-
   /** Render the edit again at the preset's exact pixel size, then save and share it. */
   const exportPhoto = async () => {
     if (!image || exporting) return;
@@ -419,69 +214,40 @@ export default function Editor() {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
       let missed: string | null = null;
       const fmt = EXPORT_FORMATS[format];
-      const skiaFormat = ImageFormat[fmt.skia];
-      const info = { bytes: 0, quality: null as number | null, fullBytes: null as number | null };
-      /** The chosen format at the chosen quality, or the highest quality that fits the limit. PNG is lossless. */
-      const encode = (img: { encodeToBase64: (f: ImageFormat, q: number) => string }) => {
-        if (!fmt.lossy) {
-          const b64 = img.encodeToBase64(skiaFormat, 100);
-          info.bytes = base64Bytes(b64);
-          return b64;
-        }
-        const cache = new Map<number, string>();
-        const at = (q: number) => {
-          const b64 = cache.get(q) ?? img.encodeToBase64(skiaFormat, q);
-          cache.set(q, b64);
-          return b64;
-        };
-        let chosen = quality;
-        if (maxKB) {
-          const r = searchQuality((q) => base64Bytes(at(q)), kbToBytes(maxKB), {
-            start: quality,
-            floor: Math.min(MIN_QUALITY, quality),
-          });
-          chosen = r.quality;
-          if (!r.ok) {
-            missed = `Could not get under ${formatKB(maxKB)} at this size. The smallest was ${formatBytes(r.bytes)}. Choose a smaller size to go lower.`;
-          }
-        }
-        const b64 = at(chosen);
-        info.bytes = base64Bytes(b64);
-        info.quality = chosen;
-        if (chosen < 100) info.fullBytes = base64Bytes(at(100));
-        return b64;
-      };
+      const settings = { format, quality, maxKB };
       if (slides > 1) {
         // Render one slide at a time at its own size, so memory stays at one slide's worth.
         const items: { base64: string; fileName: string }[] = [];
         let total = 0;
         for (let i = 0; i < slides; i++) {
-          const slide = await drawAsImage(
-            <SlideScene index={i} image={image} width={fullW} height={preset.height} state={state} fonts={fonts} />,
-            { width: preset.width, height: preset.height },
-          );
-          if (!slide) throw new Error('Rendering failed');
-          const b64 = encode(slide);
+          const slide = await renderSlide({
+            image,
+            width: preset.width,
+            height: preset.height,
+            state,
+            fonts,
+            index: i,
+            fullWidth: fullW,
+          });
+          const { base64, info } = encodeImage(skiaEncoder(slide), settings);
+          if (info.missed) missed = info.missed;
           total += info.bytes;
           items.push({
-            base64: b64,
+            base64,
             fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.${fmt.ext}`,
           });
         }
         const result = await saveAndShareMany(items, format);
-        markExported();
+        markExported(owner, projectId, doc);
         const note = `${fmt.label}, ${formatBytes(total)} in all.`;
         setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
         return;
       }
-      const full = await drawAsImage(
-        <EditorScene image={image} width={preset.width} height={preset.height} state={state} fonts={fonts} />,
-        { width: preset.width, height: preset.height },
-      );
-      if (!full) throw new Error('Rendering failed');
-      const base64 = encode(full);
+      const full = await renderEdit({ image, width: preset.width, height: preset.height, state, fonts });
+      const { base64, info } = encodeImage(skiaEncoder(full), settings);
+      if (info.missed) missed = info.missed;
       const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.${fmt.ext}`, format);
-      markExported();
+      markExported(owner, projectId, doc);
       const note = `${fmt.label}, ${describeExport(info)}`;
       setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
     } catch {
@@ -497,13 +263,9 @@ export default function Editor() {
     setExporting(true);
     setStatus(null);
     // Start the copy inside the click and hand it the render as a promise, or the browser refuses it.
-    const png = drawAsImage(
-      <EditorScene image={image} width={preset.width} height={preset.height} state={state} fonts={fonts} />,
-      { width: preset.width, height: preset.height },
-    ).then((full) => {
-      if (!full) throw new Error('Rendering failed');
-      return full.encodeToBase64(ImageFormat.PNG, 100);
-    });
+    const png = renderEdit({ image, width: preset.width, height: preset.height, state, fonts }).then((full) =>
+      full.encodeToBase64(ImageFormat.PNG, 100),
+    );
     copyImage(png)
       .then((r) => setStatus(r.message))
       .finally(() => setExporting(false));
@@ -646,34 +408,7 @@ export default function Editor() {
     await openPhoto(uri);
     if (warning) setStatus(warning);
   };
-  const web = useWebImport(openImported, setStatus);
-  useSharedPhoto(openImported, setStatus);
-
-  /** A photo from the phone's library or camera, after checking it isn't too large to edit. */
-  const openPicked = async (result: ImagePicker.ImagePickerResult) => {
-    const asset = !result.canceled ? result.assets?.[0] : undefined;
-    if (!asset) return;
-    const check = checkSize(asset.width, asset.height);
-    if (check.level === 'reject') {
-      setStatus(check.message);
-      return;
-    }
-    await openImported(asset.uri, check.level === 'warn' ? check.message : null);
-  };
-
-  const pickPhoto = async () => {
-    if (Platform.OS === 'web') return web.choose();
-    await openPicked(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 }));
-  };
-
-  const takePhoto = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      setStatus('EZMorph needs camera access to take a photo. You can allow it in your phone’s settings.');
-      return;
-    }
-    await openPicked(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 }));
-  };
+  const picker = usePhotoPicker(openImported, setStatus);
 
   // ---- AI tools ----
 
@@ -747,860 +482,238 @@ export default function Editor() {
     }
   };
 
-  return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
-      <View style={styles.top}>
-        <Wordmark size={20} />
-        <View style={styles.topActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Undo"
-            accessibilityState={{ disabled: !history.canUndo }}
-            disabled={!history.canUndo}
-            onPress={undo}
-            style={[styles.iconBtn, !history.canUndo && styles.iconBtnOff]}>
-            <Text style={styles.iconGlyph}>↶</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Redo"
-            accessibilityState={{ disabled: !history.canRedo }}
-            disabled={!history.canRedo}
-            onPress={redo}
-            style={[styles.iconBtn, !history.canRedo && styles.iconBtnOff]}>
-            <Text style={styles.iconGlyph}>↷</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              flushSave();
-              router.push('/projects');
-            }}
-            style={styles.iconBtn}>
-            <Text style={styles.iconBtnText}>Projects</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
-            <Text style={styles.iconBtnText}>Settings</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {confirmReset && !isOriginal ? (
-        <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
-          <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
-          <Chip label="Reset" selected onPress={resetEdits} />
-          <Chip label="Keep" selected={false} onPress={() => setConfirmReset(false)} />
-        </View>
-      ) : null}
-
-      <View style={styles.meta}>
-        <Text style={styles.metaName}>{preset.name}</Text>
-        <Text style={styles.metaDims}>
-          {slides > 1 ? `${slides} slides · ` : ''}
-          {preset.width} × {preset.height}
-          {slides > 1 ? ' each' : ''}
-        </Text>
-        {projectId ? <Text style={styles.metaDims}>· Saved on this device</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Reset all edits"
-          accessibilityState={{ disabled: isOriginal }}
-          disabled={isOriginal}
-          hitSlop={14}
-          onPress={() => setConfirmReset(true)}
-          style={isOriginal ? styles.iconBtnOff : undefined}>
-          <Text style={styles.resetLink}>Reset</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.stage} onLayout={onLayout}>
-        <View style={[styles.frame, { width: pw, height: ph }]}>
-          <EditorCanvas image={image} width={pw} height={ph} state={state} fonts={fonts} selected={selectedBox} />
-          {Array.from({ length: slides - 1 }, (_, i) => (
-            <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
-          ))}
-          {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
-          <View
-            ref={overlayRef}
-            style={StyleSheet.absoluteFill}
-            accessibilityHint="Drag to move the photo. Pinch or scroll to zoom."
-            onStartShouldSetResponder={(e) => {
-              const { locationX: x, locationY: y } = e.nativeEvent;
-              const i = hitTest(boxes, x, y, 8);
-              if (i === null) {
-                if (!photoFit) return false;
-                photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
-                return true;
-              }
-              const l = layers[i];
-              drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
-              setSelectedId(l.id);
-              setTab(l.kind === 'text' ? 'text' : 'stickers');
-              return true;
-            }}
-            onResponderTerminationRequest={() => false}
-            onResponderMove={(e) => {
-              const { locationX: x, locationY: y, touches } = e.nativeEvent;
-              const p = photoDrag.current;
-              if (p && photoFit) {
-                if (touches.length >= 2) {
-                  const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
-                  if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
-                  else edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
-                } else if (p.dist) {
-                  // One finger lifted after a pinch: carry on panning from where it is now.
-                  Object.assign(p, { dist: 0, x, y, panX: doc.panX, panY: doc.panY });
-                } else {
-                  edit(
-                    {
-                      panX: panFromDrag(p.panX, x - p.x, photoFit.overflowX),
-                      panY: panFromDrag(p.panY, y - p.y, photoFit.overflowY),
-                    },
-                    'pan',
-                  );
-                }
-                return;
-              }
-              const d = drag.current;
-              if (!d) return;
-              updateLayer(d.id, { x: clamp01((x + d.dx) / pw), y: clamp01((y + d.dy) / ph) }, 'drag');
-            }}
-            onResponderRelease={() => (drag.current = photoDrag.current = null)}
-            onResponderTerminate={() => (drag.current = photoDrag.current = null)}
-          />
-        </View>
-      </View>
-
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => (
-          <Pressable
-            key={t.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t.id }}
-            onPress={() => setTab(t.id)}
-            style={[styles.tab, tab === t.id && styles.tabOn]}>
-            <Text style={[styles.tabText, tab === t.id && { color: Colors.cream }]}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <ScrollView style={styles.panel} contentContainerStyle={styles.panelInner}>
-        {tab === 'size' && (
-          <>
-            <Label>Fit to</Label>
-            <ChipRow>
-              {SIZE_GROUPS.map((g) => (
-                <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
-              ))}
-            </ChipRow>
-            <ChipRow style={styles.gapTop}>
-              {sizesIn(sizeGroup).map((p) => (
-                <Chip
-                  key={p.id}
-                  label={p.short}
-                  sublabel={`${p.width}×${p.height}`}
-                  selected={p.id === preset.id}
-                  onPress={() => edit({ presetId: p.id }, 'preset')}
-                />
-              ))}
-              <Chip
-                label="Custom"
-                sublabel={`${doc.customW}×${doc.customH}`}
-                selected={preset.id === 'custom'}
-                onPress={() => edit({ presetId: 'custom' }, 'preset')}
-              />
-            </ChipRow>
-            {preset.maxKB ? (
-              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Pick a limit below.
-              </Text>
-            ) : null}
-            <Label style={styles.gapTop}>Format</Label>
-            <ChipRow>
-              {FORMAT_ORDER.map((f) => (
-                <Chip key={f} label={EXPORT_FORMATS[f].label} selected={format === f} onPress={() => setFormat(f)} />
-              ))}
-            </ChipRow>
-            {EXPORT_FORMATS[format].lossy ? (
-              <>
-                <SliderRow label="Quality" value={quality} min={MIN_QUALITY} max={100} unit="%" onChange={(v) => setQuality(Math.round(v))} />
-                <Label style={styles.gapTop}>File size</Label>
-                <ChipRow>
-                  <Chip
-                    label="No limit"
-                    selected={maxKB === null && !customOn}
-                    onPress={() => {
-                      setCustomOn(false);
-                      setMaxKB(null);
-                    }}
-                  />
-                  {KB_LIMITS.map((k) => (
-                    <Chip
-                      key={k}
-                      label={`Under ${formatKB(k)}`}
-                      selected={!customOn && maxKB === k}
-                      onPress={() => {
-                        setCustomOn(false);
-                        setMaxKB(k);
-                      }}
-                    />
-                  ))}
-                  <Chip
-                    label="Custom"
-                    selected={customOn}
-                    onPress={() => {
-                      setCustomOn(true);
-                      setMaxKB(parseCustomKB(customText));
-                    }}
-                  />
-                </ChipRow>
-                {customOn ? (
-                  <TextInput
-                    value={customText}
-                    onChangeText={(t) => {
-                      const digits = t.replace(/\D/g, '').slice(0, 5);
-                      setCustomText(digits);
-                      setMaxKB(parseCustomKB(digits));
-                    }}
-                    placeholder={`Limit in KB, for example 250`}
-                    placeholderTextColor={Colors.muted}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    style={[styles.input, styles.gapTop]}
-                    accessibilityLabel="File-size limit in KB"
-                  />
-                ) : null}
-                <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                  {customOn && maxKB === null
-                    ? `Enter a whole number from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')} KB. `
-                    : ''}
-                  A KB here is 1,024 bytes, so “Under 100 KB” means up to 102,400 bytes. With a limit, quality drops
-                  only as far as needed, up to the Quality setting.
-                </Text>
-              </>
-            ) : (
-              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                PNG keeps every pixel, so it has no quality setting and can’t be squeezed under a file-size limit. Use
-                JPG or WebP for a smaller file.
-              </Text>
-            )}
-            <Label style={styles.gapTop}>Carousel</Label>
-            <ChipRow>
-              <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
-              {SLIDE_COUNTS.map((n) => (
-                <Chip key={n} label={`${n} slides`} selected={slides === n} onPress={() => edit({ slides: n }, 'slides')} />
-              ))}
-            </ChipRow>
-            {slides > 1 && (
-              <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. Drag text
-                and stickers onto any slide.
-              </Text>
-            )}
-            {preset.id === 'custom' && (
-              <>
-                <Label style={styles.gapTop}>Units</Label>
-                <View style={styles.row}>
-                  {SIZE_UNITS.map((u) => (
-                    <Chip key={u} label={u} selected={doc.customUnit === u} onPress={() => edit({ customUnit: u }, 'custom-unit')} />
-                  ))}
-                  {doc.customUnit !== 'px' &&
-                    DPI_OPTIONS.map((d) => (
-                      <Chip key={d} label={`${d} DPI`} selected={doc.customDpi === d} onPress={() => edit({ customDpi: d }, 'custom-dpi')} />
-                    ))}
-                </View>
-                <View style={[styles.row, styles.gapTop, { alignItems: 'flex-end' }]}>
-                  <SizeInput
-                    label="Width"
-                    valuePx={doc.customW}
-                    unit={doc.customUnit}
-                    dpi={doc.customDpi}
-                    onCommit={(px) => {
-                      const s = setSide('w', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
-                      edit({ customW: s.w, customH: s.h }, `custom-w-${Date.now()}`);
-                    }}
-                  />
-                  <Text style={styles.times}>×</Text>
-                  <SizeInput
-                    label="Height"
-                    valuePx={doc.customH}
-                    unit={doc.customUnit}
-                    dpi={doc.customDpi}
-                    onCommit={(px) => {
-                      const s = setSide('h', px, { w: doc.customW, h: doc.customH }, doc.customRatio);
-                      edit({ customW: s.w, customH: s.h }, `custom-h-${Date.now()}`);
-                    }}
-                  />
-                </View>
-                <View style={[styles.row, styles.gapTop]}>
-                  <Chip
-                    label={doc.customRatio === null ? 'Lock ratio' : 'Ratio locked'}
-                    selected={doc.customRatio !== null}
-                    onPress={() => edit({ customRatio: doc.customRatio === null ? doc.customW / doc.customH : null }, 'custom-lock')}
-                  />
-                  <Chip
-                    label="⇄ Swap"
-                    selected={false}
-                    onPress={() => {
-                      const s = swapSize({ w: doc.customW, h: doc.customH });
-                      edit(
-                        { customW: s.w, customH: s.h, customRatio: doc.customRatio === null ? null : 1 / doc.customRatio },
-                        `custom-swap-${Date.now()}`,
-                      );
-                    }}
-                  />
-                </View>
-                <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-                  Exports at {doc.customW} × {doc.customH} px. Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
-                </Text>
-              </>
-            )}
-            <Label style={styles.gapTop}>Photo fit</Label>
-            <View style={styles.row}>
-              <Chip label="No crop" selected={doc.fit === 'contain'} onPress={() => edit({ fit: 'contain' }, 'fit')} />
-              <Chip label="Fill frame" selected={doc.fit === 'cover'} onPress={() => edit({ fit: 'cover' }, 'fit')} />
-            </View>
-            <SliderRow
-              label="Zoom"
-              value={doc.zoom * 100}
-              min={50}
-              max={200}
-              unit="%"
-              onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
-            />
-            <View style={styles.row}>
-              <Chip label="Centre photo" selected={false} onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
-            </View>
-            <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-              Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the frame:
-              Fill frame, or No crop zoomed in.
-            </Text>
-          </>
-        )}
-
-        {tab === 'crop' && (
-          <>
-            <Label>Rotate and flip</Label>
-            <View style={styles.row}>
-              <Chip label="↺ Left" selected={false} onPress={() => rotateBy(-90)} />
-              <Chip label="↻ Right" selected={false} onPress={() => rotateBy(90)} />
-              <Chip
-                label="⇋ Flip"
-                selected={doc.flipH}
-                onPress={() => edit({ flipH: !doc.flipH }, `flip-${Date.now()}`)}
-              />
-              <Chip
-                label="⇵ Flip"
-                selected={doc.flipV}
-                onPress={() => edit({ flipV: !doc.flipV }, `flip-${Date.now()}`)}
-              />
-            </View>
-            <Label style={styles.gapTop}>Crop photo</Label>
-            <View style={styles.row}>
-              {CROPS.map((c) => (
-                <Chip
-                  key={c.id}
-                  label={c.label}
-                  selected={doc.crop === c.id}
-                  onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')}
-                />
-              ))}
-            </View>
-            {doc.crop !== 'original' && (
-              <>
-                <SliderRow
-                  label="Move left / right"
-                  value={doc.cropX}
-                  min={-100}
-                  max={100}
-                  onChange={(cropX) => edit({ cropX }, 'crop-x')}
-                />
-                <SliderRow
-                  label="Move up / down"
-                  value={doc.cropY}
-                  min={-100}
-                  max={100}
-                  onChange={(cropY) => edit({ cropY }, 'crop-y')}
-                />
-              </>
-            )}
-            <View style={[styles.row, styles.gapTop]}>
-              <Chip
-                label="Reset crop and rotation"
-                selected={false}
-                onPress={() =>
-                  edit(
-                    { rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 },
-                    `reset-crop-${Date.now()}`,
-                  )
-                }
-              />
-            </View>
-          </>
-        )}
-
-        {tab === 'border' && (
-          <>
-            <Label>Background</Label>
-            <View style={styles.row}>
-              <Chip label="Blur" selected={doc.background === 'blur'} onPress={() => edit({ background: 'blur' }, 'bg')} />
-              <Chip label="Color" selected={doc.background === 'color'} onPress={() => edit({ background: 'color' }, 'bg')} />
-              <Chip
-                label="Gradient"
-                selected={doc.background === 'gradient'}
-                onPress={() => edit({ background: 'gradient' }, 'bg')}
-              />
-            </View>
-            <Label style={styles.gapTop}>Color</Label>
-            <View style={styles.row}>
-              {BORDER_COLORS.map((c) => (
-                <Pressable
-                  key={c}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Border color ${c}`}
-                  accessibilityState={{ selected: doc.color === c && doc.background === 'color' }}
-                  onPress={() => edit({ color: c, background: 'color' }, 'bg')}
-                  style={[
-                    styles.swatch,
-                    { backgroundColor: c },
-                    doc.color === c && doc.background === 'color' && styles.swatchOn,
-                  ]}
-                />
-              ))}
-            </View>
-            <SliderRow
-              label="Border width"
-              value={doc.padding}
-              min={0}
-              max={25}
-              unit="%"
-              onChange={(padding) => edit({ padding }, 'padding')}
-            />
-            <SliderRow label="Rounded corners" value={doc.radius} min={0} max={80} onChange={(radius) => edit({ radius }, 'radius')} />
-            <View style={styles.row}>
-              <Chip label="Shadow on" selected={doc.shadow} onPress={() => edit({ shadow: true }, 'shadow')} />
-              <Chip label="Shadow off" selected={!doc.shadow} onPress={() => edit({ shadow: false }, 'shadow')} />
-            </View>
-            <Label style={styles.gapTop}>Border style</Label>
-            <ChipRow>
-              <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit({ frame: 'none' }, 'frame')} />
-              {FRAME_STYLES.map((s) => (
-                <Chip
-                  key={s.id}
-                  label={s.name}
-                  selected={doc.frame === s.id}
-                  // A style is drawn in the border, so give it room if there is none.
-                  onPress={() => edit({ frame: s.id, ...(doc.padding < 4 ? { padding: 6 } : {}) }, 'frame')}
-                />
-              ))}
-            </ChipRow>
-            {doc.frame !== 'none' && (
-              <>
-                <Label style={styles.gapTop}>Style color</Label>
-                <View style={styles.row}>
-                  {BORDER_COLORS.map((c) => (
-                    <Pressable
-                      key={c}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Style color ${c}`}
-                      accessibilityState={{ selected: doc.frameColor === c }}
-                      onPress={() => edit({ frameColor: c }, 'frame-color')}
-                      style={[styles.swatch, { backgroundColor: c }, doc.frameColor === c && styles.swatchOn]}
-                    />
-                  ))}
-                </View>
-              </>
-            )}
-          </>
-        )}
-
-        {tab === 'filter' && (
-          <>
-            <Label>Looks</Label>
-            <ChipRow>
-              {LOOKS.map((l) => (
-                <Chip key={l.id} label={l.name} selected={doc.look === l.id} onPress={() => edit({ look: l.id }, 'look')} />
-              ))}
-            </ChipRow>
-            <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />
-            <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ contrast: v }, 'adj-contrast')} />
-            <SliderRow label="Saturation" value={adj.saturation} min={-100} max={100} onChange={(v) => setAdj({ saturation: v }, 'adj-saturation')} />
-            <SliderRow label="Warmth" value={adj.warmth} min={-100} max={100} onChange={(v) => setAdj({ warmth: v }, 'adj-warmth')} />
-            <SliderRow label="Tint" value={adj.tint} min={-100} max={100} onChange={(v) => setAdj({ tint: v }, 'adj-tint')} />
-            <SliderRow label="Fade" value={adj.fade} min={0} max={100} onChange={(v) => setAdj({ fade: v }, 'adj-fade')} />
-            <SliderRow label="Vignette" value={adj.vignette} min={0} max={100} onChange={(v) => setAdj({ vignette: v }, 'adj-vignette')} />
-            <SliderRow label="Sharpen" value={adj.sharpen} min={0} max={100} onChange={(v) => setAdj({ sharpen: v }, 'adj-sharpen')} />
-            <View style={styles.row}>
-              <Chip label="Reset adjustments" selected={false} onPress={() => edit({ adj: NO_ADJUSTMENTS }, 'adj-reset')} />
-            </View>
-          </>
-        )}
-
-        {tab === 'text' && (
-          <>
-            <View style={styles.row}>
-              {layers
-                .filter((l): l is TextLayer => l.kind === 'text')
-                .map((l) => (
-                  <Chip
-                    key={l.id}
-                    label={l.text.trim().slice(0, 14) || 'Empty text'}
-                    selected={l.id === selectedId}
-                    onPress={() => setSelectedId(l.id)}
-                  />
-                ))}
-              <Chip label="+ Add text" selected={false} onPress={() => addLayer(newText(slides, layers.length))} />
-            </View>
-            {selected?.kind === 'text' ? (
-              <TextControls
-                layer={selected}
-                update={(patch, key = 'text') => updateLayer(selected.id, patch, key)}
-                onCenter={() => centerLayer(selected)}
-                onDelete={() => deleteLayer(selected.id)}
-              />
-            ) : (
-              <Text style={[styles.hint, styles.gapTop]}>
-                Add text, or press text on the photo to edit it. Drag it on the photo to move it.
-              </Text>
-            )}
-          </>
-        )}
-
-        {tab === 'stickers' && (
-          <>
-            <Label>Shapes</Label>
-            <View style={styles.row}>
-              {SHAPES.map((d) => (
-                <Pressable
-                  key={d.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${d.name}`}
-                  onPress={() => addLayer(newShape(d.id, slides, layers.length))}
-                  style={styles.stickerBtn}>
-                  <Text style={styles.stickerGlyph}>{d.glyph}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Label style={styles.gapTop}>Emoji</Label>
-            <View style={styles.row}>
-              {EMOJI.map((e) => (
-                <Pressable
-                  key={e}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${e} sticker`}
-                  onPress={() => addLayer(newEmoji(e, slides, layers.length))}
-                  style={styles.stickerBtn}>
-                  <Text style={styles.emojiGlyph}>{e}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {selected && selected.kind !== 'text' ? (
-              <>
-                <Label style={styles.gapTop}>Selected sticker</Label>
-                <SliderRow
-                  label="Size"
-                  value={selected.size}
-                  min={4}
-                  max={100}
-                  unit="%"
-                  onChange={(size) => updateLayer(selected.id, { size }, 'size')}
-                />
-                <SliderRow
-                  label="Rotation"
-                  value={selected.rotation}
-                  min={-180}
-                  max={180}
-                  unit="°"
-                  onChange={(rotation) => updateLayer(selected.id, { rotation }, 'rotation')}
-                />
-                {selected.kind === 'shape' ? (
-                  <ColorRow
-                    label="Color"
-                    value={selected.color}
-                    onChange={(color) => updateLayer(selected.id, { color }, `color-${color}`)}
-                  />
-                ) : null}
-                <View style={[styles.row, styles.gapTop]}>
-                  <Chip label="Center" selected={false} onPress={() => centerLayer(selected)} />
-                  <Chip label="Delete" selected={false} onPress={() => deleteLayer(selected.id)} />
-                </View>
-              </>
-            ) : (
-              <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo.</Text>
-            )}
-          </>
-        )}
-
-        {tab === 'ai' && (
-          <>
-            <Label>AI tools</Label>
-            <View style={styles.row}>
-              {AI_TOOLS.map((t) => (
-                <Chip key={t.id} label={t.label} selected={aiOp === t.id} onPress={() => setAiOp(t.id)} />
-              ))}
-            </View>
-            <Text style={styles.aiText}>{AI_TOOLS.find((t) => t.id === aiOp)?.blurb}</Text>
-            {aiOp === 'expand' && (
-              <Text style={styles.hint}>Expands to the {label} shape you picked on the Size tab.</Text>
-            )}
-            {AI_TOOLS.find((t) => t.id === aiOp)?.field && (
-              <>
-                <Label>{AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}</Label>
-                <TextInput
-                  value={aiText}
-                  onChangeText={setAiText}
-                  placeholder={AI_TOOLS.find((t) => t.id === aiOp)?.field?.placeholder}
-                  placeholderTextColor={Colors.muted}
-                  maxLength={200}
-                  style={styles.input}
-                  accessibilityLabel={AI_TOOLS.find((t) => t.id === aiOp)?.field?.label}
-                />
-              </>
-            )}
-            {aiOp === 'upscale' &&
-              (upscaleFactors.length > 0 ? (
-                <>
-                  <Label>Enlarge by</Label>
-                  <ChipRow>
-                    {UPSCALE_FACTORS.filter((f) => upscaleFactors.includes(f.id)).map((f) => (
-                      <Chip key={f.id} label={f.label} selected={chosenFactor === f.id} onPress={() => setUpscaleFactor(f.id)} />
-                    ))}
-                  </ChipRow>
-                  {chosenFactor ? (
-                    <Text style={styles.hint}>
-                      {photoW} × {photoH} becomes {photoW * scaleOf(chosenFactor)} × {photoH * scaleOf(chosenFactor)}.
-                    </Text>
-                  ) : null}
-                </>
-              ) : (
-                <Text style={styles.hint}>
-                  {image
-                    ? `This photo is already large (${((photoW * photoH) / 1_000_000).toFixed(1)} megapixels). Enlarging works on photos up to about ${MAX_ENLARGEABLE_MP} megapixels.`
-                    : 'Choose a photo first.'}
-                </Text>
-              ))}
-            <Button
-              label={aiBusy ? 'Working… this can take a minute' : aiOp === 'upscale' ? 'Enlarge photo' : 'Apply with AI'}
-              onPress={runAi}
-              disabled={!image || aiBusy || (aiOp === 'upscale' && !chosenFactor)}
-            />
-            <Text style={styles.hint}>
-              {aiUsage ? `AI edits this month: ${aiUsage.used} of ${aiUsage.limit}. ` : ''}
-              {aiOp === 'upscale'
-                ? 'Your photo is sent to Google Cloud’s Vertex AI to be enlarged. We don’t store it, and Google may keep it for a limited time to check for misuse. This uses one AI edit, and a failed one isn’t counted.'
-                : 'Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited time to check for misuse. A failed edit isn’t counted.'}
-            </Text>
-            <ReportAiResult op={aiOp} />
-          </>
-        )}
-      </ScrollView>
-
-      {status ? (
-        <Text style={styles.status} accessibilityLiveRegion="polite">
-          {status}
-        </Text>
-      ) : null}
-      <View style={styles.actions}>
-        <Button label="Choose photo" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
-        {Platform.OS !== 'web' ? (
-          <Button label="Camera" variant="secondary" onPress={takePhoto} style={{ flex: 1 }} />
-        ) : null}
-        {slides === 1 && canCopyImage() ? (
-          <Button
-            label="Copy"
-            variant="secondary"
-            disabled={!image || exporting}
-            onPress={copyPhoto}
-            style={{ flex: 1 }}
-            accessibilityHint={`Copies a ${preset.width} by ${preset.height} PNG to the clipboard`}
-          />
-        ) : null}
-        <Button
-          label={exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export'}
-          disabled={!image || exporting}
-          onPress={exportPhoto}
-          style={{ flex: 1 }}
-          accessibilityHint={
-            slides > 1
-              ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
-              : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`
-          }
-        />
-      </View>
-      {web.dragging ? (
-        <View pointerEvents="none" style={styles.dropZone}>
-          <Text style={styles.dropText}>Drop a photo to edit</Text>
-        </View>
-      ) : null}
-    </SafeAreaView>
-  );
-}
-
-/**
- * Number field for a custom size, typed in px, in or cm. Reports whole pixels (the limits are applied by
- * the caller) when the field loses focus or Enter is pressed. Text that isn't a number, or that shows the
- * same size again, changes nothing and the field goes back to the current value.
- */
-function SizeInput({
-  label,
-  valuePx,
-  unit,
-  dpi,
-  onCommit,
-}: {
-  label: string;
-  valuePx: number;
-  unit: SizeUnit;
-  dpi: number;
-  onCommit: (px: number) => void;
-}) {
-  const shown = formatUnit(valuePx, unit, dpi);
-  // Re-mount when the value changes elsewhere (undo, limits, unit), so the field shows it.
-  const [version, setVersion] = useState(0);
-  const commit = (text: string) => {
-    const n = parseSizeText(text, unit);
-    if (n !== null && text.trim().replace(',', '.') !== shown) onCommit(toPx(n, unit, dpi));
-    setVersion((v) => v + 1);
+  const api: EditorApi = {
+    doc,
+    edit,
+    image,
+    preset,
+    label,
+    state,
+    fonts,
+    photoW,
+    photoH,
+    setStatus,
+    rotateBy,
+    setAdj,
+    sizeGroup,
+    setSizeGroup,
+    format,
+    setFormat,
+    quality,
+    setQuality,
+    maxKB,
+    setMaxKB,
+    customOn,
+    setCustomOn,
+    customText,
+    setCustomText,
+    selectedId,
+    setSelectedId,
+    selected,
+    updateLayer,
+    addLayer,
+    deleteLayer,
+    centerLayer,
+    aiOp,
+    setAiOp,
+    aiText,
+    setAiText,
+    aiBusy,
+    aiUsage,
+    upscaleFactors,
+    chosenFactor,
+    setUpscaleFactor,
+    runAi,
+    runUpscale,
   };
-  return (
-    <View style={{ gap: Spacing.xs }}>
-      <Label style={{ marginBottom: 0 }}>{`${label} (${unit})`}</Label>
-      <TextInput
-        key={`${shown}-${version}`}
-        accessibilityLabel={`Custom ${label.toLowerCase()} in ${unit === 'px' ? 'pixels' : unit === 'in' ? 'inches' : 'centimetres'}`}
-        defaultValue={shown}
-        keyboardType={unit === 'px' ? 'number-pad' : 'decimal-pad'}
-        inputMode={unit === 'px' ? 'numeric' : 'decimal'}
-        maxLength={7}
-        returnKeyType="done"
-        onEndEditing={(e) => commit(e.nativeEvent.text)}
-        onSubmitEditing={(e) => commit(e.nativeEvent.text)}
-        onBlur={(e) => commit((e.nativeEvent as unknown as { text?: string }).text ?? shown)}
-        style={[styles.input, styles.sizeInput]}
-      />
-    </View>
-  );
-}
 
-function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
   return (
-    <>
-      <Label style={styles.gapTop}>{label}</Label>
-      <View style={styles.row}>
-        {TEXT_COLORS.map((c) => (
+    <EditorProvider value={api}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.top}>
+          <Wordmark size={20} />
+          <View style={styles.topActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Undo"
+              accessibilityState={{ disabled: !history.canUndo }}
+              disabled={!history.canUndo}
+              onPress={undo}
+              style={[styles.iconBtn, !history.canUndo && styles.iconBtnOff]}>
+              <Text style={styles.iconGlyph}>↶</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Redo"
+              accessibilityState={{ disabled: !history.canRedo }}
+              disabled={!history.canRedo}
+              onPress={redo}
+              style={[styles.iconBtn, !history.canRedo && styles.iconBtnOff]}>
+              <Text style={styles.iconGlyph}>↷</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                flushSave();
+                router.push('/projects');
+              }}
+              style={styles.iconBtn}>
+              <Text style={styles.iconBtnText}>Projects</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.iconBtn}>
+              <Text style={styles.iconBtnText}>Settings</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {confirmReset && !isOriginal ? (
+          <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
+            <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
+            <Chip label="Reset" selected onPress={resetEdits} />
+            <Chip label="Keep" selected={false} onPress={() => setConfirmReset(false)} />
+          </View>
+        ) : null}
+
+        <View style={styles.meta}>
+          <Text style={styles.metaName}>{preset.name}</Text>
+          <Text style={styles.metaDims}>
+            {slides > 1 ? `${slides} slides · ` : ''}
+            {preset.width} × {preset.height}
+            {slides > 1 ? ' each' : ''}
+          </Text>
+          {projectId ? <Text style={styles.metaDims}>· Saved on this device</Text> : null}
           <Pressable
-            key={c}
             accessibilityRole="button"
-            accessibilityLabel={`${label} ${c}`}
-            accessibilityState={{ selected: value === c }}
-            onPress={() => onChange(c)}
-            style={[styles.swatch, { backgroundColor: c }, value === c && styles.swatchOn]}
+            accessibilityLabel="Reset all edits"
+            accessibilityState={{ disabled: isOriginal }}
+            disabled={isOriginal}
+            hitSlop={14}
+            onPress={() => setConfirmReset(true)}
+            style={isOriginal ? styles.iconBtnOff : undefined}>
+            <Text style={styles.resetLink}>Reset</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.stage} onLayout={onLayout}>
+          <View style={[styles.frame, { width: pw, height: ph }]}>
+            <EditorCanvas image={image} width={pw} height={ph} state={state} fonts={fonts} selected={selectedBox} />
+            {Array.from({ length: slides - 1 }, (_, i) => (
+              <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
+            ))}
+            {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
+            <View
+              ref={overlayRef}
+              style={StyleSheet.absoluteFill}
+              accessibilityHint="Drag to move the photo. Pinch or scroll to zoom."
+              onStartShouldSetResponder={(e) => {
+                const { locationX: x, locationY: y } = e.nativeEvent;
+                const i = hitTest(boxes, x, y, 8);
+                if (i === null) {
+                  if (!photoFit) return false;
+                  photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
+                  return true;
+                }
+                const l = layers[i];
+                drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
+                setSelectedId(l.id);
+                setTab(l.kind === 'text' ? 'text' : 'stickers');
+                return true;
+              }}
+              onResponderTerminationRequest={() => false}
+              onResponderMove={(e) => {
+                const { locationX: x, locationY: y, touches } = e.nativeEvent;
+                const p = photoDrag.current;
+                if (p && photoFit) {
+                  if (touches.length >= 2) {
+                    const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+                    if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
+                    else edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
+                  } else if (p.dist) {
+                    // One finger lifted after a pinch: carry on panning from where it is now.
+                    Object.assign(p, { dist: 0, x, y, panX: doc.panX, panY: doc.panY });
+                  } else {
+                    edit(
+                      {
+                        panX: panFromDrag(p.panX, x - p.x, photoFit.overflowX),
+                        panY: panFromDrag(p.panY, y - p.y, photoFit.overflowY),
+                      },
+                      'pan',
+                    );
+                  }
+                  return;
+                }
+                const d = drag.current;
+                if (!d) return;
+                updateLayer(d.id, { x: clamp01((x + d.dx) / pw), y: clamp01((y + d.dy) / ph) }, 'drag');
+              }}
+              onResponderRelease={() => (drag.current = photoDrag.current = null)}
+              onResponderTerminate={() => (drag.current = photoDrag.current = null)}
+            />
+          </View>
+        </View>
+
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {TABS.map((t) => (
+            <Pressable
+              key={t.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t.id }}
+              onPress={() => setTab(t.id)}
+              style={[styles.tab, tab === t.id && styles.tabOn]}>
+              <Text style={[styles.tabText, tab === t.id && { color: Colors.cream }]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <ScrollView style={styles.panel} contentContainerStyle={styles.panelInner}>
+          {tab === 'size' && <SizePanel />}
+          {tab === 'crop' && <CropPanel />}
+          {tab === 'border' && <BorderPanel />}
+          {tab === 'filter' && <FilterPanel />}
+          {tab === 'text' && <TextPanel />}
+          {tab === 'stickers' && <StickersPanel />}
+          {tab === 'ai' && <AiPanel />}
+        </ScrollView>
+
+        {status ? (
+          <Text style={styles.status} accessibilityLiveRegion="polite">
+            {status}
+          </Text>
+        ) : null}
+        <View style={styles.actions}>
+          <Button label="Choose photo" variant="secondary" onPress={picker.choose} style={{ flex: 1 }} />
+          {picker.canCamera ? (
+            <Button label="Camera" variant="secondary" onPress={picker.camera} style={{ flex: 1 }} />
+          ) : null}
+          {slides === 1 && canCopyImage() ? (
+            <Button
+              label="Copy"
+              variant="secondary"
+              disabled={!image || exporting}
+              onPress={copyPhoto}
+              style={{ flex: 1 }}
+              accessibilityHint={`Copies a ${preset.width} by ${preset.height} PNG to the clipboard`}
+            />
+          ) : null}
+          <Button
+            label={exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export'}
+            disabled={!image || exporting}
+            onPress={exportPhoto}
+            style={{ flex: 1 }}
+            accessibilityHint={
+              slides > 1
+                ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
+                : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`
+            }
           />
-        ))}
-      </View>
-    </>
-  );
-}
-
-/** Controls for one text layer. */
-function TextControls({
-  layer,
-  update,
-  onCenter,
-  onDelete,
-}: {
-  layer: TextLayer;
-  update: (patch: Partial<TextLayer>, key?: string) => void;
-  onCenter: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <>
-      <TextInput
-        accessibilityLabel="Text"
-        value={layer.text}
-        onChangeText={(text) => update({ text }, 'text-typing')}
-        placeholder="Type your text"
-        placeholderTextColor={Colors.muted}
-        maxLength={200}
-        multiline
-        style={[styles.input, styles.gapTop, { paddingVertical: Spacing.sm }]}
-      />
-      <Label style={styles.gapTop}>Font</Label>
-      <ChipRow>
-        {TEXT_FONTS.map((f) => (
-          <Chip key={f.id} label={f.name} selected={layer.fontId === f.id} onPress={() => update({ fontId: f.id }, `font-${f.id}`)} />
-        ))}
-      </ChipRow>
-      <SliderRow label="Size" value={layer.size} min={3} max={24} unit="%" onChange={(size) => update({ size }, 'size')} />
-      <ColorRow label="Color" value={layer.color} onChange={(color) => update({ color }, `color-${color}`)} />
-      <Label style={styles.gapTop}>Align</Label>
-      <View style={styles.row}>
-        {(['left', 'center', 'right'] as const).map((a) => (
-          <Chip key={a} label={a[0].toUpperCase() + a.slice(1)} selected={layer.align === a} onPress={() => update({ align: a }, `align-${a}`)} />
-        ))}
-      </View>
-      <Label style={styles.gapTop}>Shape behind text</Label>
-      <View style={styles.row}>
-        {TEXT_SHAPES.map((t) => (
-          <Chip key={t.id} label={t.label} selected={layer.shape === t.id} onPress={() => update({ shape: t.id }, `shape-${t.id}`)} />
-        ))}
-      </View>
-      {layer.shape !== 'none' ? (
-        <ColorRow label="Shape color" value={layer.shapeColor} onChange={(shapeColor) => update({ shapeColor }, `shape-color-${shapeColor}`)} />
-      ) : null}
-      <Label style={styles.gapTop}>Style</Label>
-      <View style={styles.row}>
-        <Chip label="Outline" selected={layer.outline} onPress={() => update({ outline: !layer.outline }, `outline-${Date.now()}`)} />
-        <Chip label="Shadow" selected={layer.shadow} onPress={() => update({ shadow: !layer.shadow }, `shadow-${Date.now()}`)} />
-      </View>
-      <SliderRow label="Rotation" value={layer.rotation} min={-180} max={180} unit="°" onChange={(rotation) => update({ rotation }, 'rotation')} />
-      <View style={[styles.row, styles.gapTop]}>
-        <Chip label="Center" selected={false} onPress={onCenter} />
-        <Chip label="Delete" selected={false} onPress={onDelete} />
-      </View>
-    </>
-  );
-}
-
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  unit = '',
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  const shown = Math.round(value);
-  return (
-    <View style={styles.gapTop}>
-      <View style={styles.sliderHead}>
-        <Label style={{ marginBottom: 0 }}>{label}</Label>
-        <Text style={styles.sliderValue}>
-          {shown > 0 && min < 0 ? '+' : ''}
-          {shown}
-          {unit}
-        </Text>
-      </View>
-      <Slider
-        accessibilityLabel={label}
-        minimumValue={min}
-        maximumValue={max}
-        step={1}
-        value={value}
-        onValueChange={onChange}
-        minimumTrackTintColor={Colors.emberHot}
-        maximumTrackTintColor={Colors.line}
-        thumbTintColor={Colors.cream}
-      />
-    </View>
+        </View>
+        {picker.dragging ? (
+          <View pointerEvents="none" style={styles.dropZone}>
+            <Text style={styles.dropText}>Drop a photo to edit</Text>
+          </View>
+        ) : null}
+      </SafeAreaView>
+    </EditorProvider>
   );
 }
 
@@ -1627,9 +740,6 @@ const styles = StyleSheet.create({
   iconBtnOff: { opacity: 0.35 },
   iconBtnText: { color: Colors.muted, fontWeight: '700' },
   iconGlyph: { color: Colors.cream, fontSize: 22, fontWeight: '700' },
-  times: { color: Colors.muted, fontSize: 18, paddingBottom: 12 },
-  hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
-  sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm, paddingBottom: Spacing.xs },
   resetLink: { color: Colors.cream, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   metaName: { color: Colors.cream, fontWeight: '700', fontSize: 13 },
@@ -1660,34 +770,6 @@ const styles = StyleSheet.create({
   tabText: { color: Colors.muted, fontWeight: '700', fontSize: 14 },
   panel: { maxHeight: 250, backgroundColor: Colors.panel },
   panelInner: { padding: Spacing.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  gapTop: { marginTop: Spacing.lg },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: Colors.line },
-  swatchOn: { borderColor: Colors.emberHot, transform: [{ scale: 1.08 }] },
-  stickerBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stickerGlyph: { color: Colors.cream, fontSize: 22 },
-  emojiGlyph: { fontSize: 26 },
-  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sliderValue: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
-  aiText: { color: Colors.muted, lineHeight: 21 },
-  input: {
-    minHeight: 48,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.line,
-    backgroundColor: Colors.ink,
-    color: Colors.cream,
-    paddingHorizontal: Spacing.md,
-    fontSize: 16,
-  },
   dropZone: {
     ...StyleSheet.absoluteFill,
     zIndex: 10,

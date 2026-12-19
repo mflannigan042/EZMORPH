@@ -1,0 +1,76 @@
+import { Pressable, Text, View } from 'react-native';
+
+import { Chip, Label } from '@/components/ui';
+import { useEditor } from '@/features/editor/EditorContext';
+import { EMOJI, SHAPES, newEmoji, newShape } from '@/features/editor/layers';
+
+import { ColorRow, SliderRow, styles } from './shared';
+
+export function StickersPanel() {
+  const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
+  const { layers, slides } = doc;
+  return (
+    <>
+      <Label>Shapes</Label>
+      <View style={styles.row}>
+        {SHAPES.map((d) => (
+          <Pressable
+            key={d.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${d.name}`}
+            onPress={() => addLayer(newShape(d.id, slides, layers.length))}
+            style={styles.stickerBtn}>
+            <Text style={styles.stickerGlyph}>{d.glyph}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Label style={styles.gapTop}>Emoji</Label>
+      <View style={styles.row}>
+        {EMOJI.map((e) => (
+          <Pressable
+            key={e}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${e} sticker`}
+            onPress={() => addLayer(newEmoji(e, slides, layers.length))}
+            style={styles.stickerBtn}>
+            <Text style={styles.emojiGlyph}>{e}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {selected && selected.kind !== 'text' ? (
+        <>
+          <Label style={styles.gapTop}>Selected sticker</Label>
+          <SliderRow
+            label="Size"
+            value={selected.size}
+            min={4}
+            max={100}
+            unit="%"
+            onChange={(size) => updateLayer(selected.id, { size }, 'size')}
+          />
+          <SliderRow
+            label="Rotation"
+            value={selected.rotation}
+            min={-180}
+            max={180}
+            unit="°"
+            onChange={(rotation) => updateLayer(selected.id, { rotation }, 'rotation')}
+          />
+          {selected.kind === 'shape' ? (
+            <ColorRow
+              label="Color"
+              value={selected.color}
+              onChange={(color) => updateLayer(selected.id, { color }, `color-${color}`)}
+            />
+          ) : null}
+          <View style={[styles.row, styles.gapTop]}>
+            <Chip label="Center" selected={false} onPress={() => centerLayer(selected)} />
+            <Chip label="Delete" selected={false} onPress={() => deleteLayer(selected.id)} />
+          </View>
+        </>
+      ) : (
+        <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo.</Text>
+      )}
+    </>
+  );
+}

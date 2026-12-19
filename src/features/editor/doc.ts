@@ -1,0 +1,128 @@
+import { BORDER_COLORS, SIZE_PRESETS } from '../../constants/presets.ts';
+import { DEFAULT_DPI, type SizeUnit } from '../sizes/customSize.ts';
+import type { Background, EditState, FitMode, Rotation } from './EditorCanvas.tsx';
+import { layersFromSaved, type Layer } from './layers.ts';
+import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
+import type { ToolId } from './tools.ts';
+
+export const CROPS: { id: string; label: string; ratio: number | null }[] = [
+  { id: 'original', label: 'Original', ratio: null },
+  { id: '1:1', label: 'Square', ratio: 1 },
+  { id: '4:5', label: '4:5', ratio: 4 / 5 },
+  { id: '4:3', label: '4:3', ratio: 4 / 3 },
+  { id: '3:2', label: '3:2', ratio: 3 / 2 },
+  { id: '16:9', label: '16:9', ratio: 16 / 9 },
+  { id: '9:16', label: '9:16', ratio: 9 / 16 },
+];
+
+/** Everything the user can change, kept together so undo and redo cover all of it. */
+export type Doc = {
+  /** A preset id, 'custom', or 'original' (the photo's own pixels after rotation and crop). */
+  presetId: string;
+  customW: number;
+  customH: number;
+  /** How the custom size is typed and shown. The size itself is always kept in pixels. */
+  customUnit: SizeUnit;
+  customDpi: number;
+  /** Width / height while "Lock ratio" is on, otherwise null. */
+  customRatio: number | null;
+  fit: FitMode;
+  zoom: number;
+  /** Where the photo sits across its overflow, -1..1, 0 = centred (see features/editor/fit.ts). */
+  panX: number;
+  panY: number;
+  background: Background;
+  color: string;
+  padding: number;
+  radius: number;
+  shadow: boolean;
+  /** Border style id from features/editor/frames.ts, or 'none', and its colour. */
+  frame: string;
+  frameColor: string;
+  look: string;
+  adj: Adjustments;
+  /** Text and stickers over the photo, bottom to top. */
+  layers: Layer[];
+  rotation: Rotation;
+  flipH: boolean;
+  flipV: boolean;
+  crop: string;
+  cropX: number;
+  cropY: number;
+  /** 1 for a single photo; 2..10 for a carousel of that many slides. */
+  slides: number;
+};
+
+export const START_DOC: Doc = {
+  presetId: SIZE_PRESETS[0].id,
+  customW: 1080,
+  customH: 1080,
+  customUnit: 'px',
+  customDpi: DEFAULT_DPI,
+  customRatio: null,
+  fit: 'contain',
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  background: 'blur',
+  color: BORDER_COLORS[0],
+  padding: 6,
+  radius: 0,
+  shadow: true,
+  frame: 'none',
+  frameColor: BORDER_COLORS[0],
+  look: 'original',
+  adj: NO_ADJUSTMENTS,
+  layers: [],
+  rotation: 0,
+  flipH: false,
+  flipV: false,
+  crop: 'original',
+  cropX: 0,
+  cropY: 0,
+  slides: 1,
+};
+
+/** Saved settings over today's defaults, so projects saved by older versions still open. */
+export function restoreDoc(saved: unknown): Doc {
+  if (!saved || typeof saved !== 'object') return START_DOC;
+  // Projects saved before text layers had a single `caption`; layersFromSaved turns it into a layer.
+  const { caption: _old, ...s } = saved as Partial<Doc> & { caption?: unknown };
+  return { ...START_DOC, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, layers: layersFromSaved(saved as never) };
+}
+
+/** What the renderer needs, from the doc and the colour matrix its look and adjustments make. */
+export function editStateFromDoc(doc: Doc, matrix: number[]): EditState {
+  return {
+    fit: doc.fit,
+    zoom: doc.zoom,
+    panX: doc.panX,
+    panY: doc.panY,
+    background: doc.background,
+    color: doc.color,
+    padding: doc.padding,
+    radius: doc.radius,
+    shadow: doc.shadow,
+    frame: doc.frame,
+    frameColor: doc.frameColor,
+    matrix,
+    vignette: doc.adj.vignette,
+    sharpen: doc.adj.sharpen,
+    layers: doc.layers,
+    rotation: doc.rotation,
+    flipH: doc.flipH,
+    flipV: doc.flipV,
+    crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
+    cropX: doc.cropX,
+    cropY: doc.cropY,
+    slides: doc.slides,
+  };
+}
+
+/** The doc a new visit starts from: Compress, Upscale and Resize > Crop work on the photo's own size. */
+export function startDocFor(tool: ToolId | undefined, sub?: string): Doc {
+  if (tool === 'compress' || tool === 'upscale' || (tool === 'resize' && sub === 'crop')) {
+    return { ...START_DOC, presetId: 'original' };
+  }
+  return { ...START_DOC };
+}
