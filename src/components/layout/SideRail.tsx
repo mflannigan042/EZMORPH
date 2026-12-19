@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -6,7 +6,7 @@ import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { Icon, type IconName } from '../Icon';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
-import { TOOLS, routeFor, type NavId } from './nav';
+import { TOOLS, railAction, routeFor, type NavId } from './nav';
 
 type Item = { id: NavId; label: string; icon: IconName };
 
@@ -26,6 +26,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
 
 export function SideRail({ active, project }: { active: NavId; project?: string | null }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const current = useGlobalSearchParams<{ project?: string }>().project;
   const { width } = useWindowDimensions();
   const railWidth = railWidthFor(width);
   const wide = railWidth === 232;
@@ -38,7 +40,12 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
-        onPress={() => router.push(routeFor(id, project) as never)}
+        onPress={() => {
+          const action = railAction(pathname, current, id, project);
+          if (action === 'setParams') router.setParams({ tool: id });
+          else if (action === 'start') router.navigate({ pathname: '/home', params: { start: id } } as never);
+          else router.push(routeFor(id, project) as never);
+        }}
         style={({ pressed }) => [
           styles.item,
           !wide && styles.itemNarrow,

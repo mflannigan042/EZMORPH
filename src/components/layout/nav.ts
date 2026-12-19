@@ -27,3 +27,19 @@ export function routeFor(id: NavId, project?: string | null): { pathname: string
   if (page) return { pathname: page };
   return { pathname: '/editor', params: { ...(project ? { project } : {}), tool: id } };
 }
+
+/**
+ * What a rail click does. On the editor, for its own project, picking a tool only changes the tool on that
+ * screen, so undo history and the tool's settings survive. A tool with no photo open goes to Home, which asks
+ * for a photo and then opens that tool. Everything else is a push.
+ */
+export function railAction(
+  pathname: string,
+  currentProject: string | null | undefined,
+  id: NavId,
+  project?: string | null,
+): 'setParams' | 'push' | 'start' {
+  if (PAGES[id]) return 'push';
+  if (pathname !== '/editor') return project ? 'push' : 'start';
+  return !project || project === currentProject ? 'setParams' : 'push';
+}

@@ -27,7 +27,7 @@ const navTheme = {
 
 /**
  * Route access follows the product rules: onboarding, then sign-in, then the
- * paywall, and the editor only for users with Pro (trial or paid). There is no
+ * paywall, and Home, the editor and the other tools only for users with Pro (trial or paid). There is no
  * guest mode on any platform.
  */
 function AppStack() {
@@ -60,7 +60,10 @@ function AppStack() {
         <Stack.Screen name="paywall" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && isPro}>
+        <Stack.Screen name="home" />
         <Stack.Screen name="editor" />
+        <Stack.Screen name="batch" />
+        <Stack.Screen name="collage" />
         <Stack.Screen name="projects" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       </Stack.Protected>

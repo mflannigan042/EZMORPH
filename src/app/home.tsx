@@ -1,0 +1,256 @@
+import { Asset } from 'expo-asset';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import '@/components/focusRing';
+import { IconButton } from '@/components/IconButton';
+import type { IconName } from '@/components/Icon';
+import { AppFrame } from '@/components/layout/AppFrame';
+import { useLayoutMode } from '@/components/layout/useLayoutMode';
+import { RecentRow } from '@/components/home/RecentRow';
+import { ToolTile } from '@/components/home/ToolTile';
+import { UploadCard } from '@/components/home/UploadCard';
+import { Wordmark } from '@/components/ui';
+import { Colors, Spacing, Type } from '@/constants/theme';
+import { startDocFor } from '@/features/editor/doc';
+import { isToolId, type ToolId } from '@/features/editor/tools';
+import { usePhotoPicker } from '@/features/import/usePhotoPicker';
+import { recentExports, type ExportedProject } from '@/features/projects/recents';
+import { createProject, listProjects } from '@/features/projects/store';
+import { useSession } from '@/lib/session';
+
+const SAMPLE = require('@/assets/images/sample.jpg');
+
+type Tile = { icon: IconName; label: string; hint: string; go: { tool: ToolId; sub?: string } | { page: '/collage' | '/batch' } };
+
+const TILES: Tile[] = [
+  { icon: 'resize', label: 'Resize', hint: 'Set an exact size', go: { tool: 'resize' } },
+  { icon: 'crop', label: 'Crop', hint: 'Trim to a shape', go: { tool: 'resize', sub: 'crop' } },
+  { icon: 'compress', label: 'Compress', hint: 'Shrink the file', go: { tool: 'compress' } },
+  { icon: 'upscale', label: 'Upscale', hint: 'Enlarge up to 4x', go: { tool: 'upscale' } },
+  { icon: 'sparkles', label: 'AI edit', hint: 'Expand or swap a background', go: { tool: 'ai' } },
+  { icon: 'collage', label: 'Collage', hint: 'Combine photos in a grid', go: { page: '/collage' } },
+  { icon: 'batch', label: 'Batch', hint: 'Resize many at once', go: { page: '/batch' } },
+  { icon: 'border', label: 'Border', hint: 'Add a frame or round corners', go: { tool: 'border' } },
+];
+
+/** Where a photo comes in: pick or drop one, jump straight into a tool, or reopen a recent export. */
+export default function Home() {
+  const router = useRouter();
+  const desktop = useLayoutMode() === 'desktop';
+  const { user } = useSession();
+  const owner = user?.id ?? null;
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Tagged with its owner so a different user signing in never sees the last user's exports.
+  const [recent, setRecent] = useState<{ owner: string; list: ExportedProject[] } | null>(null);
+  // The tool a tile asked for, used by the next photo that arrives. Drop, paste and share arrive with none.
+  const pending = useRef<{ tool?: ToolId; sub?: string }>({});
+  // Home stays mounted under the editor, so only the focused screen may take a dropped, pasted or shared photo.
+  const focused = useRef(false);
+  // A ref, not `busy`: the picker's listeners hold older renders, so state would read stale.
+  const saving = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
+
+  // Reload when the screen comes back into view: the editor may have exported since.
+  useFocusEffect(
+    useCallback(() => {
+      if (!owner) return;
+      let live = true;
+      listProjects(owner)
+        .then((list) => live && setRecent({ owner, list: recentExports(list) }))
+        .catch(() => {});
+      return () => {
+        live = false;
+      };
+    }, [owner]),
+  );
+  const recents = recent && recent.owner === owner ? recent.list : [];
+
+  const openPhoto = async (uri: string, warning: string | null) => {
+    if (!focused.current || saving.current) return;
+    const { tool, sub } = pending.current;
+    pending.current = {};
+    if (!owner) {
+      setStatus('You’re signed out. Sign in again to open a photo.');
+      return;
+    }
+    setStatus(null);
+    saving.current = true;
+    setBusy(true);
+    try {
+      const p = await createProject(owner, uri, { doc: startDocFor(tool, sub), label: 'Photo' });
+      router.push({
+        pathname: '/editor',
+        params: {
+          project: p.meta.id,
+          ...(tool ? { tool } : {}),
+          ...(sub ? { sub } : {}),
+          ...(warning ? { notice: warning } : {}),
+        },
+      });
+    } catch {
+      setStatus('This photo couldn’t be saved on this device. Check that there is free space and try again.');
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  const fail = (message: string) => {
+    if (!focused.current) return;
+    pending.current = {};
+    setStatus(message);
+  };
+
+  const picker = usePhotoPicker(openPhoto, fail);
+
+  const start = async (tool?: ToolId, sub?: string, camera = false) => {
+    pending.current = { tool, sub };
+    try {
+      await (camera ? picker.camera() : picker.choose());
+    } catch {
+      pending.current = {};
+      setStatus('That photo couldn’t be opened. Please try another.');
+    }
+    // On the web the file dialog returns at once, so the request stays until its photo arrives.
+    if (picker.canCamera) pending.current = {};
+  };
+
+  const trySample = async () => {
+    pending.current = {};
+    try {
+      const asset = Asset.fromModule(SAMPLE);
+      await asset.downloadAsync();
+      await openPhoto(asset.localUri ?? asset.uri, null);
+    } catch {
+      setStatus('The sample photo couldn’t be opened. Please try again.');
+    }
+  };
+
+  // A tool picked in the side rail with no photo open: ask for a photo, then open that tool.
+  const { start: want } = useLocalSearchParams<{ start?: string }>();
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!want || asked.current === want || !isToolId(want)) return;
+    asked.current = want;
+    router.setParams({ start: undefined } as never);
+    void start(want);
+  });
+  useEffect(() => {
+    if (!want) asked.current = null;
+  }, [want]);
+
+  const go = (t: Tile) => {
+    if ('page' in t.go) router.push(t.go.page);
+    else void start(t.go.tool, t.go.sub);
+  };
+
+  const rows = [TILES.slice(0, 4), TILES.slice(4)];
+
+  return (
+    <AppFrame active="home">
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={[styles.column, desktop && styles.columnDesktop]}>
+            {desktop ? (
+              <Text style={styles.heading} accessibilityRole="header">
+                Start with a photo
+              </Text>
+            ) : (
+              <View style={styles.bar}>
+                <Wordmark size={22} />
+                <View style={styles.barButtons}>
+                  <IconButton icon="images" label="My images" onPress={() => router.push('/projects')} />
+                  <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+                </View>
+              </View>
+            )}
+
+            <UploadCard
+              dragging={picker.dragging}
+              canCamera={picker.canCamera}
+              busy={busy}
+              onChoose={() => void start()}
+              onCamera={() => void start(undefined, undefined, true)}
+            />
+            {status ? (
+              <Text style={styles.status} accessibilityLiveRegion="polite">
+                {status}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Try a sample photo"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={() => void trySample()}
+              style={styles.sampleBox}>
+              <Text style={styles.sample}>Try a sample photo</Text>
+            </Pressable>
+
+            <Text style={styles.section} accessibilityRole="header">
+              Quick tools
+            </Text>
+            <View style={styles.grid}>
+              {rows.map((row) => (
+                <View key={row[0].label} style={styles.gridRow}>
+                  {row.map((t) => (
+                    <ToolTile
+                      key={t.label}
+                      icon={t.icon}
+                      label={t.label}
+                      hint={desktop ? t.hint : undefined}
+                      disabled={busy}
+                      onPress={() => go(t)}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+
+            {recents.length > 0 ? (
+              <>
+                <Text style={styles.section} accessibilityRole="header">
+                  Recent exports
+                </Text>
+                <RecentRow items={recents} onOpen={(id) => router.push({ pathname: '/editor', params: { project: id } })} />
+              </>
+            ) : null}
+
+            <Text style={styles.privacy}>
+              Ordinary editing stays on this device. Only an AI edit sends a photo, and only for that edit.
+            </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </AppFrame>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.ink },
+  scroll: { flexGrow: 1, alignItems: 'center', padding: Spacing.lg, paddingBottom: Spacing.xxl },
+  column: { width: '100%', gap: Spacing.lg },
+  columnDesktop: { maxWidth: 960, paddingTop: Spacing.lg },
+  heading: { ...Type.hero, color: Colors.cream },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  barButtons: { flexDirection: 'row', gap: Spacing.sm },
+  status: { ...Type.small, color: Colors.danger },
+  sampleBox: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md },
+  sample: { ...Type.small, fontSize: 14, color: Colors.muted, textDecorationLine: 'underline' },
+  section: { ...Type.title, fontSize: 18, color: Colors.cream, marginTop: Spacing.sm },
+  grid: { gap: Spacing.sm },
+  gridRow: { flexDirection: 'row', gap: Spacing.sm },
+  privacy: { ...Type.small, fontWeight: '400', color: Colors.muted, textAlign: 'center', marginTop: Spacing.md },
+});

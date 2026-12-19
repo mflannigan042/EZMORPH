@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TOOLS, routeFor } from './nav.ts';
+import { TOOLS, railAction, routeFor } from './nav.ts';
 
 test('routeFor sends tools to the editor with the project', () => {
   assert.deepEqual(routeFor('compress', 'p1'), { pathname: '/editor', params: { project: 'p1', tool: 'compress' } });
@@ -23,4 +23,25 @@ test('TOOLS lists the eight tools once each', () => {
     ['ai', 'border', 'compress', 'filter', 'resize', 'stickers', 'text', 'upscale'],
   );
   assert.equal(TOOLS.filter((t) => t.group === 'tools').length, 4);
+});
+
+test('A tool picked on the editor for the same project changes the tool in place', () => {
+  assert.equal(railAction('/editor', 'p1', 'compress', 'p1'), 'setParams');
+  assert.equal(railAction('/editor', 'p1', 'compress', null), 'setParams');
+  assert.equal(railAction('/editor', undefined, 'border'), 'setParams');
+});
+
+test('A tool picked with no photo open goes to Home to ask for one', () => {
+  assert.equal(railAction('/home', undefined, 'compress'), 'start');
+  assert.equal(railAction('/projects', null, 'upscale'), 'start');
+  assert.equal(railAction('/batch', undefined, 'resize'), 'start');
+  assert.equal(railAction('/home', undefined, 'collage'), 'push');
+});
+
+test('Leaving the editor, or opening another project, is a push', () => {
+  assert.equal(railAction('/projects', 'p1', 'compress', 'p1'), 'push');
+  assert.equal(railAction('/collage', null, 'compress', 'p1'), 'push');
+  assert.equal(railAction('/editor', 'p1', 'compress', 'p2'), 'push');
+  assert.equal(railAction('/editor', 'p1', 'home', 'p1'), 'push');
+  assert.equal(railAction('/editor', 'p1', 'batch'), 'push');
 });
