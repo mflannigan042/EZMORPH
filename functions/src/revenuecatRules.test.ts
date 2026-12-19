@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   entitlementFromSubscriber,
   planFromProductId,
+  revenueCatDeleteOutcome,
   shouldWriteEntitlement,
   uidsFromEvent,
   type RcSubscriber,
@@ -159,4 +160,11 @@ test('webhook events name the Firebase users, not RevenueCat’s anonymous IDs',
   assert.deepEqual(uidsFromEvent({ transferred_from: ['a'], transferred_to: ['b', 'a'] }).sort(), ['a', 'b']);
   assert.deepEqual(uidsFromEvent(undefined), []);
   assert.deepEqual(uidsFromEvent({ app_user_id: 5 }), []);
+});
+
+test('RevenueCat delete answers: 2xx deleted, 404 absent, everything else fails', () => {
+  assert.equal(revenueCatDeleteOutcome(200), 'deleted');
+  assert.equal(revenueCatDeleteOutcome(204), 'deleted');
+  assert.equal(revenueCatDeleteOutcome(404), 'absent');
+  for (const status of [400, 401, 403, 429, 500, 503]) assert.equal(revenueCatDeleteOutcome(status), 'failed');
 });

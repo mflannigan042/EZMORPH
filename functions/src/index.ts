@@ -16,6 +16,7 @@ import {
   BILLING,
   ENTITLEMENTS,
   PRICE_LOOKUP_KEYS,
+  REVENUECAT_API_KEY,
   STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET,
   TRIAL_DAYS,
@@ -25,6 +26,7 @@ import {
   type PlanId,
 } from './config.js';
 import { deleteReportsFor } from './report.js';
+import { deleteRevenueCatCustomer } from './revenuecat.js';
 
 export { aiEdit, getAiUsage } from './ai.js';
 export { reportAiResult } from './report.js';
@@ -120,13 +122,13 @@ export const createPortalSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, asyn
 
 /**
  * Deletes the signed-in user's EZMorph account: cancels any website
- * subscription right away, removes their records, then deletes the Firebase
- * Auth user. App Store and Google Play subscriptions can't be canceled from
+ * subscription right away, deletes their RevenueCat customer, removes their
+ * records, then deletes the Firebase Auth user. App Store and Google Play subscriptions can't be canceled from
  * here; the app tells people to cancel those in their store settings.
  * TODO(apple, release 2): revoke the Sign in with Apple token here once the Apple
  * Developer account exists (required by App Store guideline 5.1.1(v)).
  */
-export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
+export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY, REVENUECAT_API_KEY] }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to delete your account.');
 
@@ -144,6 +146,17 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
       .catch((err) => logger.warn('Could not mark Stripe customer as deleted', { uid, err: String(err) }));
   }
 
+  // The RevenueCat purchase record goes before our own records and the Firebase user, so if RevenueCat is
+  // down the person can try again with everything still in place. Google Play subscriptions keep billing
+  // until they cancel in Play; the app says so.
+  let revenueCat: 'deleted' | 'absent' | 'skipped';
+  try {
+    revenueCat = await deleteRevenueCatCustomer(uid);
+  } catch (err) {
+    logger.error('Could not delete the RevenueCat customer; account kept so it can be retried', { uid, err: String(err) });
+    throw new HttpsError('unavailable', 'We couldn’t finish deleting your account. Nothing was lost; please try again in a few minutes.');
+  }
+
   await Promise.all([
     db.collection(ENTITLEMENTS).doc(uid).delete(),
     db.collection(BILLING).doc(uid).delete(),
@@ -156,7 +169,7 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
   } catch (err) {
     if ((err as { code?: string }).code !== 'auth/user-not-found') throw err;
   }
-  logger.info('Account deleted', { uid, hadStripeCustomer: Boolean(customer) });
+  logger.info('Account deleted', { uid, hadStripeCustomer: Boolean(customer), revenueCat });
   return { deleted: true };
 });
 
