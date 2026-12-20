@@ -96,7 +96,8 @@
           "project": "ezmorph",
           "organization": "ezmorph-app"
         }
-      ]
+      ],
+      ["./plugins/withPlayServicesAuthFix.js"]
     ],
     "experiments": {
       "typedRoutes": true,
