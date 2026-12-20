@@ -19,11 +19,12 @@ import { isToolId, type ToolId } from '@/features/editor/tools';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
 import { recentExports, type ExportedProject } from '@/features/projects/recents';
 import { createProject, listProjects } from '@/features/projects/store';
+import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
 
-type Tile = { icon: IconName; label: string; hint: string; go: { tool: ToolId; sub?: string } | { page: '/collage' | '/batch' } };
+type Tile = { icon: IconName; label: string; hint: string; go: { tool: ToolId; sub?: string } | { page: '/collage' | '/batch' | '/video' } };
 
 const TILES: Tile[] = [
   { icon: 'resize', label: 'Resize', hint: 'Set an exact size', go: { tool: 'resize' } },
@@ -33,6 +34,7 @@ const TILES: Tile[] = [
   { icon: 'sparkles', label: 'AI edit', hint: 'Expand or swap a background', go: { tool: 'ai' } },
   { icon: 'collage', label: 'Collage', hint: 'Combine photos in a grid', go: { page: '/collage' } },
   { icon: 'batch', label: 'Batch', hint: 'Resize many at once', go: { page: '/batch' } },
+  { icon: 'video', label: 'Video', hint: 'Resize and trim a video', go: { page: '/video' } },
   { icon: 'border', label: 'Border', hint: 'Add a frame or round corners', go: { tool: 'border' } },
 ];
 
@@ -46,7 +48,7 @@ export default function Home() {
   const router = useRouter();
   const desktop = useLayoutMode() === 'desktop';
   const { width } = useWindowDimensions();
-  const { user } = useSession();
+  const { user, isPaid } = useSession();
   const owner = user?.id ?? null;
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,6 +126,11 @@ export default function Home() {
   const picker = usePhotoPicker(openPhoto, fail);
 
   const start = async (tool?: ToolId, sub?: string, camera = false) => {
+    // The AI tools need a paid plan. Show the plans first instead of taking a photo that can't use them.
+    if (tool === 'ai' && !isPaid) {
+      router.push('/paywall');
+      return;
+    }
     pending.current = { tool, sub, at: Date.now() };
     try {
       await (camera ? picker.camera() : picker.choose());
@@ -179,8 +186,11 @@ export default function Home() {
     else void start(t.go.tool, t.go.sub);
   };
 
-  const perRow = width < NARROW_WIDTH ? 2 : 4;
-  const rows = Array.from({ length: TILES.length / perRow }, (_, i) => TILES.slice(i * perRow, (i + 1) * perRow));
+  // Video is left out where this device can't resize it.
+  const tiles = TILES.filter((t) => videoToolAvailable || !('page' in t.go && t.go.page === '/video'));
+  // Eight tiles go four across, nine go three across, so no row is left nearly empty.
+  const perRow = width < NARROW_WIDTH ? 2 : tiles.length % 4 === 0 ? 4 : 3;
+  const rows = Array.from({ length: Math.ceil(tiles.length / perRow) }, (_, i) => tiles.slice(i * perRow, (i + 1) * perRow));
 
   return (
     <AppFrame active="home">
@@ -239,6 +249,10 @@ export default function Home() {
                       onPress={() => go(t)}
                     />
                   ))}
+                  {/* An empty cell keeps a short last row's tiles the same width as the rows above. */}
+                  {Array.from({ length: perRow - row.length }, (_, i) => (
+                    <View key={i} style={styles.filler} />
+                  ))}
                 </View>
               ))}
             </View>
@@ -276,5 +290,6 @@ const styles = StyleSheet.create({
   section: { ...Type.title, fontSize: 18, color: Colors.cream, marginTop: Spacing.sm },
   grid: { gap: Spacing.sm },
   gridRow: { flexDirection: 'row', gap: Spacing.sm },
+  filler: { flex: 1 },
   privacy: { ...Type.small, fontWeight: '400', color: Colors.muted, textAlign: 'center', marginTop: Spacing.md },
 });

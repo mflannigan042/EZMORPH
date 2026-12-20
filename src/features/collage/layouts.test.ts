@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LAYOUTS, cellRects, layoutName, layoutsFor, pickLayout } from './layouts.ts';
+import { LAYOUTS, cellAt, cellRects, layoutName, layoutsFor, pickLayout } from './layouts.ts';
 
 const EPS = 1e-9;
 
@@ -98,4 +98,19 @@ test('no two layouts for the same photo count share a name', () => {
     const names = layoutsFor(n).map(layoutName);
     assert.equal(new Set(names).size, names.length, `count ${n}: ${names.join(' | ')}`);
   }
+});
+
+test('the layouts include the wide-right pair, the wide-bottom trio and the pyramid', () => {
+  assert.equal(nameOf('side2-wide-right'), '1 large and 1 small, large one on the right');
+  assert.equal(nameOf('mosaic2-1'), '2 over 1');
+  assert.equal(nameOf('pyramid6'), '1 over 2 over 3');
+});
+
+test('cellAt finds the cell under a point, and -1 in a gap or outside', () => {
+  const side = layoutsFor(2).find((l) => l.id === 'side2')!;
+  const r = cellRects(side, 200, 100, 10, 0);
+  assert.equal(cellAt(r, 20, 50), 0);
+  assert.equal(cellAt(r, 180, 50), 1);
+  assert.equal(cellAt(r, 100, 50), -1, 'in the gap');
+  assert.equal(cellAt(r, 500, 50), -1, 'outside');
 });

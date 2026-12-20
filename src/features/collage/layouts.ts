@@ -51,6 +51,7 @@ const SPECS: [id: string, node: Node][] = [
   ['side2', across(2)],
   ['stack2', down(2)],
   ['side2-wide', split('x', [2, 1])],
+  ['side2-wide-right', split('x', [1, 2])],
   ['stack2-tall', split('y', [2, 1])],
 
   ['cols3', across(3)],
@@ -58,6 +59,7 @@ const SPECS: [id: string, node: Node][] = [
   ['hero3-left', heroLeft(down(2))],
   ['hero3-top', heroTop(across(2))],
   ['hero3-right', split('x', [1, 2], [down(2), null])],
+  ['mosaic2-1', rowsOf([2, 1])],
 
   ['grid2x2', grid(2, 2)],
   ['cols4', across(4)],
@@ -74,6 +76,7 @@ const SPECS: [id: string, node: Node][] = [
   ['hero5-top', heroTop(across(4))],
   ['corner5', cornerL(across(2))],
 
+  ['pyramid6', rowsOf([1, 2, 3])],
   ['grid2x3', grid(2, 3)],
   ['grid3x2', grid(3, 2)],
   ['mosaic2-4', rowsOf([2, 4])],
@@ -120,6 +123,11 @@ export function cellRects(layout: Layout, width: number, height: number, gap: nu
       h: Math.max(0, c.h * height - top - bottom),
     };
   });
+}
+
+/** Index of the cell under a point (pixels), or -1. Where rounding makes two cells touch, the first wins. */
+export function cellAt(rects: Rect[], x: number, y: number): number {
+  return rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
 }
 
 /** Keeps the current layout when it fits the count, otherwise the first layout for that count. */

@@ -19,6 +19,7 @@ const GLYPHS = {
   sticker: 'happy-outline',
   batch: 'layers-outline',
   collage: 'grid-outline',
+  video: 'videocam-outline',
   settings: 'settings-outline',
   undo: 'arrow-undo-outline',
   redo: 'arrow-redo-outline',

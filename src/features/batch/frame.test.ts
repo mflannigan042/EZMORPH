@@ -25,3 +25,19 @@ test('A chosen size uses the fit, background and color the user picked', () => {
   const f = frameFor({ ...base, presetId: 'ig-post', fit: 'contain', background: 'blur' });
   assert.deepEqual(f, { fit: 'contain', background: 'blur', color: '#112233' });
 });
+
+test('A chosen size with a transparent background stays transparent in PNG and WebP', () => {
+  for (const format of ['png', 'webp'] as const) {
+    const f = frameFor({ ...base, presetId: 'ig-post', background: 'transparent', format });
+    assert.deepEqual(f, { fit: 'contain', background: 'transparent', color: '#112233' });
+  }
+});
+
+test('A chosen size with a transparent background is filled with white in a JPG', () => {
+  const f = frameFor({ ...base, presetId: 'ig-post', background: 'transparent', format: 'jpg' });
+  assert.deepEqual(f, { fit: 'contain', background: 'color', color: '#ffffff' });
+});
+
+test('Stretch passes through to the frame', () => {
+  assert.equal(frameFor({ ...base, presetId: 'ig-post', fit: 'stretch' }).fit, 'stretch');
+});

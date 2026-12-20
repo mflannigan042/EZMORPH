@@ -1,6 +1,7 @@
 import type { SkImage, SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import { createContext, useContext, type ReactNode } from 'react';
 
+import type { Tier } from '@/constants/plans';
 import type { SizeGroup, SizePreset } from '@/constants/presets';
 import type { AiOp, AiUsage } from '@/features/ai';
 import type { UpscaleFactor } from '@/features/ai/upscale';
@@ -16,6 +17,9 @@ import type { SizeEstimate } from './useSizeEstimate';
 /** The two views of the Resize tool. */
 export type ResizeSub = 'size' | 'crop';
 export const isResizeSub = (v: unknown): v is ResizeSub => v === 'size' || v === 'crop';
+
+/** Making the file or files, or saving them. */
+export type ExportStep = 'making' | 'saving';
 
 /** Sizes before and after a finished enlargement, while its result is the open photo. */
 export type UpscaleDone = { beforeW: number; beforeH: number; afterW: number; afterH: number };
@@ -74,6 +78,29 @@ export type EditorApi = {
   addLayer: (layer: Layer) => void;
   deleteLayer: (id: string) => void;
   centerLayer: (layer: Layer) => void;
+
+  // Exporting. Export and Copy live in the workspace's action bar; these are for panels that start or report on an export.
+  /** True while an export, a copy or a size check runs. */
+  exporting: boolean;
+  /** Making the file or files (can be canceled), or saving them (can't). Null when idle. */
+  exportStep: ExportStep | null;
+  /** Stops the export or size check that is making files. Nothing is saved. */
+  cancelExport: () => void;
+  /** Makes the file or files the current settings would save, reports the size, and saves nothing. Shows as `sizeCheck`. */
+  checkFileSize: () => Promise<void>;
+  /**
+   * The sentence the last Check file size produced ("This would save a 1080 × 1350 px JPG, ... Nothing was saved."),
+   * only while nothing it depends on has changed. Null otherwise.
+   */
+  sizeCheck: string | null;
+
+  // Plans
+  /** On a paid plan. Free sees the AI tools as "See paid plans" (see src/constants/plans.ts). */
+  isPaid: boolean;
+  /** The plan: Free, Pro, Ultimate or Max, with its AI allowance and concurrency. */
+  tier: Tier;
+  /** Opens the plans screen (route /paywall). */
+  openPlans: () => void;
 
   // AI
   aiOp: AiOp;

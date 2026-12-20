@@ -2,6 +2,7 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { videoToolAvailable } from '@/features/video/resizeVideo';
 
 import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
@@ -18,6 +19,8 @@ const TOP: Item[] = [
 const CREATE: Item[] = [
   { id: 'batch', label: 'Batch', icon: 'batch' },
   { id: 'collage', label: 'Collage', icon: 'collage' },
+  // Hidden where this device can't resize video, as in the rest of the app.
+  ...(videoToolAvailable ? [{ id: 'video' as const, label: 'Video', icon: 'video' as const }] : []),
 ];
 const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'TOOLS', items: TOOLS.filter((t) => t.group === 'tools') },

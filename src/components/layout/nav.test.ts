@@ -15,6 +15,7 @@ test('routeFor maps the other destinations', () => {
   assert.equal(routeFor('settings').pathname, '/settings');
   assert.equal(routeFor('batch').pathname, '/batch');
   assert.equal(routeFor('collage').pathname, '/collage');
+  assert.equal(routeFor('video').pathname, '/video');
 });
 
 test('TOOLS lists the eight tools once each', () => {
@@ -36,6 +37,7 @@ test('A tool picked with no photo open goes to Home to ask for one', () => {
   assert.equal(railAction('/projects', null, 'upscale'), 'start');
   assert.equal(railAction('/batch', undefined, 'resize'), 'start');
   assert.equal(railAction('/home', undefined, 'collage'), 'navigate');
+  assert.equal(railAction('/home', undefined, 'video'), 'navigate');
 });
 
 test('Leaving the editor, or opening another project, is a push', () => {
@@ -47,6 +49,8 @@ test('Leaving the editor, or opening another project, is a push', () => {
 test('A page target navigates, so a repeated click never stacks a second copy of the page', () => {
   assert.equal(railAction('/editor', 'p1', 'home', 'p1'), 'navigate');
   assert.equal(railAction('/editor', 'p1', 'batch'), 'navigate');
+  assert.equal(railAction('/editor', 'p1', 'video', 'p1'), 'navigate');
+  assert.equal(railAction('/video', null, 'video'), 'navigate');
   assert.equal(railAction('/home', undefined, 'home'), 'navigate');
   assert.equal(railAction('/batch', undefined, 'projects', 'p1'), 'navigate');
   assert.equal(railAction('/settings', null, 'settings'), 'navigate');

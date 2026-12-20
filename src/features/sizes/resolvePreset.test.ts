@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { KB_LIMITS, SIZE_PRESETS } from '../../constants/presets.ts';
-import { kbLimitFor, resolvePreset } from './resolvePreset.ts';
+import { ALL_SIZES, KB_LIMITS, SIZE_PRESETS, sizesIn } from '../../constants/presets.ts';
+import { kbLimitFor, resolvePreset, sizeGroupFor } from './resolvePreset.ts';
 
 const doc = { customW: 800, customH: 600 };
 
@@ -52,4 +52,29 @@ test('an ask below every chip uses the smallest, and no ask gives none', () => {
   assert.equal(kbLimitFor(50, KB_LIMITS), 100);
   assert.equal(kbLimitFor(undefined, KB_LIMITS), null);
   assert.equal(kbLimitFor(0, KB_LIMITS), null);
+});
+
+test('every size in the library resolves to itself, not to the first preset', () => {
+  for (const p of ALL_SIZES) {
+    const r = resolvePreset({ presetId: p.id, ...doc }, null);
+    assert.deepEqual([r.id, r.width, r.height], [p.id, p.width, p.height], p.id);
+  }
+});
+
+test('a library size keeps its notes and checked date', () => {
+  const etsy = resolvePreset({ presetId: 'etsy-square-listing-photo', ...doc }, null);
+  assert.ok(etsy.checked, 'the Etsy square listing photo was compared with the Etsy help page');
+  assert.match(etsy.formatNote ?? '', /WebP/);
+  const play = resolvePreset({ presetId: 'google-play-app-icon', ...doc }, null);
+  assert.equal(play.maxKB, 1024);
+});
+
+test('a saved project opens on the destination its size belongs to', () => {
+  assert.equal(sizeGroupFor('etsy-square-listing-photo'), 'Etsy');
+  assert.equal(sizeGroupFor('amazon'), 'Amazon');
+  assert.ok(sizesIn(sizeGroupFor('amazon')).some((p) => p.id === 'amazon'));
+});
+
+test('quick-pick sizes, Custom, Original size and unknown ids open on Popular', () => {
+  for (const id of ['ig-portrait', 'youtube', 'custom', 'original', 'nope']) assert.equal(sizeGroupFor(id), 'Popular', id);
 });

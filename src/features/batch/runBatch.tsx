@@ -8,7 +8,9 @@ import { encodeImage } from '@/features/export/encodeImage';
 import { renderEdit, skiaEncoder } from '@/features/export/render';
 import { originalOutputSize } from '@/features/sizes/originalSize';
 import { resolvePreset } from '@/features/sizes/resolvePreset';
+import { reportError } from '@/lib/monitoring';
 
+import { outputSize } from './batchRules';
 import { frameFor } from './frame';
 import { runQueue } from './loop';
 import { outputName } from './naming';
@@ -21,6 +23,10 @@ export type BatchSettings = {
   fit: FitMode;
   background: Background;
   color: string;
+  /** Original size only: scale each photo so its longest side is this many pixels. Null keeps its own pixels. */
+  longest: number | null;
+  /** A look from the editor's list; 'original' is none. */
+  look: string;
   format: ExportFormat;
   quality: number;
   maxKB: number | null;
@@ -69,10 +75,13 @@ async function processOne(a: {
   if (!image) throw new Error(UNREADABLE);
   try {
     const inBytes = await sizeOf(a.uri);
-    const original = originalOutputSize(image.width(), image.height(), 0, null);
+    const original =
+      s.longest === null
+        ? originalOutputSize(image.width(), image.height(), 0, null)
+        : outputSize({ kind: 'scale', longest: s.longest }, image.width(), image.height());
     const preset = resolvePreset(s, original);
     // No border: Original size would otherwise shrink every photo inside a frame.
-    const doc = { ...START_DOC, ...frameFor(s), padding: 0, shadow: false };
+    const doc = { ...START_DOC, ...frameFor(s), look: s.look, padding: 0, shadow: false };
     const state = editStateFromDoc(doc, buildMatrix(doc.look, doc.adj));
     const rendered = await renderEdit({ image, width: preset.width, height: preset.height, state, fonts: a.fonts });
     try {
@@ -104,7 +113,10 @@ export function runBatch(a: {
     cancel: a.cancel,
     process: (item, index) => processOne({ uri: a.uris[item.id], index, settings: a.settings, fonts: a.fonts, stamp: a.stamp }),
     bytesOf: (out) => out.bytes,
-    failReason: (err) => (err instanceof Error && err.message === UNREADABLE ? UNREADABLE : FAILED),
+    failReason: (err) => {
+      reportError(err, 'export', { stage: 'batch' });
+      return err instanceof Error && err.message === UNREADABLE ? UNREADABLE : FAILED;
+    },
     skipReason: a.skipReason,
     pause: breathe,
     onItems: a.onItems,

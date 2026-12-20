@@ -11,6 +11,7 @@ import {
   markWorking,
   nextQueued,
   percentOf,
+  removeFromQueue,
   skipQueued,
   summary,
   type BatchItem,
@@ -132,4 +133,11 @@ test('The queue holds at most MAX_BATCH photos and says how many were left out',
   assert.equal(r.items[49].id, 'b4');
   assert.deepEqual(addToQueue([], [item('x')]), { items: [item('x')], dropped: 0 });
   assert.equal(addToQueue(first.concat(more).slice(0, 50), [item('z')]).dropped, 1);
+});
+
+test('removeFromQueue takes out one photo and leaves the rest in order', () => {
+  const items = [item('a'), item('b', 'skipped'), item('c')];
+  assert.deepEqual(removeFromQueue(items, 'b').map((i) => i.id), ['a', 'c']);
+  assert.deepEqual(removeFromQueue(items, 'zzz'), items);
+  assert.equal(items.length, 3, 'input is not mutated');
 });

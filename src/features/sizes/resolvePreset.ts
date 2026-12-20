@@ -1,4 +1,4 @@
-import { ALL_SIZES, SIZE_PRESETS, type SizePreset } from '../../constants/presets.ts';
+import { ALL_SIZES, SIZE_PRESETS, type SizeGroup, type SizePreset } from '../../constants/presets.ts';
 
 /**
  * The size the editor works to: a platform preset, the typed custom size, or the photo's own size
@@ -16,6 +16,12 @@ export function resolvePreset(
     return { id: 'original', name: 'Original size', short: 'Original', width, height, group: 'Popular' };
   }
   return ALL_SIZES.find((p) => p.id === d.presetId) ?? SIZE_PRESETS[0];
+}
+
+/** The picker tab a preset sits in: its destination, or Popular for the quick-pick row, Custom and Original size. */
+export function sizeGroupFor(presetId: string): SizeGroup {
+  const p = ALL_SIZES.find((x) => x.id === presetId);
+  return p && !p.popular ? p.group : 'Popular';
 }
 
 /** The largest limit chip within a preset's file-size ask (the smallest if the ask is below all of them), or null for no ask. */

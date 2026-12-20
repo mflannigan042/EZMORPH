@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { encodeImage } from './encodeImage.ts';
+import { encodeImage, encodeImageAsync, flattenForFormat } from './encodeImage.ts';
 import type { ExportFormat } from '../editor/exportFormat.ts';
 
 /** Fake encoder: 30 bytes per quality point, so a file shrinks as quality drops. */
@@ -58,4 +58,52 @@ test('Each quality is encoded once even when it is read twice', () => {
   const { calls, encodeAt } = fake();
   encodeImage(encodeAt, { format: 'jpg', quality: 100, maxKB: 4 });
   assert.deepEqual(calls, [['jpg', 100]]);
+});
+
+test('The cancelable encode gives the same files and sizes as the plain one', async () => {
+  for (const settings of [
+    { format: 'png', quality: 70, maxKB: 1 },
+    { format: 'jpg', quality: 80, maxKB: null },
+    { format: 'webp', quality: 100, maxKB: null },
+    { format: 'jpg', quality: 92, maxKB: 2 },
+    { format: 'jpg', quality: 92, maxKB: 1 },
+  ] as const) {
+    const plain = fake();
+    const later = fake();
+    assert.deepEqual(await encodeImageAsync(later.encodeAt, settings), encodeImage(plain.encodeAt, settings));
+    assert.deepEqual(later.calls, plain.calls);
+  }
+});
+
+test('The cancelable encode checks in before every encode attempt and stops when asked', async () => {
+  let checks = 0;
+  const { calls, encodeAt } = fake();
+  // quality 92 down by 8 until 2 KB fits at 68, then the full-quality size: attempts at 92, 84, 76, 68, then 100.
+  await encodeImageAsync(encodeAt, { format: 'jpg', quality: 92, maxKB: 2 }, async () => void checks++);
+  assert.equal(checks, calls.length + 1, 'one check before the search, one before each attempt, one before the 100 encode');
+  const stopped = fake();
+  let n = 0;
+  await assert.rejects(
+    encodeImageAsync(stopped.encodeAt, { format: 'jpg', quality: 92, maxKB: 1 }, async () => {
+      if (++n === 3) throw new Error('canceled');
+    }),
+    /canceled/,
+  );
+  assert.ok(stopped.calls.length < 4, 'no encodes after the cancel');
+});
+
+test('An encoder that returns nothing is a failure, not a 0-byte file', async () => {
+  const empty = () => '';
+  assert.throws(() => encodeImage(empty, { format: 'jpg', quality: 90, maxKB: null }), /returned nothing/);
+  assert.throws(() => encodeImage(empty, { format: 'png', quality: 90, maxKB: null }), /returned nothing/);
+  await assert.rejects(encodeImageAsync(empty, { format: 'webp', quality: 90, maxKB: 100 }), /returned nothing/);
+});
+
+test('A transparent background is drawn on white for JPG only', () => {
+  const st = { background: 'transparent', color: '#123456', zoom: 1 };
+  assert.deepEqual(flattenForFormat(st, 'jpg'), { background: 'color', color: '#FFFFFF', zoom: 1 });
+  assert.equal(flattenForFormat(st, 'png'), st);
+  assert.equal(flattenForFormat(st, 'webp'), st);
+  const solid = { background: 'blur', color: '#123456' };
+  assert.equal(flattenForFormat(solid, 'jpg'), solid);
 });

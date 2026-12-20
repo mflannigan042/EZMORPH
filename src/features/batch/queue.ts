@@ -1,5 +1,8 @@
 import { capPhotos } from '../import/limits.ts';
 import type { PickedPhoto } from '../import/pickPhotos.ts';
+import { MAX_BATCH } from './batchRules.ts';
+
+export { MAX_BATCH };
 
 export type BatchItem = {
   id: string;
@@ -10,8 +13,6 @@ export type BatchItem = {
   /** Why a photo failed or was skipped. */
   reason: string | null;
 };
-
-export const MAX_BATCH = 50;
 
 /** A picked photo the picker rejected starts as skipped, with its reason. */
 export function fromPicked(photos: PickedPhoto[]): BatchItem[] {
@@ -30,6 +31,9 @@ export function addToQueue(items: BatchItem[], more: BatchItem[]): { items: Batc
   const { keep, dropped } = capPhotos(more, MAX_BATCH - items.length);
   return { items: [...items, ...keep], dropped };
 }
+
+/** Takes one photo out of the list, before a run. */
+export const removeFromQueue = (items: BatchItem[], id: string): BatchItem[] => items.filter((i) => i.id !== id);
 
 export const nextQueued = (items: BatchItem[]): BatchItem | null => items.find((i) => i.status === 'queued') ?? null;
 

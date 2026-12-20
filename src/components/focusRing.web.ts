@@ -31,7 +31,10 @@ if (typeof document !== 'undefined' && !document.getElementById('ezmorph-a11y'))
     input.ezm-range::-moz-range-progress { ${track} background: ${Colors.emberHot}; }
     input.ezm-range::-moz-range-thumb { ${thumb} }
     @media (prefers-reduced-motion: reduce) {
-      * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+      }
     }
   `;
   document.head.appendChild(style);

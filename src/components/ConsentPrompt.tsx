@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     backgroundColor: Colors.panel,
-    borderColor: Colors.edge,
+    borderColor: Colors.control,
     borderWidth: 1,
     borderRadius: Radius.lg,
     padding: Spacing.lg,

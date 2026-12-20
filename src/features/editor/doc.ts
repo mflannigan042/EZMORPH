@@ -5,15 +5,36 @@ import { layersFromSaved, type Layer } from './layers.ts';
 import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
 import type { ToolId } from './tools.ts';
 
+/** Saved projects store the id, so none of these may be renamed. `output` ("Match size") has no fixed ratio: it follows the output shape. */
 export const CROPS: { id: string; label: string; ratio: number | null }[] = [
   { id: 'original', label: 'Original', ratio: null },
+  { id: 'output', label: 'Match size', ratio: null },
   { id: '1:1', label: 'Square', ratio: 1 },
   { id: '4:5', label: '4:5', ratio: 4 / 5 },
+  { id: '5:4', label: '5:4', ratio: 5 / 4 },
+  { id: '3:4', label: '3:4', ratio: 3 / 4 },
   { id: '4:3', label: '4:3', ratio: 4 / 3 },
+  { id: '2:3', label: '2:3', ratio: 2 / 3 },
   { id: '3:2', label: '3:2', ratio: 3 / 2 },
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
   { id: '9:16', label: '9:16', ratio: 9 / 16 },
+  { id: '21:9', label: '21:9', ratio: 21 / 9 },
+  { id: '2:1', label: '2:1', ratio: 2 },
+  { id: '1:2', label: '1:2', ratio: 1 / 2 },
+  { id: '1.91:1', label: '1.91:1', ratio: 1.91 },
 ];
+
+/**
+ * The crop ratio for a crop id. "Match size" crops to the shape of the output (`outputRatio`, width over
+ * height across every slide); with no output shape to match (Original size) it crops nothing.
+ */
+export function cropRatio(id: string, outputRatio: number | null = null): number | null {
+  if (id === 'output') return outputRatio;
+  return CROPS.find((c) => c.id === id)?.ratio ?? null;
+}
+
+/** The crops worth offering for an output: Original size has no frame to match, so no "Match size". */
+export const cropChoices = (presetId: string) => (presetId === 'original' ? CROPS.filter((c) => c.id !== 'output') : CROPS);
 
 /** Everything the user can change, kept together so undo and redo cover all of it. */
 export type Doc = {
@@ -26,11 +47,13 @@ export type Doc = {
   customDpi: number;
   /** Width / height while "Lock ratio" is on, otherwise null. */
   customRatio: number | null;
+  /** `stretch` pulls the photo to the exact frame shape. */
   fit: FitMode;
   zoom: number;
   /** Where the photo sits across its overflow, -1..1, 0 = centred (see features/editor/fit.ts). */
   panX: number;
   panY: number;
+  /** `transparent` leaves the background see-through (PNG and WebP keep it; a JPG export fills it with white). */
   background: Background;
   color: string;
   padding: number;
@@ -40,6 +63,8 @@ export type Doc = {
   frame: string;
   frameColor: string;
   look: string;
+  /** How much of the look shows, 0..100. */
+  lookStrength: number;
   adj: Adjustments;
   /** Text and stickers over the photo, bottom to top. */
   layers: Layer[];
@@ -72,6 +97,7 @@ export const START_DOC: Doc = {
   frame: 'none',
   frameColor: BORDER_COLORS[0],
   look: 'original',
+  lookStrength: 100,
   adj: NO_ADJUSTMENTS,
   layers: [],
   rotation: 0,
@@ -91,8 +117,11 @@ export function restoreDoc(saved: unknown): Doc {
   return { ...START_DOC, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, layers: layersFromSaved(saved as never) };
 }
 
-/** What the renderer needs, from the doc and the colour matrix its look and adjustments make. */
-export function editStateFromDoc(doc: Doc, matrix: number[]): EditState {
+/**
+ * What the renderer needs, from the doc and the colour matrix its look and adjustments make.
+ * `outputRatio` is the output shape (width over height across all slides) that the "Match size" crop follows.
+ */
+export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number | null = null): EditState {
   return {
     fit: doc.fit,
     zoom: doc.zoom,
@@ -108,11 +137,13 @@ export function editStateFromDoc(doc: Doc, matrix: number[]): EditState {
     matrix,
     vignette: doc.adj.vignette,
     sharpen: doc.adj.sharpen,
+    clarity: doc.adj.clarity,
+    grain: doc.adj.grain,
     layers: doc.layers,
     rotation: doc.rotation,
     flipH: doc.flipH,
     flipV: doc.flipV,
-    crop: CROPS.find((c) => c.id === doc.crop)?.ratio ?? null,
+    crop: cropRatio(doc.crop, outputRatio),
     cropX: doc.cropX,
     cropY: doc.cropY,
     slides: doc.slides,

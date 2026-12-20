@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { SizePreset } from '@/constants/presets';
 import { EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
-import { encodeImage, type EncodeSettings } from '@/features/export/encodeImage';
+import { encodeImage, flattenForFormat, type EncodeSettings } from '@/features/export/encodeImage';
 import { renderEdit, renderSlide, skiaEncoder } from '@/features/export/render';
 
 import type { EditState } from './EditorCanvas';
@@ -70,7 +70,9 @@ export function useSizeEstimate(a: {
     if (!key || !image) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const { state, fonts, preset, slides, settings } = latest.current;
+      const { fonts, preset, slides, settings } = latest.current;
+      // The measured file is the one an export would make, so a transparent background is filled for a JPG.
+      const state = flattenForFormat(latest.current.state, settings.format);
       const base = { key, image };
       const none = { bytes: null, fullBytes: null, quality: null, missed: null, compressedUri: null, fullUri: null };
       let rendered: SkImage | null = null;

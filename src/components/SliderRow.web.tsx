@@ -17,6 +17,8 @@ export function SliderRow({
   min,
   max,
   unit = '',
+  step = 1,
+  format,
   onChange,
 }: {
   label: string;
@@ -24,10 +26,14 @@ export function SliderRow({
   min: number;
   max: number;
   unit?: string;
+  /** Slider and arrow-key step. Default 1. */
+  step?: number;
+  /** Text for the value when a plain rounded number is not right (a clock time, say). */
+  format?: (v: number) => string;
   onChange: (v: number) => void;
 }) {
   const shown = Math.round(value);
-  const text = `${shown > 0 && min < 0 ? '+' : ''}${shown}${unit}`;
+  const text = format ? format(value) : `${shown > 0 && min < 0 ? '+' : ''}${shown}${unit}`;
   const fill = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
   return (
     <View style={styles.row}>
@@ -39,10 +45,10 @@ export function SliderRow({
         className="ezm-range"
         type="range"
         aria-label={label}
-        aria-valuetext={unit ? text : undefined}
+        aria-valuetext={format || unit ? text : undefined}
         min={min}
         max={max}
-        step={1}
+        step={step}
         value={value}
         onChange={(e) => onChange(Number(e.currentTarget.value))}
         style={{ '--ezm-fill': `${fill}%` } as CSSProperties}

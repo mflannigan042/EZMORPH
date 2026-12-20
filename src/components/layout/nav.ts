@@ -1,7 +1,7 @@
 import type { ToolId } from '../../features/editor/tools.ts';
 import type { IconName } from '../Icon.tsx';
 
-export type NavId = 'home' | 'projects' | 'settings' | 'batch' | 'collage' | ToolId;
+export type NavId = 'home' | 'projects' | 'settings' | 'batch' | 'collage' | 'video' | ToolId;
 
 export const TOOLS: { id: ToolId; label: string; icon: IconName; group: 'tools' | 'style' }[] = [
   { id: 'resize', label: 'Resize & crop', icon: 'resize', group: 'tools' },
@@ -20,6 +20,7 @@ const PAGES: Partial<Record<NavId, string>> = {
   settings: '/settings',
   batch: '/batch',
   collage: '/collage',
+  video: '/video',
 };
 
 export function routeFor(id: NavId, project?: string | null): { pathname: string; params?: Record<string, string> } {
