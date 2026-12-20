@@ -1,40 +1,61 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { IconButton } from '@/components/IconButton';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { LegalLinks } from '@/components/legal';
-import { Button, Label, PreviewNote, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, Label, PreviewNote, Screen } from '@/components/ui';
+import { priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { getAiUsage, type AiUsage } from '@/features/ai';
+import { EXPORT_FORMATS, FORMAT_ORDER, type ExportFormat } from '@/features/editor/exportFormat';
+import {
+  countLocalProjects,
+  deleteLocalData,
+  readDefaultFormat,
+  writeDefaultFormat,
+} from '@/features/settings/localData';
+import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics';
 import { billing, type Entitlement } from '@/lib/billing';
+import { manageNote } from '@/lib/billing/copy';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
-const PLAN_NAMES = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' } as const;
+const IS_WEB = Platform.OS === 'web';
 
 function day(ms: number): string {
   return new Date(ms).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 /** One line that explains what happens next with the user's plan. */
-function planDetail(e: Entitlement): string {
-  if (!e.pro) return 'No active plan';
-  if (e.plan === 'lifetime') return 'Paid once. No renewals or subscription.';
+function planDetail(e: Entitlement, tierName: string): string {
+  if (!e.pro) return 'Core editing and batch resize. A paid plan adds the AI tools.';
   if (e.status === 'preview') return 'Preview unlock (not charged)';
-  if (e.status === 'past_due') return 'Your last payment didn’t go through. Update your card to keep Pro.';
-  if (e.endsAt) return `Canceled. Pro stays on until ${day(e.endsAt)}.`;
-  if (e.trialEndsAt) return `Free trial ends ${day(e.trialEndsAt)}, then renews automatically.`;
+  if (e.status === 'past_due') return `Your last payment didn’t go through. Update your card to keep ${tierName}.`;
+  if (e.endsAt) return `Canceled. ${tierName} stays on until ${day(e.endsAt)}.`;
   if (e.renewsAt) return `Renews ${day(e.renewsAt)}`;
   return 'Active';
 }
 
 export default function Settings() {
-  const { user, isPro, entitlement, manageSubscription, signOut } = useSession();
+  const { user, isPaid, tier, entitlement, manageSubscription, restorePurchases, signOut } = useSession();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usage, setUsage] = useState<AiUsage | null>(null);
+  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreNote, setRestoreNote] = useState<{ text: string; error: boolean } | null>(null);
+  // null = still counting. `confirmClear` shows the Delete / Keep step; `cleared` the result.
+  const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const owner = user?.id ?? null;
+  const analyticsConsent = useAnalyticsConsent();
 
   useEffect(() => {
     getAiUsage()
@@ -42,12 +63,75 @@ export default function Settings() {
       .catch(() => setUsage(null));
   }, []);
 
+  useEffect(() => {
+    if (!owner) return;
+    countLocalProjects(owner)
+      .then(setProjectCount)
+      .catch(() => setProjectCount(null));
+  }, [owner]);
+
+  const chooseFormat = (next: ExportFormat) => {
+    setFormat(next);
+    writeDefaultFormat(next);
+  };
+
+  const restore = async () => {
+    setRestoreNote(null);
+    if (isOffline()) {
+      setRestoreNote({ text: offlineMessage('restore'), error: true });
+      return;
+    }
+    setRestoring(true);
+    try {
+      const result = await restorePurchases();
+      setRestoreNote(
+        result === 'restored'
+          ? { text: 'Your purchase is active on this account.', error: false }
+          : {
+              text: 'No purchase found on this account. If you paid with another account, sign out and sign in with that one.',
+              error: false,
+            },
+      );
+    } catch (err) {
+      reportError(err, 'billing', { step: 'restore' });
+      setRestoreNote({ text: 'Couldn’t check your purchases. Check your connection and try again.', error: true });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const clearLocal = async () => {
+    if (!owner) return;
+    setClearError(null);
+    setClearing(true);
+    try {
+      const removed = await deleteLocalData(owner);
+      setFormat(readDefaultFormat());
+      setProjectCount(0);
+      setConfirmClear(false);
+      setCleared(
+        removed === 0
+          ? 'Nothing was saved on this device. Preferences are back to their defaults.'
+          : `Deleted ${removed} saved ${removed === 1 ? 'project' : 'projects'} from this device. Preferences are back to their defaults.`,
+      );
+    } catch {
+      setClearError('Couldn’t delete everything. Please try again.');
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const manage = async () => {
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('manage'));
+      return;
+    }
     setOpening(true);
     try {
       await manageSubscription();
-    } catch {
+    } catch (err) {
+      reportError(err, 'billing', { step: 'manage' });
       setError('Couldn’t open subscription settings. Please try again.');
       setOpening(false);
     }
@@ -71,13 +155,16 @@ export default function Settings() {
 
         <View style={styles.card}>
           <Label>Plan</Label>
-          <Text style={styles.value}>
-            {isPro ? `EZMorph Pro${entitlement.plan ? ` · ${PLAN_NAMES[entitlement.plan]}` : ''}` : 'No plan'}
-          </Text>
-          <Text style={styles.sub}>{planDetail(entitlement)}</Text>
-          {usage ? <Text style={styles.sub}>AI edits this month: {usage.used} of {usage.limit}</Text> : null}
+          <Text style={styles.value}>{isPaid ? `${tier.name} · ${priceOf(tier.id)} a month` : 'Free'}</Text>
+          <Text style={styles.sub}>{planDetail(entitlement, tier.name)}</Text>
+          {isPaid && usage ? (
+            <Text style={styles.sub}>
+              AI edits this month: {usage.used} of {usage.limit}. Up to {usage.concurrent} at the same time.
+            </Text>
+          ) : null}
         </View>
 
+        {!isPaid && <Button label="See paid plans" variant="secondary" onPress={() => router.push('/paywall')} />}
         {billing.canManage(entitlement) && (
           <Button
             label={opening ? 'Opening…' : 'Manage subscription'}
@@ -86,13 +173,99 @@ export default function Settings() {
             disabled={opening}
           />
         )}
-        {error && <Text style={styles.error}>{error}</Text>}
+        {manageNote(entitlement, IS_WEB ? 'web' : 'android') && (
+          <Text style={styles.sub}>{manageNote(entitlement, IS_WEB ? 'web' : 'android')}</Text>
+        )}
+        {error && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+
+        {!IS_WEB && (
+          <View>
+            <Button
+              label={restoring ? 'Checking…' : 'Restore purchases'}
+              variant="secondary"
+              onPress={restore}
+              disabled={restoring}
+            />
+            {restoreNote && (
+              <Text style={[styles.note, restoreNote.error && { color: Colors.danger }]} accessibilityRole="alert">
+                {restoreNote.text}
+              </Text>
+            )}
+          </View>
+        )}
+
+        <View style={styles.card}>
+          <Label>Default export format</Label>
+          <ChipRow>
+            {FORMAT_ORDER.map((f) => (
+              <Chip key={f} label={EXPORT_FORMATS[f].label} selected={format === f} onPress={() => chooseFormat(f)} />
+            ))}
+          </ChipRow>
+          <Text style={styles.sub}>
+            New edits start with this format. You can still change it for any export in Compress.
+          </Text>
+        </View>
+
+        {analyticsAvailable && (
+          <View style={styles.card}>
+            <Label>Usage statistics</Label>
+            <ChipRow>
+              <Chip label="Allow" selected={analyticsConsent === 'granted'} onPress={() => setAnalyticsConsent('granted')} />
+              <Chip label="Don’t allow" selected={analyticsConsent === 'denied'} onPress={() => setAnalyticsConsent('denied')} />
+            </ChipRow>
+            <Text style={styles.sub}>
+              Anonymous counts of which tools get used, like how many exports finish. Never your photos, and never tied to your
+              account. Crash reports are separate and always on; they hold no photos or personal details.
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.card}>
+          <Label>Data on this device</Label>
+          <Text style={styles.sub}>
+            Saved projects and their original photos stay on this device and are never uploaded.
+            {projectCount === null ? '' : ` You have ${projectCount} saved ${projectCount === 1 ? 'project' : 'projects'}.`}
+          </Text>
+          {confirmClear ? (
+            <View style={styles.confirm}>
+              <Text style={styles.sub}>
+                This removes every saved project and original photo and resets your preferences on this device. Photos
+                you already exported stay where you saved them. Your account and plan aren’t affected. This can’t be
+                undone.
+              </Text>
+              <View style={styles.confirmRow}>
+                <Button label={clearing ? 'Deleting…' : 'Delete'} variant="secondary" onPress={clearLocal} disabled={clearing} />
+                <Button label="Keep" variant="ghost" onPress={() => setConfirmClear(false)} disabled={clearing} />
+              </View>
+              {clearError && (
+                <Text style={styles.error} accessibilityRole="alert">
+                  {clearError}
+                </Text>
+              )}
+            </View>
+          ) : (
+            <Button
+              label="Delete local data"
+              variant="ghost"
+              onPress={() => {
+                setCleared(null);
+                setConfirmClear(true);
+              }}
+              disabled={!owner}
+            />
+          )}
+          {cleared && !confirmClear && <Text style={styles.sub}>{cleared}</Text>}
+        </View>
 
         <Button label="Sign out" variant="secondary" onPress={signOut} />
         <Button label="Delete account" variant="ghost" onPress={() => router.push('/delete-account')} />
         <LegalLinks />
         {billing.isPreview ? (
-          <PreviewNote>Preview build: plans on phones connect to the store once the store accounts exist.</PreviewNote>
+          <PreviewNote>Preview build: no RevenueCat key is set, so plans are simulated here and never charged.</PreviewNote>
         ) : null}
       </Screen>
     </AppFrame>
@@ -113,4 +286,7 @@ const styles = StyleSheet.create({
   value: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   sub: { color: Colors.muted, fontSize: 13, marginTop: 4 },
   error: { ...Type.small, color: Colors.danger },
+  note: { ...Type.small, color: Colors.muted, textAlign: 'center', marginTop: Spacing.sm },
+  confirm: { gap: Spacing.sm, marginTop: Spacing.sm },
+  confirmRow: { flexDirection: 'row', gap: Spacing.sm },
 });

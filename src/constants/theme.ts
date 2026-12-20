@@ -22,6 +22,9 @@ export const Colors = {
   emberStart: '#F5B05A', // primary action gradient, light end
   emberEnd: '#E0763A', // primary action gradient, deep end
   scrim: 'rgba(12,19,24,0.72)', // dim layer behind floating controls
+  edge: '#62767F', // borders of inputs and other controls that need 3:1 against the panel (WCAG 1.4.11)
+  selected: '#2A2A22', // background of a selected chip
+  planSelected: '#1F2420', // background of the selected plan on the paywall
 } as const;
 
 /** Window widths that choose the layout. Desktop shell is web only. */

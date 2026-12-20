@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { crc32, makeZip, makeZipParts } from './zip.ts';
+import { crc32, dosStamp, makeZip, makeZipParts } from './zip.ts';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -153,4 +153,10 @@ test('Each file is produced only when its turn comes, once, so they are never al
   assert.deepEqual(calls, ['one', 'two']);
   Array.from(parts);
   assert.deepEqual(calls, ['one', 'two', 'three']);
+});
+
+test('The DOS date and time pack year, month, day and 2-second steps', () => {
+  const { date, time } = dosStamp(new Date(2026, 11, 19, 13, 45, 31));
+  assert.equal(date, ((2026 - 1980) << 9) | (12 << 5) | 19);
+  assert.equal(time, (13 << 11) | (45 << 5) | 15);
 });

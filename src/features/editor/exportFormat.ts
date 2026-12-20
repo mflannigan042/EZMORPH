@@ -15,3 +15,13 @@ export const FORMAT_ORDER: readonly ExportFormat[] = ['jpg', 'webp', 'png'];
 
 export const DEFAULT_QUALITY = 92;
 export const MIN_QUALITY = 40;
+
+/** JPG has no transparency; PNG and WebP keep it. */
+export const keepsTransparency = (format: ExportFormat): boolean => format !== 'jpg';
+
+/**
+ * True when the picture has a transparent background and the chosen format can't hold it. The export
+ * then fills the background with white, because Skia would otherwise turn clear pixels black in a JPG.
+ */
+export const needsWhiteFill = (background: string, format: ExportFormat): boolean =>
+  background === 'transparent' && !keepsTransparency(format);

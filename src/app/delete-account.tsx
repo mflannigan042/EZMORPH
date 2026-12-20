@@ -4,11 +4,14 @@ import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-nat
 
 import { IconButton } from '@/components/IconButton';
 import { LegalLinks } from '@/components/legal';
+import { PageHead } from '@/components/PageHead';
 import { Button, Screen, Wordmark } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { deleteAllProjects } from '@/features/projects/store';
 import { AccountError, deleteAccount } from '@/lib/account';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
 const CONFIRM_WORD = 'DELETE';
@@ -30,6 +33,10 @@ export default function DeleteAccount() {
 
   const onDelete = async () => {
     setError(null);
+    if (isOffline()) {
+      setError(offlineMessage('account'));
+      return;
+    }
     setBusy(true);
     const uid = user?.id;
     try {
@@ -38,6 +45,7 @@ export default function DeleteAccount() {
       if (uid) await deleteAllProjects(uid).catch(() => {});
       setDeleted(true);
     } catch (err) {
+      if (!(err instanceof AccountError)) reportError(err, 'auth', { step: 'delete-account' });
       setError(err instanceof AccountError ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
@@ -47,6 +55,7 @@ export default function DeleteAccount() {
   if (deleted) {
     return (
       <Screen style={styles.wrap}>
+        <PageHead path="/delete-account" />
         <Wordmark />
         <Text style={styles.title}>Your account is deleted</Text>
         <Text style={styles.body}>
@@ -59,10 +68,11 @@ export default function DeleteAccount() {
   }
 
   const webSubscription =
-    entitlement.source === 'stripe' && entitlement.pro && entitlement.plan !== 'lifetime' && !entitlement.endsAt;
+    entitlement.source === 'stripe' && entitlement.pro && !entitlement.endsAt;
 
   return (
     <Screen scroll style={styles.wrap}>
+      <PageHead path="/delete-account" />
       <View style={styles.top}>
         <Wordmark size={20} />
         <IconButton icon="close" label="Close" onPress={close} />
@@ -96,9 +106,6 @@ export default function DeleteAccount() {
             <Bullet>Your sign-in, plan and AI usage records are deleted.</Bullet>
             {webSubscription ? (
               <Bullet>Your website subscription is canceled right away, with no further charges.</Bullet>
-            ) : null}
-            {entitlement.plan === 'lifetime' ? (
-              <Bullet>Your Lifetime purchase stays with this account and is lost when it is deleted.</Bullet>
             ) : null}
             <Bullet>
               Subscriptions bought through the App Store or Google Play are not canceled by this. Cancel them in your
@@ -183,7 +190,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: Radius.tile,
     borderWidth: 1,
-    borderColor: Colors.line,
+    borderColor: Colors.muted,
     backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,

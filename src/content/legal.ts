@@ -1,4 +1,5 @@
 import { GOVERNING_STATE, OWNER_NAME, SUPPORT_EMAIL } from '@/constants/legal';
+import { TIERS, priceOf } from '@/constants/plans';
 
 /**
  * Text of the Terms of Service, Privacy Policy and Support pages.
@@ -29,21 +30,22 @@ export const TERMS: LegalBlock[] = [
     ],
   },
   {
-    heading: '2. EZMorph Pro, prices and free trial',
+    heading: '2. Plans and prices',
     paragraphs: [
-      'EZMorph requires a paid plan ("Pro"). Current US prices:',
+      'EZMorph has a Free plan and three paid plans. Free is $0 and includes core editing and batch resize. The paid plans add the AI tools. Current US prices, all billed monthly:',
     ],
     bullets: [
-      'Monthly: $9.99 per month. New subscribers get a 3-day free trial first.',
-      'Yearly: $80 per year.',
-      'Lifetime: $150, paid once.',
+      `Free: ${priceOf('free')}. Core editing and batch resize. No AI tools.`,
+      `Pro: ${priceOf('pro')} per month. The AI tools, ${TIERS.pro.aiEditsPerMonth} AI edits a month, and up to ${TIERS.pro.concurrentEdits} running at the same time.`,
+      `Ultimate: ${priceOf('ultimate')} per month. Everything in Pro, ${TIERS.ultimate.aiEditsPerMonth} AI edits a month, and up to ${TIERS.ultimate.concurrentEdits} at the same time.`,
+      `Max: ${priceOf('max')} per month. Everything in Ultimate, ${TIERS.max.aiEditsPerMonth} AI edits a month, and up to ${TIERS.max.concurrentEdits} at the same time.`,
     ],
   },
   {
     paragraphs: [
-      'Sales tax may be added where it applies. Monthly and Yearly plans renew automatically at the end of each billing period, at the price shown when you subscribed, until you cancel. If you start a free trial and don’t cancel before it ends, your Monthly plan starts and you are charged automatically. The free trial is offered once per customer.',
-      '"Lifetime" means access to Pro for as long as EZMorph offers the Service, not for any person’s lifetime. If we ever shut EZMorph down, we will give at least 30 days’ notice in the app.',
-      'We may change prices for future billing periods. We will tell you before a price change affects your renewal, and you can cancel before it takes effect.',
+      'There is no free trial. Sales tax may be added where it applies. Paid plans renew automatically every month, at the price shown when you subscribed, until you cancel. You are charged when you subscribe and on each renewal date.',
+      'To move between paid plans, use Manage subscription in Settings (website) or your Google Play subscription settings (Android). The store or payment processor works out any change in what you owe. If you cancel, you go back to Free when the period you paid for ends.',
+      'We may change what each plan includes, or its price, for future billing periods. We will tell you before a change affects your renewal, and you can cancel before it takes effect.',
     ],
   },
   {
@@ -51,14 +53,14 @@ export const TERMS: LegalBlock[] = [
     bullets: [
       'Website purchases are processed by Stripe through Link, which acts as the reseller (merchant of record) of your purchase. Cancel anytime in EZMorph under Settings, then Manage subscription. Your receipt also has a link for managing the purchase.',
       'iPhone purchases are made through Apple, and Android purchases through Google Play. Cancel in your Apple ID or Google Play subscription settings.',
-      'When you cancel, Pro stays on until the end of the period you already paid for. Payments are non-refundable except where the law requires otherwise or as the store or reseller that processed your payment allows under its own refund policy. To ask about a refund for a website purchase, email us or use the link on your receipt. Refunds for App Store and Google Play purchases are handled by Apple and Google.',
+      'When you cancel, your plan stays on until the end of the period you already paid for, then your account moves to Free. Payments are non-refundable except where the law requires otherwise or as the store or reseller that processed your payment allows under its own refund policy. To ask about a refund for a website purchase, email us or use the link on your receipt. Refunds for App Store and Google Play purchases are handled by Apple and Google.',
       'Deleting your EZMorph account cancels website subscriptions. It does not cancel App Store or Google Play subscriptions; cancel those in your store settings.',
     ],
   },
   {
     heading: '4. AI edits',
     paragraphs: [
-      'Pro includes a monthly allowance of AI edits (such as AI Expand, background swap, object removal and enlarging a photo): 60 per month on Monthly and Yearly, 30 per month on Lifetime, and 5 during the free trial. Unused edits don’t carry over. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.',
+      `The AI tools (such as AI Expand, background removal, background swap, object removal and enlarging a photo) are part of the paid plans and are not available on Free. Each paid plan has a monthly allowance of AI edits (${TIERS.pro.aiEditsPerMonth} on Pro, ${TIERS.ultimate.aiEditsPerMonth} on Ultimate, ${TIERS.max.aiEditsPerMonth} on Max) and a limit on how many can run at the same moment (${TIERS.pro.concurrentEdits}, ${TIERS.ultimate.concurrentEdits} and ${TIERS.max.concurrentEdits}). Unused edits don’t carry over, and an edit that fails isn’t counted. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.`,
     ],
   },
   {
@@ -132,6 +134,8 @@ export const PRIVACY: LegalBlock[] = [
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',
+      'Crash and error reports: when the app hits an error, it sends the error details, the app version, your device or browser type and a random account ID to our error-reporting provider, so we can fix the problem. A report never includes your photos, email address or phone number.',
+      'Usage statistics, only if you allow them: anonymous counts of actions, such as an export finishing or an AI edit succeeding, with the tool, the size preset, the file format, the app version and your platform. They use a random ID that is not linked to your account, and never include photos, names or contact details. We turn off location lookup from your IP address. You can allow or stop them anytime in Settings; if you say no, nothing is sent.',
       'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse.',
     ],
   },
@@ -145,8 +149,9 @@ export const PRIVACY: LegalBlock[] = [
     heading: 'How we use information',
     bullets: [
       'to create and secure your account and let you sign in;',
-      'to provide Pro, process purchases and trials, and apply your AI edit allowance;',
+      'to provide your plan, process purchases, and apply your AI edit allowance and limits;',
       'to answer your support requests;',
+      'to find and fix errors, and, only if you allow it, to understand which features get used;',
       'to prevent fraud and abuse, and to meet legal and tax obligations.',
     ],
   },
@@ -159,6 +164,8 @@ export const PRIVACY: LegalBlock[] = [
       'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits.',
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
+      'Sentry (Functional Software, Inc.): crash and error reports.',
+      'PostHog (its EU cloud, in Germany): usage statistics, only if you allow them.',
     ],
   },
   {
@@ -169,7 +176,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'How long we keep it',
     paragraphs: [
-      'We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
+      'We keep crash reports and usage statistics only as long as we need them to fix problems and see how the app is used; they hold no account details beyond a random ID. We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
     ],
   },
   {
@@ -215,16 +222,22 @@ export const SUPPORT: LegalBlock[] = [
       'iPhone: Settings app, tap your name, then Subscriptions, then EZMorph.',
       'Android: Google Play Store, tap your profile, then Payments & subscriptions, then Subscriptions.',
     ],
-    paragraphs: ['Pro stays on until the end of the period you paid for.'],
+    paragraphs: ['Your plan stays on until the end of the period you paid for, then your account moves to Free.'],
   },
   {
-    heading: 'How does the free trial work?',
+    heading: 'What is on each plan?',
     paragraphs: [
-      'New Monthly subscribers get 3 days free. If you cancel before the trial ends, you aren’t charged. Otherwise the $9.99 Monthly plan starts automatically.',
+      `Free (${priceOf('free')}): core editing and batch resize. Pro (${priceOf('pro')} a month): the AI tools, ${TIERS.pro.aiEditsPerMonth} AI edits a month, ${TIERS.pro.concurrentEdits} at a time. Ultimate (${priceOf('ultimate')}): ${TIERS.ultimate.aiEditsPerMonth} AI edits a month, ${TIERS.ultimate.concurrentEdits} at a time. Max (${priceOf('max')}): ${TIERS.max.aiEditsPerMonth} AI edits a month, ${TIERS.max.concurrentEdits} at a time. There is no free trial. In the app, open Settings, then See paid plans.`,
     ],
   },
   {
-    heading: 'I paid but Pro isn’t unlocked',
+    heading: 'How do I change my plan?',
+    paragraphs: [
+      'Website: Settings, then Manage subscription. Android: your Google Play subscription settings. Changes follow the store’s or Stripe’s billing rules.',
+    ],
+  },
+  {
+    heading: 'I paid but my plan isn’t on',
     paragraphs: [
       'Make sure you’re signed in with the same account you paid with. On iPhone or Android, tap Restore purchases on the plans screen. On the website, reload the page; it can take a few seconds after checkout. Still stuck? Email us your account email and receipt.',
     ],

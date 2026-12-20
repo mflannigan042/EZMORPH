@@ -22,7 +22,7 @@ const SLIDES = [
   },
   {
     title: 'AI that fills the frame.',
-    body: 'AI Expand paints new scenery around your photo, swaps backgrounds and erases what you don’t want.',
+    body: 'AI Expand paints new scenery around your photo, removes or swaps backgrounds and erases what you don’t want.',
   },
 ];
 
@@ -148,7 +148,7 @@ export default function Onboarding() {
           <Text style={styles.body}>{slide.body}</Text>
         </View>
       </View>
-      <View style={styles.dots} accessible accessibilityRole="image" accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
+      <View style={styles.dots} accessible role="img" aria-label={`Step ${index + 1} of ${SLIDES.length}`}>
         {SLIDES.map((s, i) => (
           <View key={s.title} style={[styles.dot, i === index && styles.dotOn]} />
         ))}

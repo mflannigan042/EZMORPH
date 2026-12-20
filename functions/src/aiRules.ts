@@ -2,11 +2,8 @@
  * Rules for AI edits that need no Firebase or network, so they can be tested directly.
  */
 
-export type AiOp = 'expand' | 'background' | 'remove';
-export const AI_OPS: readonly AiOp[] = ['expand', 'background', 'remove'];
-
-/** Monthly AI edits per plan. A free trial gets the smallest allowance whatever the plan. */
-export const AI_LIMITS = { monthly: 60, yearly: 60, lifetime: 30, trial: 5 } as const;
+export type AiOp = 'expand' | 'background' | 'remove' | 'cutout';
+export const AI_OPS: readonly AiOp[] = ['expand', 'background', 'remove', 'cutout'];
 
 /** Aspect ratios the image model accepts. The app sends the closest one. */
 export const AI_ASPECTS = ['1:1', '4:5', '5:4', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'] as const;
@@ -16,35 +13,75 @@ export const MAX_PROMPT_CHARS = 200;
 export const MAX_IMAGE_CHARS = 7_000_000;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-export function monthlyLimit(plan: string | null | undefined, status: string | null | undefined): number {
-  if (status === 'trialing') return AI_LIMITS.trial;
-  if (plan === 'lifetime') return AI_LIMITS.lifetime;
-  return AI_LIMITS.monthly;
-}
-
 /** Usage resets on the first of each month, UTC. */
 export function monthKey(now: Date): string {
   return now.toISOString().slice(0, 7);
 }
 
+/** One running AI edit is remembered for this long. A function call is cut off at 120 seconds, so a slot never outlives it by much. */
+export const SLOT_TTL_MS = 150_000;
+
+/** What is stored in `aiUsage/{uid}`: this month's count, and the start times of edits that are running right now. */
 export type Usage = { month: string; used: number };
+export type UsageDoc = Partial<Usage> & { running?: unknown };
 
 /** Usage as of `month`: last month's count no longer applies. */
 export function usageFor(stored: Partial<Usage> | undefined, month: string): Usage {
   return stored?.month === month && typeof stored.used === 'number' ? { month, used: stored.used } : { month, used: 0 };
 }
 
-/** Takes one edit from the allowance, or says there is none left. */
-export function reserve(stored: Partial<Usage> | undefined, month: string, limit: number): { ok: boolean; usage: Usage } {
-  const current = usageFor(stored, month);
-  if (current.used >= limit) return { ok: false, usage: current };
-  return { ok: true, usage: { month, used: current.used + 1 } };
+/** Edits still running at `now`. An edit whose function died without cleaning up stops counting after SLOT_TTL_MS. */
+export function liveSlots(stored: UsageDoc | undefined, now: number): number[] {
+  const list = Array.isArray(stored?.running) ? (stored.running as unknown[]) : [];
+  return list.filter((t): t is number => typeof t === 'number' && now - t < SLOT_TTL_MS);
 }
 
-/** Gives back an edit that failed, but only if it was taken this month. */
-export function refund(stored: Partial<Usage> | undefined, month: string): Usage {
+export type TakeResult =
+  | { ok: true; usage: Usage; running: number[]; slot: number }
+  | { ok: false; reason: 'monthly' | 'concurrent'; usage: Usage };
+
+/**
+ * Starts one AI edit: needs a free place among the edits running at once, and one edit left in this
+ * month's allowance. Nothing is taken when either is missing.
+ */
+export function takeEdit(
+  stored: UsageDoc | undefined,
+  month: string,
+  now: number,
+  limits: { aiEditsPerMonth: number; concurrentEdits: number },
+): TakeResult {
+  const usage = usageFor(stored, month);
+  const running = liveSlots(stored, now);
+  if (running.length >= limits.concurrentEdits) return { ok: false, reason: 'concurrent', usage };
+  if (usage.used >= limits.aiEditsPerMonth) return { ok: false, reason: 'monthly', usage };
+  let slot = now;
+  while (running.includes(slot)) slot += 1; // two edits can start in the same millisecond
+  return { ok: true, usage: { month, used: usage.used + 1 }, running: [...running, slot], slot };
+}
+
+/**
+ * Ends an edit: frees its place, and when it failed also gives its edit back (only if it was taken this month,
+ * so an edit that straddles midnight on the 1st can't push the new month below zero).
+ */
+export function settleEdit(
+  stored: UsageDoc | undefined,
+  month: string,
+  now: number,
+  slot: number,
+  failed: boolean,
+): { usage: Usage; running: number[] } {
   const current = usageFor(stored, month);
-  return { month, used: Math.max(0, current.used - 1) };
+  const running = liveSlots(stored, now).filter((t) => t !== slot);
+  return { usage: failed ? { month, used: Math.max(0, current.used - 1) } : current, running };
+}
+
+/** The sentence shown when the edit can't start. */
+export function refusalMessage(reason: 'monthly' | 'concurrent', limits: { aiEditsPerMonth: number; concurrentEdits: number }): string {
+  if (reason === 'concurrent') {
+    const n = limits.concurrentEdits;
+    return `Your plan runs ${n} AI edit${n === 1 ? '' : 's'} at a time. Wait for one to finish, or upgrade to run more at once.`;
+  }
+  return `You’ve used all ${limits.aiEditsPerMonth} AI edits for this month. They reset on the 1st.`;
 }
 
 export function buildPrompt(op: AiOp, text: string): string {
@@ -55,6 +92,8 @@ export function buildPrompt(op: AiOp, text: string): string {
       return `Extend this photo outward so it fills the whole frame. Keep the original photo exactly as it is and continue the scene naturally past its edges, matching the lighting, perspective and detail. ${tail}`;
     case 'background':
       return `Change only the background of this photo to: ${clean}. Keep the people and objects in the foreground exactly as they are, with clean edges, the same pose, lighting and colors. ${tail}`;
+    case 'cutout':
+      return `Remove the entire background of this photo and replace it with a single flat, solid, pure bright green (#00FF00) color that fills the whole frame, edge to edge. Keep the main subject (the people, animals or objects in the foreground) exactly as it is, with sharp clean edges, natural fine detail such as hair, and no green tint, glow or shadow on the subject. The green must be perfectly uniform with no gradient, texture, floor shadow or reflection. ${tail}`;
     case 'remove':
       return `Remove ${clean} from this photo and fill the space so it looks natural and matches the surroundings. Change nothing else. ${tail}`;
   }

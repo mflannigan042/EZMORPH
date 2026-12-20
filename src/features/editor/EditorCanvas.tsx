@@ -31,7 +31,7 @@ import {
   type SkTypefaceFontProvider,
   type Transforms3d,
 } from '@shopify/react-native-skia';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
@@ -40,7 +40,8 @@ import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { concat } from '@/features/editor/looks';
 
-export type Background = 'blur' | 'color' | 'gradient';
+/** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
+export type Background = 'blur' | 'color' | 'gradient' | 'transparent';
 export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -59,6 +60,8 @@ export type EditState = {
   matrix: number[]; // color matrix from the look + adjustments
   vignette: number; // 0..100
   sharpen: number; // 0..100
+  clarity: number; // -100..100: local contrast in the mid-tones (negative softens)
+  grain: number; // 0..100: film grain
   layers: Layer[]; // text and stickers, bottom to top
   rotation: Rotation; // clockwise
   flipH: boolean;
@@ -73,8 +76,8 @@ type Oriented = {
   /** Size of the rotated, cropped photo, in source pixels. */
   w: number;
   h: number;
-  /** Draws the source image so the oriented crop lands at (x, y) scaled by s. */
-  transform: (x: number, y: number, s: number) => Transforms3d;
+  /** Draws the source image so the oriented crop lands at (x, y), scaled by sx across and sy down. */
+  transform: (x: number, y: number, sx: number, sy?: number) => Transforms3d;
 };
 
 /**
@@ -107,10 +110,11 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   return {
     w: cw,
     h: ch,
-    transform: (x, y, s) => [
+    transform: (x, y, sx, sy = sx) => [
       { translateX: x },
       { translateY: y },
-      { scale: s },
+      { scaleX: sx },
+      { scaleY: sy },
       { translateX: -cx },
       { translateY: -cy },
       ...flip,
@@ -152,7 +156,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    const { s, dw, dh, dx, dy } = fitLayout({
+    const { s, sx, sy, dw, dh, dx, dy } = fitLayout({
       ow: o.w,
       oh: o.h,
       width,
@@ -178,11 +182,13 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
           </RoundedRect>
         ) : null}
         <Group clip={rrect(rect(bx, by, bw, bh), r, r)}>
-          <Group transform={o.transform(dx, dy, s)}>
-            {state.sharpen > 0 ? (
-              // Sharpen radius is set in output pixels, so preview and export are the same picture.
+          <Group transform={o.transform(dx, dy, sx, sy)}>
+            {state.sharpen > 0 || state.clarity !== 0 ? (
+              // Detail radii are set in output pixels, so preview and export are the same picture.
               <Rect x={0} y={0} width={iw} height={ih}>
-                <Shader source={sharpenEffect()} uniforms={{ amount: state.sharpen / 50, r: short / 720 / s }}>
+                <Shader
+                  source={detailEffect()}
+                  uniforms={{ amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s }}>
                   <ImageShader image={image} x={0} y={0} width={iw} height={ih} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
                 </Shader>
                 <ColorMatrix matrix={state.matrix} />
@@ -201,6 +207,11 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
                 colors={['rgba(0,0,0,0)', `rgba(0,0,0,${(state.vignette / 100) * 0.8})`]}
                 positions={[0.35, 1]}
               />
+            </Rect>
+          ) : null}
+          {state.grain > 0 ? (
+            <Rect x={bx} y={by} width={bw} height={bh}>
+              <Shader source={grainEffect()} uniforms={{ amount: state.grain / 100, cell: Math.max(short / 600, 0.5) }} />
             </Rect>
           ) : null}
         </Group>
@@ -225,20 +236,25 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
 
   return (
     <Group>
-      {backdrop ? (
-        backdrop
-      ) : state.background === 'gradient' ? (
-        <Rect x={0} y={0} width={width} height={height}>
-          <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
-        </Rect>
-      ) : (
-        <Fill color={state.color} />
-      )}
+      {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
       {photo}
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
     </Group>
   );
+}
+
+/** Colour, gradient or nothing (transparent) behind the photo, for every background except blur. */
+function FlatBackground({ state, width, height }: { state: EditState; width: number; height: number }) {
+  if (state.background === 'transparent') return null;
+  if (state.background === 'gradient') {
+    return (
+      <Rect x={0} y={0} width={width} height={height}>
+        <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
+      </Rect>
+    );
+  }
+  return <Fill color={state.color} />;
 }
 
 /** The chosen border style, drawn over the border band (see frames.ts). */
@@ -269,24 +285,62 @@ function FrameArt(props: { style: string; color: string; width: number; height: 
 
 const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
-const SHARPEN_SKSL = `
+/**
+ * Sharpen (a tight unsharp mask) and Clarity (the same idea over a wider ring, weighted toward the
+ * mid-tones so highlights and shadows don't clip). A negative clarity softens.
+ */
+const DETAIL_SKSL = `
 uniform shader image;
 uniform float amount;
 uniform float r;
+uniform float clarity;
+uniform float cr;
 half4 main(float2 p) {
   half4 c = image.eval(p);
-  half4 n = image.eval(p + float2(r, 0)) + image.eval(p - float2(r, 0))
-          + image.eval(p + float2(0, r)) + image.eval(p - float2(0, r));
-  half3 rgb = c.rgb + half(amount) * (c.rgb - n.rgb * 0.25);
+  half3 rgb = c.rgb;
+  if (amount > 0.0) {
+    half4 n = image.eval(p + float2(r, 0)) + image.eval(p - float2(r, 0))
+            + image.eval(p + float2(0, r)) + image.eval(p - float2(0, r));
+    rgb = rgb + half(amount) * (c.rgb - n.rgb * 0.25);
+  }
+  if (clarity != 0.0) {
+    float d = cr * 0.7071;
+    half3 b = (image.eval(p + float2(cr, 0)).rgb + image.eval(p - float2(cr, 0)).rgb
+             + image.eval(p + float2(0, cr)).rgb + image.eval(p - float2(0, cr)).rgb
+             + image.eval(p + float2(d, d)).rgb + image.eval(p + float2(-d, d)).rgb
+             + image.eval(p + float2(d, -d)).rgb + image.eval(p + float2(-d, -d)).rgb) * 0.125;
+    half lum = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
+    half mid = 1.0 - abs(2.0 * lum - 1.0);
+    rgb = rgb + half(clarity) * mid * (c.rgb - b);
+  }
   return half4(clamp(rgb, 0, c.a), c.a);
 }`;
 
-let sharpen: SkRuntimeEffect | null = null;
+/** Film grain: light and dark specks of one cell each, as an overlay with its own alpha (premultiplied). */
+const GRAIN_SKSL = `
+uniform float amount;
+uniform float cell;
+half4 main(float2 p) {
+  float2 q = floor(p / cell);
+  float n = fract(sin(dot(q, float2(12.9898, 78.233))) * 43758.5453);
+  float v = n - 0.5;
+  half a = half(abs(v) * 2.0 * amount * 0.5);
+  half g = v > 0.0 ? 1.0 : 0.0;
+  return half4(g * a, g * a, g * a, a);
+}`;
+
+let detail: SkRuntimeEffect | null = null;
+let grain: SkRuntimeEffect | null = null;
 /** Built on first use: on web, CanvasKit is not loaded when this module is imported. */
-function sharpenEffect(): SkRuntimeEffect {
-  sharpen ??= Skia.RuntimeEffect.Make(SHARPEN_SKSL);
-  if (!sharpen) throw new Error('Sharpen shader failed to compile');
-  return sharpen;
+function detailEffect(): SkRuntimeEffect {
+  detail ??= Skia.RuntimeEffect.Make(DETAIL_SKSL);
+  if (!detail) throw new Error('Detail shader failed to compile');
+  return detail;
+}
+function grainEffect(): SkRuntimeEffect {
+  grain ??= Skia.RuntimeEffect.Make(GRAIN_SKSL);
+  if (!grain) throw new Error('Grain shader failed to compile');
+  return grain;
 }
 
 /** A layer laid out at one output size: where it sits and how big its box is. */
@@ -456,6 +510,24 @@ export function SlideScene({ index, ...props }: SceneProps & { index: number }) 
   );
 }
 
+/** Grey squares on white, so a transparent background is visible in the preview. Never part of an export. */
+function Checkerboard({ width, height }: { width: number; height: number }) {
+  const dark = useMemo(() => {
+    const cell = 10;
+    let d = '';
+    for (let row = 0; row * cell < height; row++) {
+      for (let col = row % 2; col * cell < width; col += 2) d += `M${col * cell} ${row * cell}h${cell}v${cell}h${-cell}Z`;
+    }
+    return Skia.Path.MakeFromSVGString(d || 'M0 0');
+  }, [width, height]);
+  return (
+    <Group>
+      <Rect x={0} y={0} width={width} height={height} color="#FFFFFF" />
+      {dark ? <Path path={dark} color="#D4D8DB" /> : null}
+    </Group>
+  );
+}
+
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
 export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const { selected, ...scene } = props;
@@ -463,6 +535,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
+      {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>

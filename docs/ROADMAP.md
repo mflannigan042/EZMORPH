@@ -15,6 +15,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] Export checks and copy (FR-8, FR-9): a test for EXIF orientation and metadata stripping, the PRD no longer promises shrinking, and a Copy button on web. Built 18 December, driven in Chrome; not yet tried on a phone, Safari or Firefox
 - [x] "100 KB" means 102,400 bytes (a KB is 1,024 bytes; "1 MB" is 1,024 KB). Label, limit and a note in the file-size row agree, with unit tests
 - [x] Photo import (FR-1): drag and drop, paste, file dialog, HEIC on web, Camera button, Android share-in, 100 MP limit and 40 MP warning, "couldn't be opened" message. Web driven in Chrome; camera and share-in untested (need a phone and a new development build)
+- [x] Fit, size picker and export gaps (FR-4, FR-2, FR-8): Stretch fit, Transparent background (PNG and WebP keep alpha, JPG fills white), a Snapchat tab, a safe-zone note field and a compared-on line on each size, a final-size summary with Check file size, Cancel on export, specific export errors, and onboarding copy that counts the looks. Built 18 December, web driven in Chrome; not tested on a phone, Safari or Firefox.
 - [x] Reset all edits with a confirm (FR-10) and a Recent exports row on Projects with Edit again (FR-11). Web driven in Chrome; not tested on a phone
 - [x] Redesign (19 December, branch `feat/redesign-batch-collage`): one dark theme, phone dock and desktop rail shells, Home, Resize and crop, Compress and Upscale as their own tools with Original size and a before/after slider, Batch (up to 50 photos, ZIP) and Collage (2 to 9 photos, 25 or more layouts). Driven in Chrome on the web; not tried on a phone
 - [ ] Try the redesign on a real Android phone (dock, gestures, Compress estimate time, Batch memory, Collage drag and pinch, native gradient button)
@@ -24,8 +25,16 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Add `public/index.html` with the dark background so first paint is not white; add a skip-to-content link
 - [ ] Upscale and Compress opened from Resize still show the old preset in the size line while the cards show the photo's own size; make them agree
 - [ ] My images: name project cards by file name or date, not only the preset
-- [ ] Compare each of the 39 newer sizes with its platform help page, then mark it `checked` with the date
-- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database
+- [ ] Compare the remaining 317 sizes with their platform help pages, then mark each `checked` with the date (31 of 348 done by 19 December; the list of what was not found on an official page is in `docs/GAPS.md` and `docs/FORMATS.md`)
+- [x] Instasize parity pass (19 December): size library with search, 189 filters and 12 styles, exposure/clarity/grain, 15 crop ratios, AI background removal, Batch, Collage (see `docs/FEATURES.md`). Web driven in Chrome; phones and a real Gemini key not tried
+- [ ] Compare the new library sizes with their platform help pages and mark each `checked` with the date (none of the roughly 290 added on 19 December is checked)
+- [ ] Test AI background removal with the real key on hair, fur, glass and a green subject; adjust the prompt or the key thresholds in `src/features/ai/chromaKey.ts` if the edges are poor
+- [x] Video resizing on the web (19 December, `/video`). Driven in Chrome
+- [x] Video resizing on Android (19 December): native module written and compiled, NOT run on a phone
+- [ ] Owner: make a new Android development build (the video module is native code) and try `/video` on a real phone: pick, trim, each fit, a size limit, Stop, Save video, Share; try the web version in Safari and Firefox
+- [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database. Blaze is on and the functions deployed on 19 December 2026; the budget alert is not confirmed
+- [ ] Owner: set up the four-plan pricing (19 December 2026): Stripe prices `ezmorph_pro_monthly` / `ezmorph_ultimate_monthly` / `ezmorph_max_monthly` and Customer Portal plan switching ([web-payments.md](web-payments.md)); Play subscriptions and RevenueCat entitlements `pro` / `ultimate` / `max` ([android-billing.md](android-billing.md)); then redeploy the functions, which still run the old code
+- [ ] Test in-app plan changes on Android against Google Play (built, never run; see android-billing.md)
 - [ ] Owner: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `GEMINI_API_KEY`, then deploy functions and rules
 - [ ] Owner: make sure the `GEMINI_API_KEY` comes from a Google Cloud project with Cloud Billing on (the Privacy Policy says Google does not use AI photos to improve its products; that holds only for paid use)
 - [ ] Test one of each AI edit with the real key
@@ -36,13 +45,13 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Test web checkout end to end on the deployed site
 - [ ] Deploy the web app to `ezmorph.app`
 - [ ] Owner: Google Play developer account and RevenueCat account
-- [ ] Replace the Android billing stub with RevenueCat, writing `entitlements/{uid}`
+- [x] Replace the Android billing stub with RevenueCat, writing `entitlements/{uid}` (code done; Play products, RevenueCat project, keys, deploy and a phone test are owner steps in [android-billing.md](android-billing.md))
 - [ ] Android development build, then test sign-in, editor, export and projects on a real phone
 - [ ] Owner: lawyer review of Terms and Privacy (auto-renewal and cancellation rules, Stripe as seller of record, using a personal name instead of an LLC)
 - [ ] Owner: make sure `support@ezmorph.app` is a working mailbox
 - [ ] Owner: Stripe live mode (steps in [web-payments.md](web-payments.md))
 - [ ] Remove the "Preview build" and "Test mode" notes as each part goes live
-- [ ] Store listing: text, screenshots, data safety form
+- [ ] Store listing: text, screenshots. Data safety form: answers written in [play-data-safety.md](play-data-safety.md), owner enters them in Play Console
 - [ ] Work through [CHECKLIST.md](CHECKLIST.md)
 
 ## Release 2: iPhone

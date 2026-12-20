@@ -1,5 +1,7 @@
 # EZMorph PRD
 
+> **Pricing changed on 19 December 2026.** EZMorph now has a Free plan and three paid monthly plans (Pro $39.99, Ultimate $59, Max $259), with no trial, yearly or lifetime plan, and sign-in is required but a purchase is not. Anything below that still describes the paywall-first model, the 3-day trial, Yearly or Lifetime is historical; the Plans table in Part A wins.
+>
 > **This is the main PRD for EZMorph.** Part A is the record of decisions already made: goals, plans, flow, build status and requirements. Part B is the research from the 17 December 2026 teardown of Instasize. It was first written for a separate prototype called "Framewell" with a free core and no account. On 18 December 2026 Part B was rewritten to the paywall-first model (sign-in, then paywall with a 3-day trial, then editor; no free tier and no guest mode), so it now describes EZMorph. Statements labelled **Observed** are still facts about Instasize and were not changed. Where Part B disagrees with Part A or `CLAUDE.md`, they win. Two differences remain:
 >
 > | Part B says | EZMorph actually does |
@@ -27,22 +29,23 @@ Slogan: "Easy Editing. Extraordinary Results." US only, English.
 
 - Release 1: the web app and the Android app on Google Play, with the AI tools in it.
 - Release 2: the iPhone app and Sign in with Apple, once the Apple Developer account is paid for.
-- Every user is a paying or trialing user. There is no free tier and no guest mode.
+- Every user signs in. There is a Free plan and three paid plans; there is no guest mode.
 - Ordinary editing stays on the device.
 
 ### User flow
 
-Onboarding, sign-in, paywall, editor.
+Onboarding, sign-in, editor. The plans screen (`/paywall`) is optional.
 
 ### Plans
 
-| Plan | Price | Trial | AI edits a month |
-| --- | --- | --- | --- |
-| Monthly | $9.99 | 3 days | 60 |
-| Yearly | $80 | none | 60 |
-| Lifetime | $150 once | none | 30 |
+| Plan | Price | AI tools | AI edits a month | AI edits at once |
+| --- | --- | --- | --- | --- |
+| Free | $0 | no | 0 | 0 |
+| Pro | $39.99 a month | yes | 60 | 2 |
+| Ultimate | $59 a month | yes | 150 | 4 |
+| Max | $259 a month | yes | 500 | 8 |
 
-Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is given back. There is one entitlement, `pro`. The app checks the entitlement, never a product ID.
+**Changed 19 December 2026 (owner decision).** The earlier plans (Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150) and the paywall-first, no-free-tier model are gone. Free covers core editing and batch resize (plus Collage, and Video on the web); the paid plans add the AI tools, a larger monthly allowance and more AI edits running at once. There is no trial, yearly or lifetime plan. Edits reset on the 1st (UTC) and a failed edit is given back. There are three RevenueCat entitlements, `pro`, `ultimate` and `max` (the plan is the highest active one); in Firestore, `pro` is true for any paid plan and `plan` says which. The app checks the entitlement, never a product ID. The monthly allowances and the at-once limits are the defaults chosen with the owner and live in `src/constants/plans.ts` and `functions/src/plans.ts`. "AI image and video models" and "AI chat editing", which Instasize advertises on its paid plans, are **not built** and are not advertised.
 
 ### What's built and what's left
 
@@ -50,15 +53,17 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 
 | Story | State | Left for release 1 |
 | --- | --- | --- |
-| As a user I can size a photo for a platform without cropping (55 sizes in 12 tabs, and custom) | Built, driven in a web browser on 17 December (all 12 tabs, 56 entries with Custom) | Device test. None of the 39 newer sizes is marked `checked` against its platform's help page |
+| As a user I can size a photo for a platform without cropping (348 sizes in 89 destinations with search, and custom) | Built. The 55-size picker was driven in a web browser on 17 December; the 19 December library and search were driven in Chrome (search for "steam" and "1080x1350", the destinations from the brief) | Device test. Only 17 of the 55 older sizes are marked `checked`; none of the library sizes is, and the picker says "Not yet compared" |
 | As a user I can export a JPG under a file-size limit (100 KB, 200 KB, 500 KB, 1 MB; 1 KB = 1,024 bytes) | Built, unit-tested, driven in a web browser on 17 December (3840×2160 at 100 KB gave 102,082 bytes; an unreachable limit gave the "could not get under" message; 1024×1024 at 500 KB gave 413,801 bytes) | Device test. Decided: "100 KB" means 102,400 bytes (FR-10) |
 | As a user I can add borders, looks, adjustments, text and stickers, with undo | Built, tried on web | Device test |
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
 | As a user I can come back to a saved project | Built, tried on web | Device test |
 | As a user I can export or share a full-size JPG | Built | Device test |
-| As a user I can use AI Expand, background swap and object removal | Built, not tested with a live key | `GEMINI_API_KEY`, deploy, live test |
+| As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | `GEMINI_API_KEY`, deploy, live test |
+| As a user I can resize or convert up to 50 photos at once, and make a collage | Built 19 December, driven in Chrome | Device test |
+| As a user I can resize a video | Built 19 December (`/video`): web driven in Chrome; Android written and compiled but not run on a phone | Run on a real Android phone (new development build), Safari and Firefox check |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
-| As an Android user I can buy a plan | Stub that unlocks Pro without charging | RevenueCat and Google Play Billing |
+| As an Android user I can buy a plan | Built (RevenueCat, `revenuecatWebhook`), not run against Google Play | Play Console products, RevenueCat project, keys, deploy, test on a phone (`docs/android-billing.md`) |
 | As a user I can delete my account | Built | Deploy |
 | As a visitor I can read Terms, Privacy and Support | Built | Lawyer review |
 
@@ -79,7 +84,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 
 ### Non-goals
 
-- A free tier or guest mode.
+- A guest mode (use without signing in).
 - Markets outside the US, or other languages.
 - Ad trackers or selling data.
 - Anything in release 1 that needs an Apple Developer account.
@@ -91,7 +96,7 @@ Not set yet. Decide before launch (see Open questions).
 
 ### Open questions
 
-- What numbers would count as a good launch (trial starts, trial-to-paid, refunds)?
+- What numbers would count as a good launch (free-to-paid, plan mix, refunds)?
 - The brand board says "Create, Transform, Inspire" and "More than editing. A new way to create." The app uses "Easy Editing. Extraordinary Results." Is the board's wording for marketing, or out of date?
 - Is `gemini-nano-banana-3` the right image model name? Only a live AI edit will tell.
 
@@ -139,7 +144,7 @@ Evidence paths are relative to this folder (`docs/teardown/`). The downloaded In
 
 **Scale (Observed).** Site JSON-LD: rating 4.7, 326,833 ratings. Play listing: 1.09 million reviews, 50M+ downloads, "Everyone", data safety "no data shared with third parties".
 
-**What we are building (Decision).** An original app, EZMorph, for the same core job with a different promise: fit a photo to any feed without cropping it, with a price and trial terms shown before any payment, a store-managed trial, an easy cancel link and no pop-up that cannot be closed. Every user signs in and then starts the 3-day trial or buys a plan; there is no free tier. Editing, import and export run on the device; only AI edits send a photo to a server, and the app says so first. Ships as a web app and a Google Play app first; iOS follows when the Apple developer account is affordable. One code base.
+**What we are building (Decision).** An original app, EZMorph, for the same core job with a different promise: fit a photo to any feed without cropping it, with the price and the charge date shown before any payment, an easy cancel link and no pop-up that cannot be closed. Every user signs in and starts on the Free plan; the paid plans add the AI tools (changed 19 December 2026). Editing, import and export run on the device; only AI edits send a photo to a server, and the app says so first. Ships as a web app and a Google Play app first; iOS follows when the Apple developer account is affordable. One code base.
 
 Tone of our copy: plain, specific, no hype; written through the `human-writing` skill and the Humanizer pass before it ships.
 
@@ -147,20 +152,21 @@ Tone of our copy: plain, specific, no hype; written through the `human-writing` 
 
 **Plans (Decision, replaces the earlier $4.99 and $29.99 hypothesis).**
 
-| Plan | Price | Trial | AI edits a month |
-| --- | --- | --- | --- |
-| Monthly | $9.99 | 3 days | 60 |
-| Yearly | $80 | none | 60 |
-| Lifetime | $150 once | none | 30 |
+| Plan | Price | AI tools | AI edits a month | AI edits at once |
+| --- | --- | --- | --- | --- |
+| Free | $0 | no | 0 | 0 |
+| Pro | $39.99 a month | yes | 60 | 2 |
+| Ultimate | $59 a month | yes | 150 | 4 |
+| Max | $259 a month | yes | 500 | 8 |
 
-Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is given back. There is one entitlement, `pro`. The app checks the entitlement, never a product ID.
+**Changed 19 December 2026 (owner decision).** The earlier plans (Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150) and the paywall-first, no-free-tier model are gone. Free covers core editing and batch resize (plus Collage, and Video on the web); the paid plans add the AI tools, a larger monthly allowance and more AI edits running at once. There is no trial, yearly or lifetime plan. Edits reset on the 1st (UTC) and a failed edit is given back. There are three RevenueCat entitlements, `pro`, `ultimate` and `max` (the plan is the highest active one); in Firestore, `pro` is true for any paid plan and `plan` says which. The app checks the entitlement, never a product ID. The monthly allowances and the at-once limits are the defaults chosen with the owner and live in `src/constants/plans.ts` and `functions/src/plans.ts`. "AI image and video models" and "AI chat editing", which Instasize advertises on its paid plans, are **not built** and are not advertised.
 
 ---
 
 ## 3. Goals, non-goals, success measures
 
 **Goals.**
-1. A signed-in user goes from choosing a photo to a saved file at an exact platform size in under 30 seconds. A new user gets from first launch to the editor in under two minutes, with the price and trial terms shown before any payment.
+1. A signed-in user goes from choosing a photo to a saved file at an exact platform size in under 30 seconds. A new user gets from first launch to the editor in under two minutes, with the price and charge date shown before any payment.
 2. Remove every top complaint from the reviews (section 15) as a product promise.
 3. Keep the door open for search traffic ("resize image to X by Y", "compress to 100 KB"). The app is a single-page app behind sign-in, so those pages would be a separate static site. Not in release 1.
 4. A paid product that earns its price: everything in the editor is in every plan, billing is plain, and cancelling is easy, so reviews do not repeat Instasize's billing complaints (section 15).
@@ -168,25 +174,25 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 **Release goals (decided).**
 - Release 1: the web app and the Android app on Google Play, with the AI tools in it.
 - Release 2: the iPhone app and Sign in with Apple, once the Apple Developer account is paid for.
-- Every user is a paying or trialing user. There is no free tier and no guest mode.
+- Every user signs in. There is a Free plan and three paid plans; there is no guest mode.
 - Ordinary editing stays on the device.
 
-**Non-goals for release 1.** Video editing, collage layouts, a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
+**Non-goals for release 1.** Video editing beyond resize and trim (video resizing is built for the web only, see `docs/FEATURES.md`), a template marketplace, AI image generation from text, cloud sync, team features, a public search-traffic site.
 
 **Non-goals (decided).**
-- A free tier or guest mode.
+- A guest mode (use without signing in).
 - Markets outside the US, or other languages.
 - Ad trackers or selling data.
 - Anything in release 1 that needs an Apple Developer account.
 - Copying another app's names, screens, text or art.
 
-**Anti-goals (would be a failure even if it works).** A trial that charges before the user has been told the price and the date; a pop-up that has no close button; a hidden or hard-to-find cancel link; a feature that works for a while and is then locked; an upload of the user's photos without telling them.
+**Anti-goals (would be a failure even if it works).** A charge before the user has been told the price and the date; a pop-up that has no close button; a hidden or hard-to-find cancel link; a feature that works for a while and is then locked; an upload of the user's photos without telling them.
 
 **Success measures (targets to validate, not facts).**
 - Time to first export under 30 s median.
 - Export completion rate over 60% of sessions that open a photo.
 - Play rating at or above 4.5 after 200 ratings; no reviews saying "charged without warning".
-- Trial starts, trial-to-paid conversion, refunds, and the share of reviews that mention billing. Launch targets are not set yet (see section 18). Prices are decided; see Plans in section 2.
+- Free-to-paid conversion, plan mix, refunds, and the share of reviews that mention billing. Launch targets are not set yet (see section 18). Prices are decided; see Plans in section 2.
 
 **Observed analytics the original uses** (to know what they measure): PostHog events for tool uploads, app-modal show/dismiss/CTA, checkout starts, AI chat input (`368194` event table), referral source cookies. EZMorph has no analytics yet; if any are added they stay few, need consent and carry no photo data.
 
@@ -202,7 +208,7 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 **Journey A, first launch, web (EZMorph).**
 1. Open the app. First-run screens say what it does and what it costs.
 2. Sign in with Google, email or phone.
-3. The paywall shows the three plans and the trial terms, including the date of the first charge, before payment (Stripe checkout on web, the store's sheet on Android).
+3. The plans screen (from Settings or the AI tab) shows the three paid plans and the date of the first charge before payment (Stripe checkout on web, the store's sheet on Android). A person can stay on Free.
 4. In the editor, pick a photo (file picker, drag, paste, camera, share into the app). Nothing uploads.
 5. Choose a size from the 12 tabs or type exact pixels. Choose Fit (blurred or colour background) or Fill (crop with pan and zoom).
 6. Optional: border, looks, text, stickers, adjustments, carousel, AI tools.
@@ -210,7 +216,7 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 
 **Journey B, phone app.** Same flow. Photo from the library or camera; share sheet at the end; saved projects on the Projects screen.
 
-**Journey C, limits and billing (Decision).** A trialing user has 5 AI edits and a paid user has the monthly allowance (Plans, section 2). When the allowance runs out the app says what the limit is, when it resets (the 1st, UTC) and how to upgrade, with one close button. Settings shows the plan and AI edits used, and "Manage subscription" opens the Stripe portal on web. We never take a card ourselves.
+**Journey C, limits and billing (Decision).** A Free user has no AI edits and sees an upgrade prompt in the AI tab; a paid user has the monthly allowance and the at-once limit of their plan (Plans, section 2). When the allowance runs out the app says what the limit is, when it resets (the 1st, UTC) and how to upgrade, with one close button. Settings shows the plan and AI edits used, and "Manage subscription" opens the Stripe portal on web. We never take a card ourselves.
 
 **Journey D, sign-in methods (Decision).** Release 1: Google, email and phone. Release 2 adds Apple. There is no guest path.
 
@@ -226,10 +232,10 @@ Any trial gets 5 AI edits. Edits reset on the 1st (UTC) and a failed edit is giv
 
 | Route | Purpose | Auth |
 |---|---|---|
-| `/` | Entry only: sends the user to the first step they have not finished (onboarding, sign-in, paywall, editor) | none |
+| `/` | Entry only: sends the user to the first step they have not finished (onboarding, sign-in, editor) | none |
 | `/onboarding` | First-run screens | none |
 | `/sign-in` | Google, email or phone (Apple in release 2) | none |
-| `/paywall` | Plans, trial terms, checkout | signed in, no `pro` yet |
+| `/paywall` | Plans, charge date, checkout, and the current plan with Manage subscription | signed in |
 | `/editor` | The editor: size, fit, border, looks, text, stickers, carousel, export, AI tools | signed in with `pro` |
 | `/projects` | Saved projects | signed in with `pro` |
 | `/settings` | Account, plan, AI edits used, manage subscription, sign out, delete account (opens as a modal) | signed in with `pro` |
@@ -253,18 +259,18 @@ These IDs are Part B's feature IDs. Part A has its own FR-1 to FR-12 (access, bi
 | FR-4 | Fit modes | **Fill** (crop, with pan, pinch/scroll zoom and a one-tap centre anchor), **Fit** (whole photo inside, background = blurred copy, colour, transparent for PNG/WebP), **Stretch** (off by default, labelled). Blur is a clean Gaussian, not a rippled one. Test: portrait photo into 1:1 at each mode shows no distortion except Stretch. | C | Reviews: no centred anchoring, ugly rippled blur. Original blur via `ctx.filter` with a downsample fallback (`93346`). |
 | FR-5 | Border and frame | Solid, gradient, thickness and corner radius, optional inner photo scale, with 20 hand-made styles. Test: 40 px border changes content area and export size stays exact. | C | Reviews: borders loved; white border removed on Android. |
 | FR-6 | Text | Add text with 8 open fonts, size, colour, alignment, outline and shadow, drag/rotate/pinch. Test: text stays inside the exported frame at the same relative position. | S | Original has text layers (`265246`). |
-| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 12 original filters (hand-written colour maths, no copied LUTs). Test: values round-trip and export matches preview within tolerance. | S | Play listing "130+ filters"; reviewers like filters. |
+| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 189 original filters in 13 families plus 12 one-tap styles (hand-written colour maths, no copied LUTs), and exposure, tint, clarity, fade and grain. Test: values round-trip and export matches preview within tolerance. | C | Play listing "130+ filters"; reviewers like filters. |
 | FR-8 | Export | Format JPG, PNG, WebP. Quality slider. **Target file size** ("under N KB") using a quality search that lowers quality in steps until under the limit. If the limit still cannot be met, the picture is never shrunk: the app keeps the exact size and says how small it got (DECISIONS). Shows final size and dimensions before saving. EXIF orientation applied; location data stripped by default. Test: "under 100 KB" returns a file under 100 KB or says exactly why not. | C | Original loop: start at preset quality, minus 8 per step, floor 40 (`00cgvv…` 3008). We add a reported failure and no dimension step. |
 | FR-9 | Save and share | Web: download. App: save to gallery, share sheet. Copy to clipboard on web. File name from original + preset. Test: file lands in gallery with correct dimensions. | C | |
 | FR-10 | Undo/redo and reset | 60-step history in memory, "reset to original" with confirm. | S | |
 | FR-11 | Recents | Last 12 exports as thumbnails with settings, stored on the device only. "Edit again" restores the settings. | S | Original has a recent-sessions strip (`695060`). |
-| FR-12 | Batch resize (pro, next) | Pick up to 50 photos, one preset, export as a zip (web) or to the gallery (app). Test: 20 photos, all exact. | N | Original lists "batch 200" on free but the resizer says one at a time (inconsistent). |
-| FR-13 | Remove background | Background swap already exists as a server-side AI tool and counts against the allowance (Part A). An on-device model (web: WASM/WebGPU; app: native module) would cut cost and is a later option, with a clear notice if a server call is ever used. | N | Original's most promoted tool; reviews do not complain about quality, only cost. |
+| FR-12 | Batch resize (pro) | Pick up to 50 photos, one preset (or each photo's own shape), export as a zip (web) or to the gallery (app). Built 19 December. Test: 5 photos on web, all exact; 20 not run. | C | Original lists "batch 200" on free but the resizer says one at a time (inconsistent). |
+| FR-13 | Remove background | Built 19 December as the AI `cutout` tool (Gemini draws the subject on green, the device makes it transparent; one AI edit). Background swap is the other server-side tool (Part A). An on-device model (web: WASM/WebGPU; app: native module) would cut cost and is a later option, with a clear notice if a server call is ever used. | N | Original's most promoted tool; reviews do not complain about quality, only cost. |
 | FR-14 | Upscale and unblur | Enlarge (2x to 4x) is built as Part A FR-12, metered and server-side with a notice. Unblur is not promised. | S (Enlarge built) | |
 | FR-15 | Purchases | RevenueCat entitlement `pro` (the app checks the entitlement, never a product ID); store billing on Android/iOS, Stripe on web; restore purchases; clear cancel link. | C (flagged) | Section 10 and 14. |
-| FR-16 | Settings | Built: account, plan, AI edits used, manage subscription, sign out, delete account. Later: default export format, strip-metadata toggle, restore purchases on Android. | S | |
+| FR-16 | Settings | Built: account, plan, AI edits used, manage subscription, default export format, delete local data, restore purchases (phones), sign out, delete account. No strip-metadata toggle: exports never carry metadata. Restore purchases becomes real with RevenueCat. | S | |
 | FR-17 | Size pages | Not in release 1. The size picker in the editor (12 tabs) does this job in the app. Public pages ("Instagram post size", "compress to 100 KB") need a separate static site, because the app is a single-page app behind sign-in. | N | SEO engine in original. |
-| FR-18 | Consent | Not needed while the market is US only and there are no analytics or ads. If either is added, or the market widens, add a consent choice where "Reject" equals "Accept" in size and prominence. | N | Original uses `is_consent_choice` / `is_consent_region` (`1d6865…`). |
+| FR-18 | Consent | Built with the analytics: a prompt where "Allow" and "No thanks" are the same size and style, and the same choice in Settings. Nothing is sent before a choice. Crash reports are not part of it (no personal data, see the Privacy Policy). Widen it if the market widens or ads arrive. | Y | Original uses `is_consent_choice` / `is_consent_region` (`1d6865…`). |
 
 Edge cases to test for every FR: very large photo; very small photo upscaled; panorama (10:1); transparent PNG into JPG (fill colour white); animated GIF; EXIF rotation; out-of-memory (show message, do not crash); user cancels mid-export.
 
@@ -315,9 +321,9 @@ Next.js App Router with Turbopack chunks (`self.__next_f`, `turbopack-*.js`), Re
 | Pure logic | Plain TypeScript with no UI imports in `src/features/*` and `src/constants/` (fit maths, size presets, size search, units, layers, history) | Unit-tested with `node --test` and runs the same everywhere. |
 | State | One editor document behind an undo/redo history hook (`useHistory`); session and Pro state in `src/lib/session.tsx` | No state library needed. |
 | Storage | Saved projects on the device: IndexedDB on web, files on phones (`src/features/projects`) | Photos stay on the device. |
-| Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, not wired yet (a stub unlocks Pro without charging and must not ship). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
+| Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, code built and writing the same `entitlements/{uid}`, not yet run against Google Play (a release build with no RevenueCat key sells nothing). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
 | Backend | Firebase: Auth (Google, email, phone), Firestore (`entitlements`, `aiUsage`, billing records), Cloud Functions (checkout, portal, webhook, account deletion, AI edits, Enlarge, AI reports) | Only Cloud Functions write entitlements, and the AI key stays off the device. |
-| Analytics | None yet. If added: PostHog (EU cloud) behind consent, no photo data. | |
+| Analytics | PostHog (EU cloud) through a small client (`src/lib/analytics/`), behind a consent choice, nine events, no photo data. Off until `EXPO_PUBLIC_POSTHOG_KEY` is set. | Few, anonymous events measure the success numbers. See `docs/monitoring.md`. |
 | Hosting | Firebase Hosting serves the web export (`dist`) with a rewrite to `index.html` | Single-page app. |
 | CI | GitHub Actions: type check, lint and `node --test` for the app; build and `node --test` for the functions | |
 
@@ -390,7 +396,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 | IndexedDB | `llm-redirect-db` / `pending-requests` | queued AI chat requests for app hand-off |
 | Cookie | referral source | set only after consent |
 
-**EZMorph data (Observed in `functions/src` and `docs/ARCHITECTURE.md`).** Firestore: `entitlements/{uid}` (`pro`, `plan`, `status`; written only by Cloud Functions), `aiUsage/{uid}` (monthly AI edit count), billing records (Stripe customer, Lifetime flag), and text-only AI reports (deleted with the account). Cloud Functions: `createCheckoutSession`, `createPortalSession`, `stripeWebhook`, `deleteAccount`, AI edit, Enlarge and report functions. On the device: saved projects (IndexedDB on web, files on phones) and a small local store for sign-in state. Photos are never stored by us. Web reads the entitlement from Firestore. Android must write the same fields (Part A FR-4); RevenueCat is planned and not wired.
+**EZMorph data (Observed in `functions/src` and `docs/ARCHITECTURE.md`).** Firestore: `entitlements/{uid}` (`pro` = any paid plan, `plan` = pro, ultimate or max, `status`; written only by Cloud Functions), `aiUsage/{uid}` (monthly AI edit count and edits in flight), billing records (Stripe customer), and text-only AI reports (deleted with the account). Cloud Functions: `createCheckoutSession`, `createPortalSession`, `stripeWebhook`, `deleteAccount`, AI edit, Enlarge and report functions. On the device: saved projects (IndexedDB on web, files on phones) and a small local store for sign-in state. Photos are never stored by us. Web reads the entitlement from Firestore. Android must write the same fields (Part A FR-4); RevenueCat is planned and not wired.
 
 ---
 
@@ -398,12 +404,12 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 
 | Service | Original | EZMorph |
 |---|---|---|
-| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | None yet; PostHog EU behind consent if added |
-| Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, not wired); Apple later |
+| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | PostHog EU behind a consent choice, nine anonymous events (built, off until the key is set) |
+| Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, built, untested against Google); Apple later |
 | Auth | Better Auth | Firebase Auth: Google, email, phone (Apple in release 2) |
 | Fonts/icons | Inter, Font Awesome 6 Pro, Lucide | Self-hosted OFL fonts; own icon set |
 | Storage | Firebase | Firestore for entitlements, usage and reports; no photo storage |
-| Error tracking | Sentry-style code in bundle | Sentry (Expo) with scrubbing, optional |
+| Error tracking | Sentry-style code in bundle | Sentry with scrubbing (built, off until the DSN is set; source maps not wired) |
 | Ads | Google Ads attribution (`gclid`, `gbraid`, `wbraid`) | none |
 
 ---
@@ -416,7 +422,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 - Editing, import and export run on the device. Only AI edits (including Enlarge) send a photo, and the app says so first. Test: the network log during a non-AI edit shows no request carrying image data.
 - Strip location (GPS) metadata on export by default.
 - Sign-in uses Firebase Auth (Google, email or phone). We never handle card numbers; Stripe and the stores do. Account deletion removes the account and its data (Part A, `/delete-account`).
-- Any AI call that uploads says so in a sheet before it happens. We do not store the photo after the result returns; the privacy policy also states Google's own retention for the Gemini API (Part A FR-7).
+- Any AI call that uploads says so with a plain hint under the AI button before it happens (decided 19 December 2026: a hint is enough, there is no sheet or extra confirm step). We do not store the photo after the result returns; the privacy policy also states Google's own retention for the Gemini API (Part A FR-7).
 - Secrets: only public SDK keys in the client. The Gemini key and Stripe secrets live in Cloud Functions secrets; no private keys in the repo; `.env.example` lists names only.
 - Play Data safety form completed truthfully (section 14).
 - Children: product is for everyone; no ads, no tracking of children; policy states this.
@@ -443,7 +449,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 3. App listing: name, 80-char short description, 4000-char full description (written through `human-writing`), 2+ phone screenshots (1080x1920), a 512x512 icon, a 1024x500 feature graphic, privacy policy URL (hosted on the web app).
 4. Content rating questionnaire; target audience "13+" or "all ages", answers consistent with no ads; Data safety form that declares what the app collects: email, phone number and user ID (Firebase Auth), purchase history (Google Play Billing), and photos sent for AI edits (processed, not stored by us), with encryption in transit, an account-deletion page, and the in-app AI report. Verify each answer against the shipped build.
 5. App bundle (`.aab`) built with EAS Build (`eas build -p android --profile production`); sign with Play App Signing.
-6. Subscriptions in Play Console: monthly ($9.99, with a 3-day free-trial offer) and yearly ($80) base plans, plus a one-time Lifetime product ($150); link to RevenueCat.
+6. Subscriptions in Play Console: Pro ($39.99), Ultimate ($59) and Max ($259), monthly, no trial offer; link to RevenueCat entitlements `pro`, `ultimate`, `max`.
 7. Closed test → fix → production. Reply to every early review.
 
 ### iOS (deferred, kept buildable)
@@ -464,10 +470,10 @@ Sample: 50 most recent US App Store reviews (27 five-star, 20 one-star, 3 other)
 
 | # | Complaint (sample count) | Our answer |
 |---|---|---|
-| 1 | Core features, even a plain resize, now locked behind a paywall that used to be free (about 7 App Store reviews and most Play reviews) | EZMorph is paid from the first screen, so there is no free-then-locked switch: the price and trial terms come before any work, the listing says a subscription is required, and every editing feature is in every plan. This is the theme EZMorph is most exposed to: some users will rate it low just for having no free tier. |
-| 2 | "Free 3-day trial" charged $19.99 immediately, refund denied, charged after cancel (about 5) | Trial only through the store's own flow, with the charge date shown by the store; a one-tap "Manage subscription" link; no card on our side. |
-| 3 | Upgrade pop-ups on every action; close button hard to find (about 4) | One paywall, once, at the start; no pop-ups while editing. AI limit messages state the limit and the reset date, with one clear close. (The original's modal in `546038` can turn the whole card into a store link with no close button.) |
-| 4 | Crash on open or stuck on the trial screen (about 4) | A billing or entitlement-check failure shows a plain error with Retry, never a blank or frozen screen. Crash-free sessions are a release gate. |
+| 1 | Core features, even a plain resize, now locked behind a paywall that used to be free (about 7 App Store reviews and most Play reviews) | Since 19 December 2026 the core editing tools, Batch, Collage and web Video are on the Free plan and stay there; only the AI tools (which cost money per use) need a paid plan, and the plans screen says so before any purchase. Never move a Free tool behind a paid plan after launch; that is the complaint. |
+| 2 | "Free 3-day trial" charged $19.99 immediately, refund denied, charged after cancel (about 5) | No trial. The charge date and price are shown before payment; a one-tap "Manage subscription" link; card details stay with Stripe and the stores. |
+| 3 | Upgrade pop-ups on every action; close button hard to find (about 4) | No pop-ups while editing; the plans screen is opened by the person (Settings, or the AI tab's upgrade button). AI limit messages state the limit and the reset date, with one clear close. (The original's modal in `546038` can turn the whole card into a store link with no close button.) |
+| 4 | Crash on open or stuck on a purchase screen (about 4) | A billing or entitlement-check failure shows a plain error with Retry, never a blank or frozen screen. Crash-free sessions are a release gate. |
 | 5 | Web-to-app hand-off broken; web said free, app wanted payment | Web and app say the same thing: paid, with the same editor, the same presets, one account and one `pro` entitlement. Nothing is sent to the app except an optional link after export. |
 | 6 | No manual pixel input; no centred anchoring; ugly rippled blur background | FR-3 and FR-4. |
 | 7 | Cannot move purchase to a new phone | Store restore plus RevenueCat restore button in Settings. |
@@ -481,8 +487,8 @@ Short quotes (under 15 words each) are in `PRD-appendix/reviews.md` with date an
 
 | Rank | Weakness in the original (evidence) | Opportunity for us |
 |---|---|---|
-| 1 | Paywall on the core job (reviews; web copy says "manual editing is free forever" while the app gates it) | Be honest about it from the first screen: plain price, store-managed trial, easy cancel, and the whole editor in every plan. |
-| 2 | Upsell pop-ups with no close (`546038`) and an app-download modal before the web tool on mobile (`407243`) | The only gate is the paywall, once. No app-download interstitial; one optional note after export. |
+| 1 | Paywall on the core job (reviews; web copy says "manual editing is free forever" while the app gates it) | Be honest about it: plain prices, no trial, easy cancel, and every editing tool on Free. |
+| 2 | Upsell pop-ups with no close (`546038`) and an app-download modal before the web tool on mobile (`407243`) | The only gate is the AI tools' paid plan, and it is shown only where the person taps an AI tool. No app-download interstitial; one optional note after export. |
 | 3 | Conflicting limits: "up to 50 MB" vs "up to 10MB" on the resizer; "batch 200" vs "one image at a time" | One limit, shown once, true. |
 | 4 | Free output is JPG only on the resizer | JPG, WebP and PNG in every plan (Part A FR-11). |
 | 5 | Viewport blocks pinch-zoom (`maximum-scale=1`) | Allow zoom; accessibility is a feature. |
@@ -490,7 +496,7 @@ Short quotes (under 15 words each) are in `PRD-appendix/reviews.md` with date an
 | 7 | JSON-LD lists iOS only; no PWA manifest (404) | Valid structured data and an installable web app. |
 | 8 | No dark theme; stock palette (blue, slate) | Own palette and dark mode, no purple. |
 | 9 | Web hand-off funnel built to push app installs | Be useful first; ask second. |
-| 10 | Billing complaints dominate low ratings | Store-managed trial, plain pricing, easy cancel. |
+| 10 | Billing complaints dominate low ratings | Plain pricing, no trial, easy cancel. |
 
 ---
 
@@ -498,7 +504,7 @@ Short quotes (under 15 words each) are in `PRD-appendix/reviews.md` with date an
 
 **Keep:** exact size presets with named sources and checked dates; the quality-stepping export loop; HEIC support; recents strip; before/after compare; the SEO long tail (later, as a separate static site); a consent gate (only if analytics or non-US users arrive).
 
-**Change:** the money model (Instasize: a free tier, then a paywall that grew; EZMorph: paid from the start with a 3-day trial); one limit; export formats; blur quality; hand-off behaviour; palette; typography; purchase flow.
+**Change:** the money model (Instasize: a free tier, then a paywall that grew; EZMorph from 19 December 2026: a Free plan with the AI tools as the paid line, Pro, Ultimate and Max at $39.99, $59 and $259 a month, no trial); one limit; export formats; blur quality; hand-off behaviour; palette; typography; purchase flow.
 
 **Add:** unit and DPI input; centre anchor; target file size with honest failure message; strip GPS; editing on the device; dark mode; keyboard crop; our own filter set; restore-purchase button; plain-language terms.
 
@@ -506,7 +512,7 @@ Short quotes (under 15 words each) are in `PRD-appendix/reviews.md` with date an
 
 **Originality plan.** New name (placeholder "EZMorph"; check trademark and domain before the store listing), our own logo and icon set, our own filters written as code, our own sample photos or CC0 ones with credits, our own copy, open-licence fonts. No Instasize asset, string, colour palette or layout is reproduced. Preset sizes are public platform facts; each is re-verified against the platform's own help page and dated, not copied from Instasize's table.
 
-**Pricing (Decision, set 14 December 2026).** Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150 once. The Plans table in section 2 has the AI allowances. Instasize's web plans run $39.99 to $259 a month (section 2) and its mobile purchases $4.99 to $12.99, so the monthly price sits within its mobile range. The pasted brief's $49 a month is not used. Run a store price test after launch.
+**Pricing (Decision, replaced 19 December 2026).** Free $0, Pro $39.99, Ultimate $59, Max $259, all monthly with no trial (earlier decision of 14 December: Monthly $9.99 with a 3-day trial, Yearly $80, Lifetime $150; retired). The Plans table in section 2 has the AI allowances. Instasize's web plans run $39.99 to $259 a month (section 2) and its mobile purchases $4.99 to $12.99, so the monthly price sits within its mobile range. The pasted brief's $49 a month is not used. Run a store price test after launch.
 
 **Build status** is in Part A, "What's built and what's left".
 
@@ -545,7 +551,7 @@ Rules: tests, lint, type check and build before and after; cleanup in its own co
 1. Final name and domain (EZMorph is a placeholder). Namecheap is connected; buying a domain needs your yes.
 2. Play Console account: do you have it, or will you create it ($25)? It also needs a closed test with testers; can you recruit 12 people?
 3. Expo/EAS account: for cloud Android builds I need you to sign in (I cannot do that for you). Without it I can only verify the web build here.
-4. What numbers would count as a good launch (trial starts, trial-to-paid, refunds)?
+4. What numbers would count as a good launch (free-to-paid, plan mix, refunds)?
 5. Is on-device background removal worth building to cut AI cost, and before or after launch?
 6. Languages: English only for release 1 (Part A). Add Spanish and Portuguese later (large Instagram audiences)?
 7. The brand board says "Create, Transform, Inspire" and "More than editing. A new way to create." The app uses "Easy Editing. Extraordinary Results." Is the board's wording for marketing, or out of date?

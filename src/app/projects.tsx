@@ -11,6 +11,7 @@ import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { recentExports } from '@/features/projects/recents';
 import { deleteProject, listProjects } from '@/features/projects/store';
 import type { ProjectMeta } from '@/features/projects/types';
+import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { useSession } from '@/lib/session';
 
 function when(ms: number): string {
@@ -75,6 +76,13 @@ export default function Projects() {
           <Text style={styles.note}>
             Every photo you choose is saved here as you edit, on this device only. Tap one to keep editing.
           </Text>
+          <View style={styles.tools}>
+            <Button label="New collage" variant="ghost" onPress={() => router.push('/collage')} />
+            <Button label="Batch edit photos" variant="ghost" onPress={() => router.push('/batch')} />
+            {videoToolAvailable ? (
+              <Button label="Resize a video" variant="ghost" onPress={() => router.push('/video')} />
+            ) : null}
+          </View>
           {error ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
               {error}
@@ -179,6 +187,7 @@ const styles = StyleSheet.create({
   title: { ...Type.title, color: Colors.cream },
   page: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: Spacing.lg, gap: Spacing.lg },
   note: { color: Colors.muted, lineHeight: 20 },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   error: { color: Colors.danger },
   section: { gap: Spacing.sm },
   sectionTitle: { ...Type.title, color: Colors.cream, fontSize: 16 },

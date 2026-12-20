@@ -1,12 +1,16 @@
-export type PlanId = 'monthly' | 'yearly' | 'lifetime';
+import type { PlanId } from '../../constants/plans.ts';
 
-/** Where a Pro purchase was made. Only Stripe (web) is live so far. */
+export type { PlanId };
+
+/** Where a paid plan was bought: Stripe on the web, Google Play on Android, the App Store on iPhone (release 2). */
 export type BillingSource = 'stripe' | 'app_store' | 'play_store' | 'preview';
 
 /**
- * The user's Pro access. On web this mirrors Firestore entitlements/{uid},
- * which only Cloud Functions write (from verified Stripe webhooks).
- * Times are milliseconds since the epoch.
+ * The user's paid plan. `pro` is true when they have ANY paid plan (Pro, Ultimate or Max; the name is kept from
+ * when there was one plan) and `plan` says which. On web this mirrors Firestore entitlements/{uid}, which only
+ * Cloud Functions write (from verified Stripe and RevenueCat events). On phones it is built from the RevenueCat
+ * entitlements (`pro`, `ultimate`, `max`), which the same Cloud Functions mirror into Firestore.
+ * Free accounts have `pro: false`. Times are milliseconds since the epoch.
  */
 export type Entitlement = {
   pro: boolean;
@@ -15,7 +19,6 @@ export type Entitlement = {
   source: BillingSource | null;
   renewsAt: number | null;
   endsAt: number | null;
-  trialEndsAt: number | null;
 };
 
 export const NO_ENTITLEMENT: Entitlement = {
@@ -25,41 +28,35 @@ export const NO_ENTITLEMENT: Entitlement = {
   source: null,
   renewsAt: null,
   endsAt: null,
-  trialEndsAt: null,
 };
 
 export interface BillingService {
-  /** True when purchases are simulated (no store or Stripe connected on this platform yet). */
+  /** True when purchases are simulated (a development build with no RevenueCat key). Never true in a release build. */
   isPreview: boolean;
-  /** Whether the user can manage a web subscription in the Stripe Customer Portal. */
+  /** Whether this platform can send the user to where this subscription is managed (Stripe portal, Google Play). */
   canManage: (entitlement: Entitlement) => boolean;
+  /** Whether this device can move the user between paid plans inside the app (Android, a renewing Google Play plan). */
+  canChangePlan: (entitlement: Entitlement) => boolean;
   /** Calls back with the user's entitlement now and on every change. Returns an unsubscribe function. */
   subscribe: (uid: string, onChange: (entitlement: Entitlement) => void) => () => void;
   /**
-   * Starts a purchase. On web this leaves the app for Stripe Checkout and
-   * resolves 'redirected'; in preview it resolves 'unlocked'.
+   * Starts a purchase. On web this leaves the app for Stripe Checkout and resolves 'redirected'.
+   * On phones the store's own sheet opens: 'unlocked' once the plan is on, 'canceled' when the user
+   * closed the sheet (not an error). Rejects with a BillingError when the store says no.
    */
-  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked'>;
-  /** Opens the Stripe Customer Portal (web only). */
+  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  /**
+   * Moves a paid user to another plan through Google Play. 'changed': the new plan is on now (an upgrade, the
+   * difference is charged). 'scheduled': a downgrade that starts when the current month ends. 'canceled': the user
+   * closed the store's sheet. Rejects with a BillingError when the store says no.
+   */
+  changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;
+  /** Opens the Stripe Customer Portal (web) or the Google Play subscriptions page (Android). */
   manage: () => Promise<void>;
-}
-
-const MESSAGES: Record<string, string> = {
-  'functions/unauthenticated': 'Please sign in again to continue.',
-  'functions/failed-precondition': 'You already have EZMorph Pro on this account.',
-  'functions/permission-denied': 'Checkout isn’t available from this web address.',
-  'functions/unavailable': 'Can’t reach EZMorph right now. Check your connection and try again.',
-  'functions/not-found': 'Checkout isn’t set up yet. Please try again later.',
-};
-
-/** Turns a Firebase Functions error into a short message for the paywall. */
-export function billingErrorMessage(err: unknown): string {
-  const code = (err as { code?: string } | null)?.code ?? '';
-  const message = (err as { message?: string } | null)?.message;
-  if (code === 'functions/failed-precondition' && message && !message.includes('already')) return message;
-  // The browser reports an unreachable or undeployed function as a bare "internal" error.
-  if (code === 'functions/internal' && (!message || message === 'internal'))
-    return 'Checkout isn’t available yet. Please try again in a little while.';
-  if (code === 'functions/internal' && message) return message;
-  return MESSAGES[code] ?? 'Something went wrong starting checkout. Please try again.';
+  /**
+   * Checks the account for a purchase it already owns (a new phone, a reinstall) and never charges.
+   * Resolves 'restored' when the account has a paid plan and 'none' when it does not; rejects when the check
+   * can't be made (offline).
+   */
+  restore: (uid: string) => Promise<'restored' | 'none'>;
 }

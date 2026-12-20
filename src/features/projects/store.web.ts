@@ -82,12 +82,13 @@ export async function createProject(owner: string, sourceUri: string, update: Pr
   return { meta, doc: update.doc, imageUri: URL.createObjectURL(blob) };
 }
 
-export async function saveProject(owner: string, id: string, update: ProjectUpdate): Promise<void> {
+/** Saves the edit. Resolves false when the project no longer exists (deleted meanwhile), so nothing was saved. */
+export async function saveProject(owner: string, id: string, update: ProjectUpdate): Promise<boolean> {
   const db = await openDb();
   const tx = db.transaction(PROJECTS, 'readwrite');
   const store = tx.objectStore(PROJECTS);
   const record = (await done(store.get(key(owner, id)))) as ProjectRecord | undefined;
-  if (!record) return; // Deleted meanwhile.
+  if (!record) return false;
   store.put(
     {
       ...record,
@@ -103,6 +104,7 @@ export async function saveProject(owner: string, id: string, update: ProjectUpda
     key(owner, id),
   );
   await finished(tx);
+  return true;
 }
 
 export async function loadProject(owner: string, id: string): Promise<LoadedProject | null> {

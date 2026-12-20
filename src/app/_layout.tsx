@@ -5,11 +5,21 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppError } from '@/components/AppError';
+import { ConsentPrompt } from '@/components/ConsentPrompt';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
+import { initMonitoring } from '@/lib/monitoring';
 import { SessionProvider, useSession } from '@/lib/session';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 
+// Start crash reporting before anything renders, so a startup failure is caught too.
+initMonitoring();
 SplashScreen.preventAutoHideAsync();
+
+/** Shown by Expo Router when a screen crashes while drawing. Reports it and offers Try again. */
+export const ErrorBoundary = AppError;
 
 export const unstable_settings = { anchor: 'index' };
 
@@ -26,13 +36,14 @@ const navTheme = {
 };
 
 /**
- * Route access follows the product rules: onboarding, then sign-in, then the
- * paywall, and Home, the editor and the other tools only for users with Pro (trial or paid). There is no
- * guest mode on any platform.
+ * Route access follows the product rules: onboarding, then sign-in, then Home.
+ * Everyone signed in gets Home, the editor, Batch, Collage, Video and the plans screen; there is no guest mode on any
+ * platform. What a plan changes is inside the screens (the AI tools need a paid plan), not which routes open.
  */
 function AppStack() {
-  const { ready, hasOnboarded, user, isPro } = useSession();
+  const { ready, hasOnboarded, user } = useSession();
   const signedIn = user !== null;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -42,7 +53,13 @@ function AppStack() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.ink } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.ink },
+        // No sliding or fading between screens for people who asked for less motion.
+        animation: reduceMotion ? 'none' : 'default',
+      }}>
       <Stack.Screen name="index" />
       {/* Public pages: reachable signed in or out (app stores, Stripe and Google link to them). */}
       <Stack.Screen name="terms" />
@@ -56,15 +73,14 @@ function AppStack() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !isPro}>
+      <Stack.Protected guard={signedIn}>
         <Stack.Screen name="paywall" />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && isPro}>
         <Stack.Screen name="home" />
         <Stack.Screen name="editor" />
+        <Stack.Screen name="projects" />
         <Stack.Screen name="batch" />
         <Stack.Screen name="collage" />
-        <Stack.Screen name="projects" />
+        <Stack.Screen name="video" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
@@ -79,7 +95,9 @@ export default function RootLayout() {
           <ThemeProvider value={navTheme}>
             <SessionProvider>
               <StatusBar style="light" />
+              <OfflineBanner />
               <AppStack />
+              <ConsentPrompt />
             </SessionProvider>
           </ThemeProvider>
         </SafeAreaProvider>

@@ -23,17 +23,26 @@ import { emberGradient } from './gradient';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
-/** Full-height screen on the brand background, centered to a readable width. */
+/**
+ * Full-height screen on the brand background, centered to a readable width. It is the `main` landmark;
+ * pass `landmark={false}` inside AppFrame, which is already the `main` landmark.
+ */
 export function Screen({
   children,
   scroll = false,
   style,
+  landmark = true,
 }: {
   children: ReactNode;
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
+  landmark?: boolean;
 }) {
-  const inner = <View style={[styles.inner, style]}>{children}</View>;
+  const inner = (
+    <View role={landmark ? 'main' : undefined} style={[styles.inner, style]}>
+      {children}
+    </View>
+  );
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
       {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{inner}</ScrollView> : inner}
@@ -45,7 +54,7 @@ export function Screen({
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <View style={styles.wordmark} accessibilityRole="header" accessibilityLabel="EZMorph">
-      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" accessible={false} />
+      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" aria-hidden accessible={false} />
       <Text style={[styles.word, { fontSize: size }]}>
         <Text style={{ color: Colors.emberHot }}>EZ</Text>Morph
       </Text>
@@ -54,7 +63,7 @@ export function Wordmark({ size = 22 }: { size?: number }) {
 }
 
 export function LogoMark({ size = 96 }: { size?: number }) {
-  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" accessible={false} />;
+  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" aria-hidden accessible={false} />;
 }
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
@@ -179,6 +188,7 @@ const styles = StyleSheet.create({
   buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
   chip: {
     minHeight: 44,
+    minWidth: 44,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,

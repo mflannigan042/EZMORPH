@@ -25,14 +25,23 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { CropGrid } from '@/features/editor/CropGrid';
 import { EditorCanvas, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
-import { START_DOC, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
-import { EditorProvider, isResizeSub, useEditor, type EditorApi, type ResizeSub, type UpscaleDone } from '@/features/editor/EditorContext';
+import { START_DOC, cropRatio, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
+import {
+  EditorProvider,
+  isResizeSub,
+  useEditor,
+  type EditorApi,
+  type ExportStep,
+  type ResizeSub,
+  type UpscaleDone,
+} from '@/features/editor/EditorContext';
 import { FONT_SOURCES } from '@/features/editor/fonts';
 import { clamp01, hitTest, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
-import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, describeExport, formatBytes } from '@/features/sizes/targetSize';
+import { ExportCanceled, ExportError, describeExportError } from '@/features/editor/exportErrors';
+import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, describeEstimate, describeExport, formatBytes } from '@/features/sizes/targetSize';
 import { fitLayout, croppedSize, panFromDrag, pinchZoom } from '@/features/editor/fit';
 import { useHistory } from '@/features/editor/useHistory';
 import { isToolId, type ToolId } from '@/features/editor/tools';
@@ -46,17 +55,27 @@ import { ResizePanel } from '@/features/editor/panels/ResizePanel';
 import { StickersPanel } from '@/features/editor/panels/StickersPanel';
 import { TextPanel } from '@/features/editor/panels/TextPanel';
 import { UpscalePanel } from '@/features/editor/panels/UpscalePanel';
-import { encodeImage } from '@/features/export/encodeImage';
-import { renderEdit, renderSlide, skiaEncoder } from '@/features/export/render';
+import { flattenForFormat } from '@/features/export/encodeImage';
+import { makeExportFiles } from '@/features/export/makeFiles';
+import { renderEdit } from '@/features/export/render';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
+import { greenScreenToPng } from '@/features/ai/cutout';
 import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
 import { aiResultUri } from '@/features/ai/resultUri';
+import { takePendingPhoto } from '@/features/import/pending';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
+import { readDefaultFormat } from '@/features/settings/localData';
 import { originalOutputSize } from '@/features/sizes/originalSize';
-import { resolvePreset } from '@/features/sizes/resolvePreset';
+import { resolvePreset, sizeGroupFor } from '@/features/sizes/resolvePreset';
 import { AccountError } from '@/lib/account';
+import { track } from '@/lib/analytics';
+import { reportError } from '@/lib/monitoring';
+import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
+
+/** The AI's picture could not be turned into a cut-out. */
+class CutoutError extends Error {}
 
 /** Longest side of the photo sent to the AI. Keeps uploads small and fast. */
 const AI_SEND_PX = 2048;
@@ -68,9 +87,12 @@ const THUMB_PX = 360;
 /** Space kept clear around the preview inside the canvas area. */
 const STAGE_MARGIN = 16;
 
+/** The current time, read only inside event handlers (not while rendering). */
+const nowMs = () => Date.now();
+
 /** Remembers the export so the Projects screen can list it under Recent exports. */
 function markExported(owner: string | null, projectId: string | null, doc: Doc) {
-  if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: Date.now() }).catch(() => {});
+  if (owner && projectId) saveProject(owner, projectId, { doc, exportedAt: nowMs() }).catch(() => {});
 }
 
 /** A small JPG of the whole edit (all slides), as a data URI, for the Projects list. */
@@ -84,7 +106,8 @@ async function makeThumb(
   const s = THUMB_PX / Math.max(width, height);
   const w = Math.max(1, Math.round(width * s));
   const h = Math.max(1, Math.round(height * s));
-  const img = await renderEdit({ image, width: w, height: h, state, fonts });
+  // A thumbnail is a JPG, which has no transparency, so a transparent background is shown on white.
+  const img = await renderEdit({ image, width: w, height: h, state: flattenForFormat(state, 'jpg'), fonts });
   return `data:image/jpeg;base64,${img.encodeToBase64(ImageFormat.JPEG, 70)}`;
 }
 
@@ -206,7 +229,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
 export default function Editor() {
   const router = useRouter();
   const params = useLocalSearchParams<{ project?: string; tool?: string; sub?: string; notice?: string }>();
-  const { user } = useSession();
+  const { user, isPaid, tier } = useSession();
   const owner = user?.id ?? null;
   const mode = useLayoutMode();
   const [source, setSource] = useState<string | number | null>(null);
@@ -266,10 +289,6 @@ export default function Editor() {
     router.setParams({ tool: id });
   };
 
-  // The editor works on a saved project. Without one (and no photo on its way in), Home is the place to start.
-  useEffect(() => {
-    if (!params.project && !opening.current) router.replace('/home' as never);
-  }, [params.project, router]);
   useEffect(() => {
     if (params.notice) router.setParams({ notice: undefined });
   }, [params.notice, router]);
@@ -288,11 +307,18 @@ export default function Editor() {
     edit(startDoc, 'reset');
   };
   const [exporting, setExporting] = useState(false);
+  /** While exporting: making the file (can be canceled) or saving it (can't). */
+  const [exportStep, setExportStep] = useState<ExportStep | null>(null);
+  const cancelRequested = useRef(false);
+  /** When the current photo opened, to measure the time to a first export. */
+  const photoOpenedAt = useRef(nowMs());
+  /** Result of Check file size. Only shown while nothing it depends on has changed (see exportSig). */
+  const [sizeCheckResult, setSizeCheckResult] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
   const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
   const [maxKB, setMaxKB] = useState<number | null>(null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
-  const [format, setFormat] = useState<ExportFormat>('jpg');
+  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [customOn, setCustomOn] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -322,19 +348,22 @@ export default function Editor() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = layers.find((l) => l.id === selectedId) ?? null;
 
-  const matrix = useMemo(() => buildMatrix(doc.look, adj), [doc.look, adj]);
-  const state = editStateFromDoc(doc, matrix);
+  const matrix = useMemo(() => buildMatrix(doc.look, adj, doc.lookStrength), [doc.look, adj, doc.lookStrength]);
   // The photo's own output size, for the Original size choice. Not known until the photo is decoded.
-  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, state.crop, MAX_OUTPUT_PIXELS) : null;
+  // Match size has no shape to follow here, so it crops nothing.
+  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, cropRatio(doc.crop), MAX_OUTPUT_PIXELS) : null;
   const preset: SizePreset = resolvePreset(doc, original);
   const slides = doc.slides;
   const fullW = preset.width * slides;
+  // Match size crops the photo to the shape of the output, all slides together.
+  const state = editStateFromDoc(doc, matrix, doc.presetId === 'original' ? null : fullW / preset.height);
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
 
   // ---- File size: measured on the real encode while Compress is open ----
   const estimate = useSizeEstimate({ image, state, fonts, preset, slides, settings: { format, quality, maxKB }, enabled: tool === 'compress' });
   const exportSig = JSON.stringify([source, doc, format, quality, maxKB]);
   const lastExportBytes = lastExport && lastExport.sig === exportSig ? lastExport.bytes : null;
+  const sizeCheck = sizeCheckResult && sizeCheckResult.key === exportSig ? sizeCheckResult.text : null;
   const needFileSize = tool === 'compress';
   useEffect(() => {
     if (!needFileSize) return;
@@ -390,62 +419,80 @@ export default function Editor() {
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  /** Render the edit again at the preset's exact pixel size, then save and share it. */
-  const exportPhoto = async () => {
+  /** Lets the screen update, then stops the export if Cancel was pressed. Runs between the steps of an export. */
+  const checkpoint = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (cancelRequested.current) throw new ExportCanceled();
+  };
+  const cancelExport = () => {
+    cancelRequested.current = true;
+  };
+
+  /**
+   * Export: make the file or files at the preset's exact pixel size, then save and share them.
+   * Check file size: make them and only report the size. Cancel stops either while the files are being made.
+   */
+  const runExport = async (mode: 'save' | 'check') => {
     if (!image || exporting) return;
     if (customOn && maxKB === null) {
       setStatus(`Enter a file-size limit in KB, from ${MIN_CUSTOM_KB} to ${MAX_CUSTOM_KB.toLocaleString('en-US')}, or pick another limit.`);
       return;
     }
+    cancelRequested.current = false;
     setExporting(true);
+    setExportStep('making');
     setStatus(null);
+    const fmt = EXPORT_FORMATS[format];
     try {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      let missed: string | null = null;
-      const fmt = EXPORT_FORMATS[format];
-      const settings = { format, quality, maxKB };
-      if (slides > 1) {
-        // Render one slide at a time at its own size, so memory stays at one slide's worth.
-        const items: { base64: string; fileName: string }[] = [];
-        let total = 0;
-        for (let i = 0; i < slides; i++) {
-          const slide = await renderSlide({
-            image,
-            width: preset.width,
-            height: preset.height,
-            state,
-            fonts,
-            index: i,
-            fullWidth: fullW,
-          });
-          const { base64, info } = encodeImage(skiaEncoder(slide), settings);
-          if (info.missed) missed = info.missed;
-          total += info.bytes;
-          items.push({
-            base64,
-            fileName: `EZMorph-${preset.id}-${stamp}-${String(i + 1).padStart(2, '0')}of${slides}.${fmt.ext}`,
-          });
-        }
-        const result = await saveAndShareMany(items, format);
-        markExported(owner, projectId, doc);
-        const note = `${fmt.label}, ${formatBytes(total)} in all.`;
-        setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
+      const r = await makeExportFiles({ image, preset, slides, state, fonts, settings: { format, quality, maxKB }, stamp, checkpoint });
+      const filled = r.whiteFilled
+        ? ' The transparent background is filled with white because JPG can’t be transparent. Use PNG or WebP to keep it.'
+        : '';
+      if (mode === 'check') {
+        const text = describeEstimate({
+          width: preset.width,
+          height: preset.height,
+          slides,
+          format: fmt.label,
+          bytes: r.info.bytes,
+          quality: r.info.quality,
+          fullBytes: r.info.fullBytes,
+          total: r.total,
+          limitKB: maxKB,
+          missed: r.missed !== null,
+        });
+        setSizeCheckResult({ key: exportSig, text: text + filled });
         return;
       }
-      const full = await renderEdit({ image, width: preset.width, height: preset.height, state, fonts });
-      const { base64, info } = encodeImage(skiaEncoder(full), settings);
-      if (info.missed) missed = info.missed;
-      const result = await saveAndShare(base64, `EZMorph-${preset.id}-${stamp}.${fmt.ext}`, format);
+      setExportStep('saving');
+      let result;
+      try {
+        result = slides > 1 ? await saveAndShareMany(r.items, format) : await saveAndShare(r.items[0].base64, r.items[0].fileName, format);
+      } catch (err) {
+        throw new ExportError('save', err);
+      }
       markExported(owner, projectId, doc);
-      setLastExport({ sig: exportSig, bytes: info.bytes });
-      const note = `${fmt.label}, ${describeExport(info)}`;
-      setStatus(missed ? `${missed} ${result.message} ${note}` : `${result.message} ${note}`);
-    } catch {
-      setStatus('Export didn’t work. Try again, or choose a smaller photo.');
+      if (slides === 1) setLastExport({ sig: exportSig, bytes: r.info.bytes });
+      track('export_done', { format, preset: preset.id, seconds_since_photo: (nowMs() - photoOpenedAt.current) / 1000 });
+      const note = slides > 1 ? `${fmt.label}, ${formatBytes(r.total)} in all.` : `${fmt.label}, ${describeExport(r.info)}`;
+      setStatus([r.missed, result.message, note].filter(Boolean).join(' ') + filled);
+    } catch (err) {
+      if (err instanceof ExportCanceled) {
+        setStatus(mode === 'check' ? 'Size check canceled.' : 'Export canceled. Nothing was saved.');
+      } else {
+        const stage = err instanceof ExportError ? err.stage : 'other';
+        reportError(err instanceof ExportError ? err.original : err, 'export', { stage, format });
+        track('export_fail', { stage });
+        setStatus(describeExportError(err, { width: preset.width, height: preset.height, format: fmt.label }));
+      }
     } finally {
       setExporting(false);
+      setExportStep(null);
     }
   };
+  const exportPhoto = () => runExport('save');
+  const checkFileSize = () => runExport('check');
 
   /** Web: put the edit on the clipboard as a PNG at the preset's exact size. */
   const copyPhoto = () => {
@@ -479,7 +526,13 @@ export default function Editor() {
       makeThumb(image, fullW, preset.height, state, fonts)
         .catch(() => null)
         .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
-        .catch(() => setStatus('Couldn’t save your changes on this device. Export to keep a copy.'));
+        .then((saved) => {
+          if (!saved) setStatus('This photo’s saved copy was deleted from this device, so new changes aren’t being saved. Export to keep a copy.');
+        })
+        .catch((err) => {
+          reportError(err, 'storage', { step: 'save-project' });
+          setStatus('Couldn’t save your changes on this device. Export to keep a copy.');
+        });
     };
     pendingSave.current = run;
     const timer = setTimeout(run, SAVE_DELAY_MS);
@@ -509,12 +562,14 @@ export default function Editor() {
         setProjectId(p.meta.id);
         setStaleImage(image);
         setSource(p.imageUri);
+        setSizeGroup(sizeGroupFor(restored.presetId));
         setStartDoc(startDocFor(paramTool ?? undefined, paramSub ?? undefined));
         reset(restored);
         setStatus(pendingNotice.current);
         pendingNotice.current = null;
       })
-      .catch(() => {
+      .catch((err) => {
+        reportError(err, 'storage', { step: 'open-project' });
         if (!cancelled) setStatus('That project couldn’t be opened on this device.');
       });
     return () => {
@@ -529,6 +584,7 @@ export default function Editor() {
     opening.current = true;
     flushSave();
     setStatus(null);
+    photoOpenedAt.current = nowMs();
     setStaleImage(image);
     if (!owner) {
       setProjectId(null);
@@ -544,7 +600,8 @@ export default function Editor() {
       setSource(p.imageUri);
       router.setParams({ project: p.meta.id });
       return p.imageUri;
-    } catch {
+    } catch (err) {
+      reportError(err, 'storage', { step: 'create-project' });
       setProjectId(null);
       setSource(uri);
       setStatus('This photo couldn’t be saved as a project, but you can still edit and export it.');
@@ -554,33 +611,50 @@ export default function Editor() {
 
   // The editor stays mounted under Projects and Collage, so only the focused screen may take a pasted, dropped or shared photo.
   const focused = useRef(false);
+
+  /** Opens a photo that arrived by drop, paste, share or file dialog, then shows its size warning if it has one. */
+  const openImported = async (uri: string, warning: string | null) => {
+    if (!focused.current) return;
+    track('photo_open');
+    await openPhoto(uri);
+    if (warning) setStatus(warning);
+  };
+  // A photo made on another screen (the collage) opens here as a new project when the editor comes back into view.
+  const openImportedRef = useRef(openImported);
+  useEffect(() => {
+    openImportedRef.current = openImported;
+  });
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      const uri = takePendingPhoto();
+      if (uri) void openImportedRef.current(uri, null);
       return () => {
         focused.current = false;
       };
     }, []),
   );
-
-  /** Opens a photo that arrived by drop, paste, share or file dialog, then shows its size warning if it has one. */
-  const openImported = async (uri: string, warning: string | null) => {
-    if (!focused.current) return;
-    await openPhoto(uri);
-    if (warning) setStatus(warning);
-  };
   const picker = usePhotoPicker(openImported, (message) => {
     if (focused.current) setStatus(message);
   });
 
+  // The editor works on a saved project. Without one (and no photo on its way in, such as one the collage
+  // handed over above), Home is the place to start. Declared after the effects that can open a photo.
+  useEffect(() => {
+    if (!params.project && !opening.current) router.replace('/home' as never);
+  }, [params.project, router]);
+
   // ---- AI tools ----
 
+  const openPlans = () => router.push('/paywall');
+
+  // The AI tools are paid. Free sees "See paid plans" instead, so there is no allowance to read.
   useEffect(() => {
-    if (tool !== 'ai' && tool !== 'upscale') return;
+    if ((tool !== 'ai' && tool !== 'upscale') || !isPaid) return;
     getAiUsage()
       .then(setAiUsage)
       .catch(() => setAiUsage(null));
-  }, [tool]);
+  }, [tool, isPaid]);
 
   /** Photo size, and the enlargement factors that stay within the upscaler's 17 megapixel limit. */
   const photoW = image?.width() ?? 0;
@@ -596,6 +670,11 @@ export default function Editor() {
   /** Enlarges the photo with the Vertex AI upscaler. The result opens as a new project, like the other AI tools. */
   const runUpscale = async () => {
     if (!image || aiBusy || !chosenFactor || source === null) return;
+    if (!isPaid) return openPlans();
+    if (isOffline()) {
+      setStatus(offlineMessage('ai'));
+      return;
+    }
     const before = { source, w: photoW, h: photoH };
     setAiBusy(true);
     setStatus(null);
@@ -607,7 +686,7 @@ export default function Editor() {
         height: photoH,
         factor: chosenFactor,
       });
-      setAiUsage({ used: result.used, limit: result.limit });
+      setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
       const afterSource = await openPhoto(await aiResultUri(result.image, result.mimeType));
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
@@ -617,7 +696,10 @@ export default function Editor() {
       setUpscaleRun({ beforeSource: before.source, beforeW: before.w, beforeH: before.h, afterSource });
       setCompareFor('upscale');
       setStatus('Done. Your original photo is still in My images.');
+      track('ai_edit', { op: 'upscale', ok: true });
     } catch (err) {
+      track('ai_edit', { op: 'upscale', ok: false });
+      if (!(err instanceof AccountError)) reportError(err, 'ai', { op: 'upscale' });
       setStatus(err instanceof AccountError ? err.message : 'Enlarging didn’t work. Try again.');
     } finally {
       setAiBusy(false);
@@ -626,11 +708,16 @@ export default function Editor() {
 
   /** Sends the photo to the AI. The result opens as a new project, so the original stays in My images. */
   const runAi = async () => {
+    if (!isPaid) return openPlans();
     if (aiOp === 'upscale') return runUpscale();
     if (!image || aiBusy) return;
     const text = aiText.trim();
-    if (aiOp !== 'expand' && !text) {
+    if ((aiOp === 'background' || aiOp === 'remove') && !text) {
       setStatus('Describe what you want first.');
+      return;
+    }
+    if (isOffline()) {
+      setStatus(offlineMessage('ai'));
       return;
     }
     setAiBusy(true);
@@ -646,13 +733,43 @@ export default function Editor() {
       if (!small) throw new Error('Rendering failed');
       const aspect = aiOp === 'expand' ? closestAspect(fullW, preset.height) : closestAspect(image.width(), image.height());
       const result = await runAiEdit({ op: aiOp, image: small.encodeToBase64(ImageFormat.JPEG, 90), aspect, prompt: text });
-      setAiUsage({ used: result.used, limit: result.limit });
-      await openPhoto(await aiResultUri(result.image, result.mimeType));
+      setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
+      if (aiOp === 'cutout') {
+        // The AI draws the subject on flat green; the green is made transparent here, on the device.
+        const png = greenScreenToPng(result.image);
+        if (!png) throw new CutoutError();
+        await openPhoto(await aiResultUri(png, 'image/png'));
+        setFormat('png');
+      } else {
+        await openPhoto(await aiResultUri(result.image, result.mimeType));
+      }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
-      edit({ rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 }, 'ai-reset');
+      edit(
+        {
+          rotation: 0,
+          flipH: false,
+          flipV: false,
+          crop: 'original',
+          cropX: 0,
+          cropY: 0,
+          panX: 0,
+          panY: 0,
+          ...(aiOp === 'cutout' ? { background: 'transparent' as const, shadow: false } : null),
+        },
+        'ai-reset',
+      );
       setStatus('Done. Your original photo is still in My images.');
+      track('ai_edit', { op: aiOp, ok: true });
     } catch (err) {
-      setStatus(err instanceof AccountError ? err.message : 'The AI edit didn’t work. Try again.');
+      track('ai_edit', { op: aiOp, ok: false });
+      if (!(err instanceof AccountError)) reportError(err, 'ai', { op: aiOp });
+      setStatus(
+        err instanceof AccountError
+          ? err.message
+          : err instanceof CutoutError
+            ? 'The background couldn’t be removed cleanly this time. Try again, or try a photo where the subject stands out more.'
+            : 'The AI edit didn’t work. Try again.',
+      );
     } finally {
       setAiBusy(false);
     }
@@ -693,6 +810,14 @@ export default function Editor() {
     originalBytes,
     compare,
     setCompare,
+    exporting,
+    exportStep,
+    cancelExport,
+    checkFileSize,
+    sizeCheck,
+    isPaid,
+    tier,
+    openPlans,
     selectedId,
     setSelectedId,
     selected,
@@ -722,7 +847,7 @@ export default function Editor() {
 
   const title = slides > 1 ? `${preset.name} · ${slides} slides` : preset.name;
   const canCopy = slides === 1 && canCopyImage();
-  const exportLabel = exporting ? 'Exporting…' : slides > 1 ? `Export ${slides} slides` : 'Export';
+  const exportLabel = exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export';
 
   const specBar = (
     <View>
@@ -760,6 +885,17 @@ export default function Editor() {
     </View>
   );
 
+  // Shown while the files are being made. Once they are being saved there is nothing left to stop.
+  const cancelButton =
+    exporting && exportStep === 'making' ? (
+      <Button
+        label="Cancel"
+        variant="secondary"
+        onPress={cancelExport}
+        style={styles.secondary}
+        accessibilityHint="Stops making the file. Nothing is saved."
+      />
+    ) : null;
   const exportButton = (
     <PrimaryButton
       label={exportLabel}
@@ -779,6 +915,7 @@ export default function Editor() {
         <IconButton icon="upload" label="Choose photo" onPress={picker.choose} />
         {picker.canCamera ? <IconButton icon="camera" label="Camera" onPress={picker.camera} /> : null}
         {canCopy ? <IconButton icon="copy" label="Copy" disabled={!image || exporting} onPress={copyPhoto} /> : null}
+        {cancelButton}
         {exportButton}
       </View>
     ) : (
@@ -796,6 +933,7 @@ export default function Editor() {
               accessibilityHint={`Copies a ${preset.width} by ${preset.height} PNG to the clipboard`}
             />
           ) : null}
+          {cancelButton}
         </View>
         {exportButton}
       </>

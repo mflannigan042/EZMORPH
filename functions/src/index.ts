@@ -3,31 +3,25 @@ import * as logger from 'firebase-functions/logger';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import type Stripe from 'stripe';
 
-import {
-  customerIdFor,
-  getOrCreateCustomer,
-  grantLifetime,
-  hasHadSubscription,
-  revokeLifetime,
-  syncEntitlement,
-  uidForCustomer,
-} from './billing.js';
+import { customerIdFor, getOrCreateCustomer, syncEntitlement, uidForCustomer } from './billing.js';
 import {
   BILLING,
   ENTITLEMENTS,
   PRICE_LOOKUP_KEYS,
+  REVENUECAT_API_KEY,
   STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET,
-  TRIAL_DAYS,
   WEB_ORIGINS,
   db,
+  isPlanId,
   stripe,
-  type PlanId,
 } from './config.js';
 import { deleteReportsFor } from './report.js';
+import { deleteRevenueCatCustomer } from './revenuecat.js';
 
 export { aiEdit, getAiUsage } from './ai.js';
 export { reportAiResult } from './report.js';
+export { revenuecatWebhook, syncPlayEntitlement } from './revenuecat.js';
 export { upscaleImage } from './upscale.js';
 
 /** Accepts only return URLs on EZMorph's own web origins, so Checkout can't be used as an open redirect. */
@@ -49,26 +43,22 @@ function safeReturnUrl(raw: unknown): string {
   return `${url.origin}${url.pathname}`;
 }
 
-function isPlan(value: unknown): value is PlanId {
-  return typeof value === 'string' && value in PRICE_LOOKUP_KEYS;
-}
-
 /**
- * Starts a Stripe Checkout (Managed Payments) for the signed-in user and
- * returns the hosted page URL. Monthly includes a 3-day trial for customers
- * who have never subscribed; a card is collected up front.
+ * Starts a Stripe Checkout (Managed Payments) for the signed-in user and returns the hosted page URL.
+ * Every plan is a monthly subscription with no free trial. Someone who already has a paid plan changes
+ * plan in the Customer Portal instead (see createPortalSession), so a second subscription can't be started here.
  */
 export const createCheckoutSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to subscribe.');
 
   const { plan, returnUrl } = (request.data ?? {}) as { plan?: unknown; returnUrl?: unknown };
-  if (!isPlan(plan)) throw new HttpsError('invalid-argument', 'Choose Monthly, Yearly or Lifetime.');
+  if (!isPlanId(plan)) throw new HttpsError('invalid-argument', 'Choose Pro, Ultimate or Max.');
   const base = safeReturnUrl(returnUrl);
 
   const entitlement = (await db.collection(ENTITLEMENTS).doc(uid).get()).data();
-  if (entitlement?.pro && (entitlement.plan === 'lifetime' || plan !== 'lifetime')) {
-    throw new HttpsError('failed-precondition', 'You already have EZMorph Pro.');
+  if (entitlement?.pro) {
+    throw new HttpsError('failed-precondition', 'You already have a paid plan. Use Manage subscription to change it.');
   }
 
   const customer = await getOrCreateCustomer(uid, request.auth?.token.email);
@@ -81,23 +71,16 @@ export const createCheckoutSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, as
 
   const metadata = { uid, plan };
   const params: Stripe.Checkout.SessionCreateParams = {
+    mode: 'subscription',
     customer,
     client_reference_id: uid,
     line_items: [{ price: price.id, quantity: 1 }],
     managed_payments: { enabled: true },
     metadata,
+    subscription_data: { metadata },
     success_url: `${base}?checkout=success`,
     cancel_url: `${base}?checkout=canceled`,
   };
-
-  if (plan === 'lifetime') {
-    params.mode = 'payment';
-    params.payment_intent_data = { metadata };
-  } else {
-    const trial = plan === 'monthly' && !(await hasHadSubscription(customer));
-    params.mode = 'subscription';
-    params.subscription_data = { metadata, ...(trial ? { trial_period_days: TRIAL_DAYS } : {}) };
-  }
 
   const session = await stripe().checkout.sessions.create(params);
   if (!session.url) throw new HttpsError('internal', 'Stripe did not return a checkout page.');
@@ -119,13 +102,13 @@ export const createPortalSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, asyn
 
 /**
  * Deletes the signed-in user's EZMorph account: cancels any website
- * subscription right away, removes their records, then deletes the Firebase
- * Auth user. App Store and Google Play subscriptions can't be canceled from
+ * subscription right away, deletes their RevenueCat customer, removes their
+ * records, then deletes the Firebase Auth user. App Store and Google Play subscriptions can't be canceled from
  * here; the app tells people to cancel those in their store settings.
  * TODO(apple, release 2): revoke the Sign in with Apple token here once the Apple
  * Developer account exists (required by App Store guideline 5.1.1(v)).
  */
-export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
+export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY, REVENUECAT_API_KEY] }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to delete your account.');
 
@@ -143,6 +126,17 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
       .catch((err) => logger.warn('Could not mark Stripe customer as deleted', { uid, err: String(err) }));
   }
 
+  // The RevenueCat purchase record goes before our own records and the Firebase user, so if RevenueCat is
+  // down the person can try again with everything still in place. Google Play subscriptions keep billing
+  // until they cancel in Play; the app says so.
+  let revenueCat: 'deleted' | 'absent' | 'skipped';
+  try {
+    revenueCat = await deleteRevenueCatCustomer(uid);
+  } catch (err) {
+    logger.error('Could not delete the RevenueCat customer; account kept so it can be retried', { uid, err: String(err) });
+    throw new HttpsError('unavailable', 'We couldn’t finish deleting your account. Nothing was lost; please try again in a few minutes.');
+  }
+
   await Promise.all([
     db.collection(ENTITLEMENTS).doc(uid).delete(),
     db.collection(BILLING).doc(uid).delete(),
@@ -155,7 +149,7 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (req
   } catch (err) {
     if ((err as { code?: string }).code !== 'auth/user-not-found') throw err;
   }
-  logger.info('Account deleted', { uid, hadStripeCustomer: Boolean(customer) });
+  logger.info('Account deleted', { uid, hadStripeCustomer: Boolean(customer), revenueCat });
   return { deleted: true };
 });
 
@@ -175,12 +169,7 @@ async function handleEvent(event: Stripe.Event) {
         logger.warn('Checkout session without user or customer', { session: session.id });
         return;
       }
-      if (session.mode === 'payment') {
-        // Card payments are paid at completion; delayed methods arrive as async_payment_succeeded.
-        if (session.payment_status === 'paid') await grantLifetime(uid, customer, idOf(session.payment_intent));
-      } else {
-        await syncEntitlement(uid, customer);
-      }
+      await syncEntitlement(uid, customer);
       return;
     }
 
@@ -207,18 +196,6 @@ async function handleEvent(event: Stripe.Event) {
         return;
       }
       await syncEntitlement(uid, customer);
-      return;
-    }
-
-    case 'charge.refunded': {
-      const charge = event.data.object;
-      const pi = idOf(charge.payment_intent);
-      const customer = idOf(charge.customer);
-      if (!charge.refunded || !pi || !customer) return; // partial refunds keep access
-      const intent = await stripe().paymentIntents.retrieve(pi);
-      if (intent.metadata?.plan === 'lifetime' && intent.metadata.uid) {
-        await revokeLifetime(intent.metadata.uid, customer);
-      }
       return;
     }
 

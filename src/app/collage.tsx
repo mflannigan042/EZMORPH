@@ -11,7 +11,8 @@ import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
 import { SpecBar } from '@/components/SpecBar';
-import { Chip, ChipRow, Label } from '@/components/ui';
+import { Button, Chip, ChipRow, Label } from '@/components/ui';
+import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import {
   CollageScene,
@@ -20,7 +21,8 @@ import {
   type CellView,
   type CollageState,
 } from '@/features/collage/CollageScene';
-import { MAX_PHOTOS, MIN_PHOTOS, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { MAX_PHOTOS, MIN_PHOTOS, cellAt, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { aiResultUri } from '@/features/ai/resultUri';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
@@ -29,8 +31,11 @@ import { saveAndShare } from '@/features/editor/saveImage';
 import { encodeImage } from '@/features/export/encodeImage';
 import { skiaEncoder } from '@/features/export/render';
 import { capPhotos, checkSize } from '@/features/import/limits';
+import { setPendingPhoto } from '@/features/import/pending';
 import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
+import { SizePicker } from '@/features/sizes/SizePicker';
 import { describeExport } from '@/features/sizes/targetSize';
+import { reportError } from '@/lib/monitoring';
 
 const SHAPES = [
   { id: '1:1', width: 1080, height: 1080 },
@@ -86,8 +91,6 @@ function disposeLater(images: (SkImage | null)[], exporting: { current: boolean 
   setTimeout(tick, 500);
 }
 
-const hit = (rects: Rect[], x: number, y: number) => rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-
 const cellFit = (s: Slot, r: Rect) =>
   fitLayout({ ow: s.image?.width() ?? 1, oh: s.image?.height() ?? 1, width: r.w, height: r.h, pad: 0, fit: 'cover', zoom: s.zoom, panX: s.panX, panY: s.panY });
 
@@ -135,7 +138,7 @@ function CollagePreview({
     const onWheel = (e: WheelEvent) => {
       const { slots: s, rects: r, onSelect: select, onView: view } = latest.current;
       const bounds = el.getBoundingClientRect();
-      const i = hit(r, e.clientX - bounds.left, e.clientY - bounds.top);
+      const i = cellAt(r, e.clientX - bounds.left, e.clientY - bounds.top);
       if (i < 0 || !s[i].image) return;
       e.preventDefault();
       select(s[i].id);
@@ -169,7 +172,7 @@ function CollagePreview({
           accessibilityHint="Drag a photo to move it. Pinch or scroll to zoom."
           onStartShouldSetResponder={(e) => {
             const { locationX: x, locationY: y } = e.nativeEvent;
-            const s = slots[hit(rects, x, y)];
+            const s = slots[cellAt(rects, x, y)];
             if (!s?.image) return false;
             onSelect(s.id);
             drag.current = { id: s.id, x, y, panX: s.panX, panY: s.panY, dist: 0, zoom: s.zoom };
@@ -261,7 +264,8 @@ export default function Collage() {
   const [margin, setMargin] = useState(12);
   const [radius, setRadius] = useState(16);
   const [background, setBackground] = useState<string>(SWATCHES[0].color);
-  const [shapeId, setShapeId] = useState<(typeof SHAPES)[number]['id']>('1:1');
+  const [shapeId, setShapeId] = useState<string>(SHAPES[0].id);
+  const [moreSizes, setMoreSizes] = useState(false);
   const [format, setFormat] = useState<ExportFormat>('jpg');
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [status, setStatus] = useState<string | null>(null);
@@ -286,7 +290,8 @@ export default function Collage() {
 
   const count = slots.length;
   const hasCollage = count >= MIN_PHOTOS;
-  const shape = SHAPES.find((s) => s.id === shapeId) ?? SHAPES[0];
+  const quickShape = SHAPES.some((s) => s.id === shapeId);
+  const shape = SHAPES.find((s) => s.id === shapeId) ?? ALL_SIZES.find((p) => p.id === shapeId) ?? SHAPES[0];
   const layout = pickLayout(layoutId, count);
   const selected = slots.find((s) => s.id === selectedId) ?? null;
   const emptyCells = slots.filter((s) => !s.image).length;
@@ -350,6 +355,9 @@ export default function Collage() {
         left > 0 ? `A collage holds up to ${MAX_PHOTOS} photos, so ${left} ${left === 1 ? 'was' : 'were'} left out.` : null,
       ].filter(Boolean);
       setStatus(notes.length ? notes.join(' ') : null);
+    } catch (err) {
+      reportError(err, 'storage', { step: 'collage-pick' });
+      setStatus('The photos couldn’t be opened. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -378,22 +386,28 @@ export default function Collage() {
       releaseUri(old.uri);
       disposeLater([old.image], exportingRef);
       setStatus(null);
+    } catch (err) {
+      reportError(err, 'storage', { step: 'collage-pick' });
+      setStatus('The photo couldn’t be opened. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
+  /** Lets go of every photo, with `message` as the status afterwards. */
+  const clear = (message: string | null) => {
+    slots.forEach((s) => releaseUri(s.uri));
+    disposeLater(slots.map((s) => s.image), exportingRef);
+    setSelectedId(null);
+    setSlots([]);
+    setStatus(message);
+  };
+
   const removePhoto = (id: string) => {
     const gone = slots.find((s) => s.id === id);
     if (!gone) return;
+    if (count - 1 < MIN_PHOTOS) return clear('A collage needs at least 2 photos. Choose photos to start again.');
     setSelectedId(null);
-    if (count - 1 < MIN_PHOTOS) {
-      slots.forEach((s) => releaseUri(s.uri));
-      disposeLater(slots.map((s) => s.image), exportingRef);
-      setSlots([]);
-      setStatus('A collage needs at least 2 photos. Choose photos to start again.');
-      return;
-    }
     // The layout follows the new count by itself: `pickLayout` falls back to the first one that fits.
     setSlots(slots.filter((s) => s.id !== id));
     releaseUri(gone.uri);
@@ -415,8 +429,31 @@ export default function Collage() {
       const { base64, info } = encodeImage(skiaEncoder(full), { format, quality, maxKB: null });
       const result = await saveAndShare(base64, `EZMorph-collage-${stamp}.${fmt.ext}`, format);
       setStatus(`${result.message} ${fmt.label}, ${describeExport(info)}`);
-    } catch {
-      setStatus('Export didn’t work. Try again, or use smaller photos.');
+    } catch (err) {
+      reportError(err, 'export', { stage: 'collage' });
+      setStatus('The collage couldn’t be saved. Try a smaller size or another format.');
+    } finally {
+      full?.dispose();
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
+
+  /** Draws the collage as a JPG and hands it to the editor, which opens it as a new project. */
+  const editFurther = async () => {
+    if (!canExport) return;
+    exportingRef.current = true;
+    setExporting(true);
+    setStatus(null);
+    let full: SkImage | null = null;
+    try {
+      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state });
+      const { base64 } = encodeImage(skiaEncoder(full), { format: 'jpg', quality: 95, maxKB: null });
+      setPendingPhoto(await aiResultUri(base64, 'image/jpeg'));
+      router.dismissTo('/editor');
+    } catch (err) {
+      reportError(err, 'export', { stage: 'collage' });
+      setStatus('The collage couldn’t be opened in the editor. Please try again.');
     } finally {
       full?.dispose();
       exportingRef.current = false;
@@ -454,6 +491,7 @@ export default function Collage() {
           </Pressable>
         ))}
         {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
+        <Chip label="Clear all" selected={false} action onPress={() => clear(null)} />
       </View>
       {selected ? (
         <>
@@ -462,7 +500,14 @@ export default function Collage() {
             <Chip label="Remove photo" selected={false} action onPress={() => removePhoto(selected.id)} />
           </ChipRow>
           {selected.image ? (
-            <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
+            <>
+              <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
+              <SliderRow label="Move left / right" value={Math.round(selected.panX * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panX: v / 100 })} />
+              <SliderRow label="Move up / down" value={Math.round(selected.panY * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panY: v / 100 })} />
+              <ChipRow>
+                <Chip label="Reset position" selected={false} action onPress={() => onView(selected.id, { zoom: 1, panX: 0, panY: 0 })} />
+              </ChipRow>
+            </>
           ) : null}
         </>
       ) : (
@@ -494,9 +539,20 @@ export default function Collage() {
       <Label style={styles.section}>Shape</Label>
       <ChipRow>
         {SHAPES.map((s) => (
-          <Chip key={s.id} label={s.id} sublabel={`${s.width}×${s.height}`} selected={s.id === shapeId} onPress={() => setShapeId(s.id)} />
+          <Chip
+            key={s.id}
+            label={s.id}
+            sublabel={`${s.width}×${s.height}`}
+            selected={s.id === shapeId}
+            onPress={() => {
+              setShapeId(s.id);
+              setMoreSizes(false);
+            }}
+          />
         ))}
+        <Chip label="More sizes" sublabel={quickShape ? undefined : `${shape.width}×${shape.height}`} selected={!quickShape} onPress={() => setMoreSizes((m) => !m)} />
       </ChipRow>
+      {moreSizes ? <SizePicker selectedId={shapeId} onSelect={(p) => setShapeId(p.id)} /> : null}
 
       <Label style={styles.section}>Format</Label>
       <ChipRow>
@@ -551,7 +607,10 @@ export default function Collage() {
         panel={panel}
         actions={
           hasCollage ? (
-            <PrimaryButton label={exporting ? 'Exporting…' : 'Export'} icon="download" disabled={!canExport} onPress={exportCollage} />
+            <>
+              <PrimaryButton label={exporting ? 'Exporting…' : 'Export'} icon="download" disabled={!canExport} onPress={exportCollage} />
+              <Button label="Edit further" variant="secondary" disabled={!canExport} onPress={editFurther} />
+            </>
           ) : null
         }
         status={dragging ? 'Drop photos to add them' : (status ?? blocked)}

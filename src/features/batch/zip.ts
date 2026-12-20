@@ -15,7 +15,7 @@ export function crc32(data: Uint8Array): number {
 const UTF8_NAMES = 0x0800;
 
 /** DOS date and time, which is what a zip stores (2-second steps, years from 1980). */
-function dosStamp(d: Date): { time: number; date: number } {
+export function dosStamp(d: Date): { time: number; date: number } {
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
     date: (Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),

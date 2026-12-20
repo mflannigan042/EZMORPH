@@ -10,21 +10,25 @@ import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
-import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, SIZE_GROUPS, sizesIn, type SizeGroup } from '@/constants/presets';
+import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { LONGEST_SIDES, describeBatch, type BatchOutcome } from '@/features/batch/batchRules';
 import { heldBytesExceeded } from '@/features/batch/heldBytes';
-import { MAX_BATCH, addToQueue, fromPicked, percentOf, summary, type BatchItem } from '@/features/batch/queue';
+import { MAX_BATCH, addToQueue, fromPicked, percentOf, removeFromQueue, summary, type BatchItem } from '@/features/batch/queue';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { runBatch, type BatchOutput, type BatchSettings } from '@/features/batch/runBatch';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
+import { LOOKS, looksIn } from '@/features/editor/looks';
 import { Card, SizeInput, Swatch, styles as shared } from '@/features/editor/panels/shared';
 import { saveAndShare, saveZip } from '@/features/editor/saveImage';
 import { savedLabel, specLine } from '@/features/export/spec';
 import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
 import { clampPx } from '@/features/sizes/customSize';
 import { resolvePreset } from '@/features/sizes/resolvePreset';
+import { SizePicker } from '@/features/sizes/SizePicker';
 import { formatBytes, formatKB } from '@/features/sizes/targetSize';
+import { reportError } from '@/lib/monitoring';
 
 const STATUS_LABEL: Record<BatchItem['status'], string> = {
   queued: 'Queued',
@@ -44,10 +48,15 @@ const STATUS_COLOR: Record<BatchItem['status'], string> = {
 
 const MEMORY_SKIP = 'Not run: memory limit reached';
 
+/** None, then the Classic looks. The full set of looks is in the editor. */
+const LOOK_CHOICES = [LOOKS[0], ...looksIn('Classic').filter((l) => l.id !== 'original')];
+
 const START_SETTINGS: BatchSettings = {
   presetId: 'original',
   customW: 1080,
   customH: 1080,
+  longest: null,
+  look: 'original',
   fit: 'contain',
   background: 'blur',
   color: BORDER_COLORS[0],
@@ -67,7 +76,6 @@ export default function Batch() {
   const [uris, setUris] = useState<Record<string, string>>({});
   const [outputs, setOutputs] = useState<Record<string, BatchOutput>>({});
   const [settings, setSettings] = useState<BatchSettings>(START_SETTINGS);
-  const [group, setGroup] = useState<SizeGroup>(SIZE_GROUPS[0]);
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [runTotal, setRunTotal] = useState(0);
@@ -139,9 +147,19 @@ export default function Batch() {
     }
     try {
       ingest(await pickPhotos(room));
-    } catch {
+    } catch (err) {
+      reportError(err, 'storage', { step: 'batch-pick' });
       setNote('Couldn’t open your photos. Check photo access in Settings.');
     }
+  };
+
+  /** Takes one photo out of the list before a run, and lets go of its address. */
+  const remove = (id: string) => {
+    if (running) return;
+    releaseUri(uris[id]);
+    setItems((all) => removeFromQueue(all, id));
+    setUris(({ [id]: _gone, ...rest }) => rest);
+    setNote(null);
   };
 
   const run = async () => {
@@ -149,6 +167,7 @@ export default function Batch() {
     cancel.current = false;
     setStopping(false);
     setRunning(true);
+    const runTotal0 = queued;
     setRunTotal(queued);
     setNote(null);
     setConfirmClear(false);
@@ -183,14 +202,16 @@ export default function Batch() {
       });
     } finally {
       const end = summary(last);
+      const outcome: BatchOutcome = {
+        done: end.done,
+        failed: last.filter((i) => i.status === 'failed').map((i) => ({ name: i.name, reason: i.reason ?? 'It didn’t work.' })),
+        canceled: cancel.current && !tooMuch,
+        total: runTotal0,
+      };
       setNote(
         last.some((i) => i.reason === MEMORY_SKIP)
           ? `Stopped at ${photos(end.done)}: results are using a lot of memory. Download these, then start another batch.`
-          : cancel.current && !tooMuch
-            ? `Cancelled. ${photos(end.done)} ${end.done === 1 ? 'is' : 'are'} done and ready to download.`
-            : end.failed > 0
-              ? `${photos(end.failed)} failed. The reasons are in the list.`
-              : null,
+          : describeBatch(outcome, 'ready to download'),
       );
       setRunning(false);
     }
@@ -249,7 +270,7 @@ export default function Batch() {
       : note;
 
   const spec = isOriginal
-    ? `Each photo’s own size · ${fmt.lossy ? `${fmt.label} ${settings.quality}%` : fmt.label}`
+    ? `${settings.longest === null ? 'Each photo’s own size' : `Longest side ${settings.longest} px`} · ${fmt.lossy ? `${fmt.label} ${settings.quality}%` : fmt.label}`
     : specLine({ width: preset.width, height: preset.height, format: settings.format, quality: settings.quality, bytes: null });
 
   const actions =
@@ -259,6 +280,7 @@ export default function Batch() {
       <>
         <PrimaryButton label={`Run on ${photos(queued)}`} icon="batch" onPress={run} />
         <Button label="Add photos" variant="secondary" onPress={add} />
+        <Button label="Clear all" variant="ghost" onPress={reset} />
       </>
     ) : phase === 'finished' ? (
       <>
@@ -280,7 +302,16 @@ export default function Batch() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         headerRight={null}
         renderCanvas={(box) => (
-          <PhotoList box={box} items={items} uris={uris} outputs={outputs} runTotal={runTotal} onSave={saveOne} web={web} />
+          <PhotoList
+            box={box}
+            items={items}
+            uris={uris}
+            outputs={outputs}
+            runTotal={runTotal}
+            onSave={saveOne}
+            onRemove={running ? null : remove}
+            web={web}
+          />
         )}
         specBar={
           <View>
@@ -306,33 +337,32 @@ export default function Batch() {
                   onPress={() => set({ presetId: 'original' })}
                 />
               </ChipRow>
-              <ChipRow style={shared.gapTop}>
-                {SIZE_GROUPS.map((g) => (
-                  <Chip key={g} label={g} selected={g === group} onPress={() => !running && setGroup(g)} />
-                ))}
-              </ChipRow>
-              <ChipRow style={shared.gapTop}>
-                {sizesIn(group).map((p) => (
-                  <Chip
-                    key={p.id}
-                    label={p.short}
-                    sublabel={`${p.width}×${p.height}`}
-                    selected={p.id === settings.presetId}
-                    onPress={() => set({ presetId: p.id })}
-                  />
-                ))}
-                <Chip
-                  label="Custom"
-                  sublabel={`${settings.customW}×${settings.customH}`}
-                  selected={settings.presetId === 'custom'}
-                  onPress={() => set({ presetId: 'custom' })}
+              <View style={shared.gapTop}>
+                <SizePicker
+                  selectedId={settings.presetId}
+                  onSelect={(p) => set({ presetId: p.id })}
+                  custom={{
+                    selected: settings.presetId === 'custom',
+                    sublabel: `${settings.customW}×${settings.customH}`,
+                    onPress: () => set({ presetId: 'custom' }),
+                  }}
                 />
-              </ChipRow>
+              </View>
               {isOriginal ? (
-                <Text style={[shared.hint, styles.hint]}>
-                  Original size keeps each photo’s own pixels, so Batch works as a bulk compressor. Photos over 17 megapixels are scaled down
-                  to 17 MP.
-                </Text>
+                <>
+                  <Label style={shared.gapTop}>Longest side</Label>
+                  <ChipRow>
+                    <Chip label="Original" selected={settings.longest === null} onPress={() => set({ longest: null })} />
+                    {LONGEST_SIDES.map((n) => (
+                      <Chip key={n} label={`${n} px`} selected={settings.longest === n} onPress={() => set({ longest: n })} />
+                    ))}
+                  </ChipRow>
+                  <Text style={[shared.hint, styles.hint]}>
+                    {settings.longest === null
+                      ? 'Original size keeps each photo’s own pixels, so Batch works as a bulk compressor. Photos over 17 megapixels are scaled down to 17 MP.'
+                      : 'Each photo keeps its own shape. Use this to shrink, enlarge, convert or compress a whole folder.'}
+                  </Text>
+                </>
               ) : null}
               {settings.presetId === 'custom' ? (
                 <>
@@ -359,19 +389,31 @@ export default function Batch() {
                 </>
               ) : null}
             </Card>
-  
+
             {isOriginal ? null : (
               <Card title="Photo fit">
                 <View style={shared.row}>
-                  <Chip label="Fit" selected={settings.fit === 'contain'} onPress={() => set({ fit: 'contain' })} />
-                  <Chip label="Fill" selected={settings.fit === 'cover'} onPress={() => set({ fit: 'cover' })} />
+                  <Chip label="No crop" selected={settings.fit === 'contain'} onPress={() => set({ fit: 'contain' })} />
+                  <Chip label="Fill frame" selected={settings.fit === 'cover'} onPress={() => set({ fit: 'cover' })} />
+                  <Chip label="Stretch" selected={settings.fit === 'stretch'} onPress={() => set({ fit: 'stretch' })} />
                 </View>
+                {settings.fit === 'stretch' ? (
+                  <Text style={[shared.hint, styles.hint]}>
+                    Stretch pulls each photo to the exact shape of the frame, so people and objects look squashed or stretched. Pick No
+                    crop or Fill frame to keep the photo in proportion.
+                  </Text>
+                ) : null}
                 {settings.fit === 'contain' ? (
                   <>
                     <Label style={shared.gapTop}>Background</Label>
                     <View style={shared.row}>
                       <Chip label="Blur" selected={settings.background === 'blur'} onPress={() => set({ background: 'blur' })} />
                       <Chip label="Color" selected={settings.background === 'color'} onPress={() => set({ background: 'color' })} />
+                      <Chip
+                        label="Transparent"
+                        selected={settings.background === 'transparent'}
+                        onPress={() => set({ background: 'transparent' })}
+                      />
                     </View>
                     {settings.background === 'color' ? (
                       <View style={[shared.row, shared.gapTop]}>
@@ -386,11 +428,30 @@ export default function Batch() {
                         ))}
                       </View>
                     ) : null}
+                    {settings.background === 'transparent' ? (
+                      <Text style={[shared.hint, styles.hint]}>
+                        Transparent areas stay see-through in PNG and WebP.{' '}
+                        {settings.format === 'jpg' ? 'JPG can’t be transparent, so a JPG is filled with white.' : ''}
+                      </Text>
+                    ) : null}
                   </>
                 ) : null}
               </Card>
             )}
-  
+
+            <Card title="Look (optional)">
+              <ChipRow>
+                {LOOK_CHOICES.map((l) => (
+                  <Chip
+                    key={l.id}
+                    label={l.id === 'original' ? 'None' : l.name}
+                    selected={settings.look === l.id}
+                    onPress={() => set({ look: l.id })}
+                  />
+                ))}
+              </ChipRow>
+            </Card>
+
             <Card title="Format">
               <ChipRow>
                 {FORMAT_ORDER.map((f) => (
@@ -440,6 +501,7 @@ function PhotoList({
   outputs,
   runTotal,
   onSave,
+  onRemove,
   web,
 }: {
   box: { w: number; h: number };
@@ -449,6 +511,8 @@ function PhotoList({
   /** Photos the last run started with, which leaves out any the picker already skipped. */
   runTotal: number;
   onSave: (id: string) => void;
+  /** Null while a run is going, when photos can't be taken out. */
+  onRemove: ((id: string) => void) | null;
   web: boolean;
 }) {
   const s = summary(items);
@@ -496,7 +560,15 @@ function PhotoList({
       ) : null}
       <View style={[styles.grid, { gap }]}>
         {items.map((item) => (
-          <Tile key={item.id} item={item} uri={uris[item.id]} out={outputs[item.id]} width={tileW} onSave={() => onSave(item.id)} />
+          <Tile
+            key={item.id}
+            item={item}
+            uri={uris[item.id]}
+            out={outputs[item.id]}
+            width={tileW}
+            onSave={() => onSave(item.id)}
+            onRemove={onRemove && item.status !== 'done' && item.status !== 'working' ? () => onRemove(item.id) : null}
+          />
         ))}
       </View>
     </ScrollView>
@@ -509,12 +581,14 @@ function Tile({
   out,
   width,
   onSave,
+  onRemove,
 }: {
   item: BatchItem;
   uri: string | undefined;
   out: BatchOutput | undefined;
   width: number;
   onSave: () => void;
+  onRemove: (() => void) | null;
 }) {
   const sizes =
     item.status === 'done' && item.outBytes !== null
@@ -537,6 +611,7 @@ function Tile({
       <View style={styles.statusRow}>
         <Text style={[styles.status, { color: STATUS_COLOR[item.status] }]}>{STATUS_LABEL[item.status]}</Text>
         {item.status === 'done' && out ? <IconButton icon="download" label={`Download ${out.fileName}`} onPress={onSave} /> : null}
+        {onRemove ? <IconButton icon="close" label={`Remove ${item.name}`} onPress={onRemove} /> : null}
       </View>
       {sizes ? <Text style={[styles.detail, { color: Colors.glow }]}>{sizes}</Text> : null}
       {item.reason ? <Text style={styles.detail}>{item.reason}</Text> : null}

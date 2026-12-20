@@ -1,10 +1,13 @@
-import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
+import { isPlanId } from '@/constants/plans';
 import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web';
 
+import { BillingError } from './errors';
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
 
+export * from './errors';
 export * from './types';
 
 const db = getFirestore(firebaseApp);
@@ -25,12 +28,13 @@ function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
   const num = (v: unknown) => (typeof v === 'number' ? v : null);
   return {
     pro: data.pro === true,
-    plan: (data.plan as PlanId | null) ?? null,
+    // A plan name we no longer sell (an old test purchase) reads as no name; the app treats it as Pro.
+    plan: isPlanId(data.plan) ? data.plan : null,
     status: (data.status as string | null) ?? null,
-    source: 'stripe',
+    // Stripe wrote every document before Google Play existed, so a missing source means Stripe.
+    source: data.source === 'play_store' || data.source === 'app_store' ? data.source : 'stripe',
     renewsAt: num(data.renewsAt),
     endsAt: num(data.endsAt),
-    trialEndsAt: num(data.trialEndsAt),
   };
 }
 
@@ -38,7 +42,14 @@ function toEntitlement(data: Record<string, unknown> | undefined): Entitlement {
 export const billing: BillingService = {
   isPreview: false,
 
-  canManage: (e) => e.source === 'stripe' && e.plan !== 'lifetime' && e.plan !== null,
+  canManage: (e) => e.pro && e.source === 'stripe',
+
+  // On the web a plan is changed in the Stripe Customer Portal (Manage subscription), never in the app.
+  canChangePlan: () => false,
+
+  async changePlan() {
+    throw new BillingError('Use Manage subscription to change your plan.', 'not-available');
+  },
 
   subscribe(uid, onChange) {
     return onSnapshot(
@@ -59,5 +70,11 @@ export const billing: BillingService = {
     const returnUrl = `${window.location.origin}/settings`;
     const { data } = await createPortalSession({ returnUrl });
     window.location.assign(data.url);
+  },
+
+  /** Web purchases live in Firestore, so restoring means asking the server again (not the cache). */
+  async restore(uid) {
+    const snap = await getDocFromServer(doc(db, 'entitlements', uid));
+    return toEntitlement(snap.data()).pro ? 'restored' : 'none';
   },
 };
