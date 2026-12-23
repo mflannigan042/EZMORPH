@@ -1,6 +1,11 @@
 /** Spoken names for every colour swatch in the app, so a screen reader says "Coral", not "#FF7A59". */
 const NAMES: Record<string, string> = {
   '#FFFFFF': 'White',
+  '#080C12': 'Abyssal Ink',
+  '#111923': 'Abyssal Panel',
+  '#202D3B': 'Abyssal Steel',
+  '#8299B2': 'Steel Blue',
+  '#C4D0DC': 'Pale Steel',
   '#0C1318': 'Ink',
   '#141E25': 'Dark teal',
   '#F3EDE5': 'Cream',

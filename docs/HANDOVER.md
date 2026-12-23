@@ -1,5 +1,15 @@
 # Handover
 
+## 23 December 2026
+
+- Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Updated the shared primary button and action components with the reference's luminous highlight, and aligned the side rail, tool dock, upload card and quick-tool surfaces to the steel panel system. Public routes, page copy and behavior are unchanged.
+- **Not visually verified yet:** no browser or device render was available during this pass.
+
+## 22 December 2026
+
+- Repaired `.claude/settings.json` into one valid JSON object and removed a local Anthropic authentication token that had been stored in the repository settings file. The provider token must be supplied through a secret or a local secret configuration, never committed.
+- Added the non-secret local Anthropic endpoint and model settings to `.claude/settings.json`; `ANTHROPIC_AUTH_TOKEN` remains only in the Git-ignored `.claude/settings.local.json`.
+
 Where the last session stopped. Update it after each change.
 
 Last updated: 19 December 2026 (redesign, Batch and Collage ported onto main; four-plan pricing; Android video resizing).

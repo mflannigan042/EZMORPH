@@ -3,28 +3,28 @@
  * Colors come from the EZMorph brand sheet; keep new UI on these tokens.
  */
 export const Colors = {
-  ink: '#0C1318', // page background
-  panel: '#141E25', // brand dark: panels, sheets
-  raised: '#1B2830', // buttons and chips at rest
-  line: '#26363F', // borders and dividers
-  control: '#66808C', // text-field borders and the unfilled slider track: 3:1 or better on ink, panel and raised
-  tide: '#25424B', // brand deep teal
-  glow: '#3CC3DC', // teal highlight from the logo
-  ember: '#D8A164', // brand orange
-  emberHot: '#F0A54E', // brighter orange for primary actions
+  ink: '#080C12', // Abyssal Steel: page background
+  panel: '#111923', // Abyssal Steel: panels, sheets
+  raised: '#202D3B', // Abyssal Steel: elevated controls
+  line: '#202D3B', // borders and dividers
+  control: '#8299B2', // text-field borders and the unfilled slider track
+  tide: '#111923', // brand deep steel
+  glow: '#C4D0DC', // steel highlight
+  ember: '#8299B2', // brand steel accent
+  emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust
   cream: '#F3EDE5', // primary text
-  muted: '#93A4AC', // secondary text
-  onEmber: '#1A1008', // text on orange buttons
-  danger: '#E5675C',
-  chipOn: '#F3EDE5', // selected pill or tile
-  onChipOn: '#101820', // text on a selected pill or tile
-  emberStart: '#F5B05A', // primary action gradient, light end
-  emberEnd: '#E0763A', // primary action gradient, deep end
+  muted: '#8299B2', // secondary text
+  onEmber: '#080C12', // text on steel-primary buttons
+  danger: '#EC7A70',
+  chipOn: '#8299B2', // selected pill or tile
+  onChipOn: '#080C12', // text on a selected pill or tile
+  emberStart: '#C4D0DC', // primary action gradient, highlight end
+  emberEnd: '#8299B2', // primary action gradient, steel end
   scrim: 'rgba(12,19,24,0.72)', // dim layer behind floating controls
-  edge: '#62767F', // borders of inputs and other controls that need 3:1 against the panel (WCAG 1.4.11)
-  selected: '#2A2A22', // background of a selected chip
-  planSelected: '#1F2420', // background of the selected plan on the paywall
+  edge: '#718999', // borders of inputs and other controls that need 3:1 against the panel (WCAG 1.4.11)
+  selected: '#202D3B', // background of a selected chip
+  planSelected: '#202D3B', // background of the selected plan on the paywall
 } as const;
 
 /** Window widths that choose the layout. Desktop shell is web only. */

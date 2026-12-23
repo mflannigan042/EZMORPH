@@ -81,6 +81,7 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && emberGradient,
+        variant === 'primary' && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
         pressed && { opacity: 0.85 },
@@ -182,6 +183,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  // Only primary actions receive the luminous steel highlight.
+  buttonPrimary: {
+    borderColor: Colors.cream,
+    boxShadow: '0 0 18px rgba(196,208,220,0.72)',
+    shadowColor: Colors.glow,
+    shadowOpacity: 0.72,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
   },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },

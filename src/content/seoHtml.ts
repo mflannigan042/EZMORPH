@@ -34,7 +34,7 @@ export const REDUCED_MOTION_CSS = `@media (prefers-reduced-motion: reduce) {
  * A visible keyboard focus ring. The browser's default ring is near-black, which disappears on the dark
  * background (WCAG 2.4.7, 1.4.11). The color is `Colors.emberHot`, 9:1 on the page background.
  */
-export const FOCUS_CSS = ':focus-visible { outline: 2px solid #F0A54E !important; outline-offset: 2px !important; }';
+export const FOCUS_CSS = ':focus-visible { outline: 2px solid #C4D0DC !important; outline-offset: 2px !important; }';
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
