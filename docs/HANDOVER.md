@@ -2,8 +2,8 @@
 
 ## 23 December 2026
 
-- Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Updated the shared primary button and action components with the reference's luminous highlight, and aligned the side rail, tool dock, upload card and quick-tool surfaces to the steel panel system. Public routes, page copy and behavior are unchanged.
-- **Not visually verified yet:** no browser or device render was available during this pass.
+- Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected controls now keep their dark base surface and use a translucent steel gradient that fades to transparent; primary actions no longer have a permanent bright outline and outer glow. Public routes, page copy and behavior are unchanged.
+- Typecheck, lint, contrast tests and unit tests pass. The web sign-in page renders; signed-in selection states and a native device have not been visually checked.
 
 ## 22 December 2026
 

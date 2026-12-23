@@ -5,6 +5,7 @@ import type { SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { FitMode } from '@/features/editor/EditorCanvas';
 
+import { selectionGlow } from './gradient';
 import { pressedProps } from './a11y';
 import './focusRing';
 
@@ -54,10 +55,10 @@ export function FormatCard({
           ) : null}
         </View>
       </View>
-      <Text numberOfLines={1} style={[styles.name, selected && { color: Colors.onChipOn }]}>
+      <Text numberOfLines={1} style={styles.name}>
         {preset.short}
       </Text>
-      <Text numberOfLines={1} style={[styles.dims, selected && { color: Colors.onChipOn }]}>
+      <Text numberOfLines={1} style={styles.dims}>
         {dims}
       </Text>
     </Pressable>
@@ -76,7 +77,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.raised,
   },
-  tileOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
   well: { height: FRAME_BOX.h, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
   frame: { backgroundColor: Colors.ink, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line },
   name: { color: Colors.cream, fontSize: 13, fontWeight: '700' },

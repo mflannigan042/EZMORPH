@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import type { ToolId } from '@/features/editor/tools';
 
+import { selectionGlow } from '../gradient';
 import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
 import '../focusRing';
@@ -23,8 +24,8 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
               {...pressedProps(on)}
               onPress={() => onChange(t.id)}
               style={[styles.item, on && styles.itemOn]}>
-              <Icon name={t.icon} size={22} color={on ? Colors.onChipOn : Colors.muted} />
-              <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.onChipOn : Colors.muted }]}>
+              <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
+              <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>
                 {t.label}
               </Text>
               {on ? <View style={styles.underline} /> : null}
@@ -49,7 +50,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  itemOn: { backgroundColor: Colors.chipOn },
+  itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
   label: { ...Type.small, fontSize: 12 },
-  underline: { position: 'absolute', left: Spacing.md, right: Spacing.md, bottom: 2, height: 3, borderRadius: 2, backgroundColor: Colors.glow, shadowColor: Colors.glow, shadowOpacity: 0.9, shadowRadius: 8, elevation: 6 },
+  underline: {
+    position: 'absolute',
+    left: Spacing.md,
+    right: Spacing.md,
+    bottom: 2,
+    height: 2,
+    borderRadius: 2,
+    backgroundImage: `linear-gradient(to right, transparent, ${Colors.glowSoft}, transparent)`,
+  },
 });

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { videoToolAvailable } from '@/features/video/resizeVideo';
 
+import { selectionGlow } from '../gradient';
 import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
 import '../focusRing';
@@ -57,8 +58,8 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
           on && styles.itemOn,
           pressed && !on && { backgroundColor: Colors.raised },
         ]}>
-        <Icon name={icon} size={22} color={on ? Colors.onChipOn : Colors.muted} />
-        {wide ? <Text style={[styles.label, { color: on ? Colors.onChipOn : Colors.muted }]}>{label}</Text> : null}
+        <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
+        {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
       </Pressable>
     );
   };
@@ -94,7 +95,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
-  itemOn: { backgroundColor: Colors.chipOn },
+  itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
   label: { ...Type.small, fontSize: 14 },
   bottom: { padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
 });

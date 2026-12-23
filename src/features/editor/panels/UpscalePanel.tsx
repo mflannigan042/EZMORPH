@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
 import { CompareSwitch } from '@/components/CompareSlider';
+import { selectionGlow } from '@/components/gradient';
 import { Button, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
@@ -31,8 +32,8 @@ export function UpscalePanel() {
                   {...pressedProps(on)}
                   onPress={() => setUpscaleFactor(f.id)}
                   style={[local.card, on && local.cardOn]}>
-                  <Text style={[local.cardTitle, on && { color: Colors.onChipOn }]}>{f.label}</Text>
-                  <Text style={[local.cardDims, on && { color: Colors.onChipOn }]}>{dims}</Text>
+                  <Text style={local.cardTitle}>{f.label}</Text>
+                  <Text style={local.cardDims}>{dims}</Text>
                 </Pressable>
               );
             })}
@@ -77,7 +78,7 @@ const local = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.raised,
   },
-  cardOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  cardOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
   cardTitle: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
   cardDims: { color: Colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
 });

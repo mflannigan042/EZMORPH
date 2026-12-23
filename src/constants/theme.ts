@@ -10,6 +10,7 @@ export const Colors = {
   control: '#8299B2', // text-field borders and the unfilled slider track
   tide: '#111923', // brand deep steel
   glow: '#C4D0DC', // steel highlight
+  glowSoft: 'rgba(130,153,178,0.22)', // translucent active-control highlight
   ember: '#8299B2', // brand steel accent
   emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust

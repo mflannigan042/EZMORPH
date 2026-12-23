@@ -8,6 +8,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { PLAN_IDS, TIERS, formatPrice, priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { selectionGlow } from '@/components/gradient';
 import { track } from '@/lib/analytics';
 import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
 import {
@@ -366,9 +367,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.raised,
   },
   planStack: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.xs },
-  // Selected is a cream tile with dark text, the one selection rule used everywhere.
-  planOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
-  onSelected: { color: Colors.onChipOn },
+  planOn: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
+  onSelected: { color: Colors.cream },
   radio: {
     width: 24,
     height: 24,

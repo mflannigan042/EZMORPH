@@ -14,6 +14,7 @@ import { SpecBar } from '@/components/SpecBar';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { selectionGlow } from '@/components/gradient';
 import {
   CollageScene,
   collageGeometry,
@@ -245,7 +246,7 @@ function LayoutThumb({ layout, selected, onPress }: { layout: Layout; selected: 
             width: Math.max(1, c.w * inner - 2),
             height: Math.max(1, c.h * inner - 2),
             borderRadius: 2,
-            backgroundColor: selected ? Colors.onChipOn : Colors.muted,
+            backgroundColor: selected ? Colors.cream : Colors.muted,
           }}
         />
       ))}
@@ -658,7 +659,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.line,
   },
-  tileOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
   photoThumb: {
     width: 48,
     height: 48,
