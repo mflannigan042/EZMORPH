@@ -51,5 +51,5 @@ const styles = StyleSheet.create({
   },
   itemOn: { backgroundColor: Colors.chipOn },
   label: { ...Type.small, fontSize: 12 },
-  underline: { position: 'absolute', left: Spacing.md, right: Spacing.md, bottom: 2, height: 3, borderRadius: 2, backgroundColor: Colors.emberHot },
+  underline: { position: 'absolute', left: Spacing.md, right: Spacing.md, bottom: 2, height: 3, borderRadius: 2, backgroundColor: Colors.glow, shadowColor: Colors.glow, shadowOpacity: 0.9, shadowRadius: 8, elevation: 6 },
 });

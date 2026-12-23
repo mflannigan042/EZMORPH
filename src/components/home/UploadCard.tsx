@@ -54,10 +54,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sheet,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: Colors.line,
+    borderColor: Colors.control,
     backgroundColor: Colors.panel,
   },
-  cardDragging: { borderColor: Colors.cream, backgroundColor: Colors.raised },
+  cardDragging: { borderColor: Colors.glow, backgroundColor: Colors.raised },
   badge: {
     width: 56,
     height: 56,
