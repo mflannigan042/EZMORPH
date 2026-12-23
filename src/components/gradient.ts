@@ -13,7 +13,7 @@ export const emberGradient = Platform.select<ViewStyle>({
   default: { backgroundColor: Colors.emberHot, experimental_backgroundImage: CSS } as ViewStyle,
 }) as ViewStyle;
 
-/** A translucent lower-edge glow that leaves the selected control's base surface visible. */
+/** A translucent radial glow that fades out around the selected control's base surface. */
 export const selectionGlow: ViewStyle = {
-  backgroundImage: `linear-gradient(to bottom, transparent 56%, ${Colors.glowSoft} 100%)`,
+  backgroundImage: `radial-gradient(ellipse farthest-corner at 50% 100%, ${Colors.glowSoft} 0%, transparent 82%)`,
 };
