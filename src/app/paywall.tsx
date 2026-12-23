@@ -275,7 +275,7 @@ export default function Paywall() {
               onPress={() => setPlan(id)}
               style={[styles.plan, on && styles.planOn]}>
               <View style={[styles.radio, on && styles.radioOn]}>
-                {on ? <Icon name="check" size={16} color={Colors.cream} /> : null}
+                {on ? <Icon name="check" size={16} color={Colors.onChipOn} /> : null}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.planName, on && styles.onSelected]}>{t.name}</Text>
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: Colors.onChipOn, backgroundColor: Colors.onChipOn },
+  radioOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
   planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   planNote: { color: Colors.muted, fontSize: 13 },
   price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },

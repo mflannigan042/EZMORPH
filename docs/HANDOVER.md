@@ -2,8 +2,8 @@
 
 ## 23 December 2026
 
-- Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected controls now keep their dark base surface and use a translucent steel gradient that fades to transparent; primary actions no longer have a permanent bright outline and outer glow. Public routes, page copy and behavior are unchanged.
-- Typecheck, lint, contrast tests and unit tests pass. The web sign-in page renders; signed-in selection states and a native device have not been visually checked.
+- Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected and pressed controls keep their base surface and use a translucent green gradient that fades to transparent across buttons, tools and sidebar selections. Public routes, page copy and behavior are unchanged.
+- Typecheck, lint, contrast tests, unit tests and web export pass. In the browser, onboarding rendered at phone and desktop widths; the pressed button overlay fades from transparent to green while preserving its base gradient. Signed-in selection states and a native device have not been visually checked.
 
 ## 22 December 2026
 

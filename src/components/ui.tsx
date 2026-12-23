@@ -20,6 +20,7 @@ import { Colors, MaxContentWidth, Radius, Spacing, Type } from '@/constants/them
 import { pressedProps } from './a11y';
 import './focusRing';
 import { emberGradient, selectionGlow } from './gradient';
+import { GlowOverlay } from './GlowOverlay';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
@@ -88,8 +89,13 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
         style,
       ]}
       {...rest}>
-      {icon}
-      <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
+      {({ pressed }) => (
+        <>
+          {pressed ? <GlowOverlay radius={Radius.pill} /> : null}
+          {icon}
+          <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -120,8 +126,13 @@ export function Chip({
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-      {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
+      {({ pressed }) => (
+        <>
+          {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
+          <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+          {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
+        </>
+      )}
     </Pressable>
   );
 }
@@ -184,6 +195,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     borderWidth: 1,
     borderColor: 'transparent',
+    overflow: 'hidden',
   },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },

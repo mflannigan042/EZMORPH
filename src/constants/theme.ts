@@ -9,8 +9,8 @@ export const Colors = {
   line: '#202D3B', // borders and dividers
   control: '#8299B2', // text-field borders and the unfilled slider track
   tide: '#111923', // brand deep steel
-  glow: '#C4D0DC', // steel highlight
-  glowSoft: 'rgba(130,153,178,0.22)', // translucent active-control highlight
+  glow: '#58C97A', // green highlight
+  glowSoft: 'rgba(88,201,122,0.28)', // translucent active-control highlight
   ember: '#8299B2', // brand steel accent
   emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust
@@ -18,7 +18,7 @@ export const Colors = {
   muted: '#8299B2', // secondary text
   onEmber: '#080C12', // text on steel-primary buttons
   danger: '#EC7A70',
-  chipOn: '#8299B2', // selected pill or tile
+  chipOn: '#58C97A', // green selection accent
   onChipOn: '#080C12', // text on a selected pill or tile
   emberStart: '#C4D0DC', // primary action gradient, highlight end
   emberEnd: '#8299B2', // primary action gradient, steel end

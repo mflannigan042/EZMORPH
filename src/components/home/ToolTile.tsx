@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { GlowOverlay } from '@/components/GlowOverlay';
 import '@/components/focusRing';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 
@@ -24,10 +25,15 @@ export function ToolTile({
       accessibilityLabel={hint ? `${label}. ${hint}` : label}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, hint ? styles.tileWide : null, pressed && { backgroundColor: Colors.line }, disabled && { opacity: 0.5 }]}>
-      <Icon name={icon} size={hint ? 26 : 24} color={Colors.cream} />
-      <Text style={[styles.label, !hint && styles.labelCentered]}>{label}</Text>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      style={[styles.tile, hint ? styles.tileWide : null, disabled && { opacity: 0.5 }]}>
+      {({ pressed }) => (
+        <>
+          {pressed ? <GlowOverlay radius={Radius.tile} /> : null}
+          <Icon name={icon} size={hint ? 26 : 24} color={Colors.cream} />
+          <Text style={[styles.label, !hint && styles.labelCentered]}>{label}</Text>
+          {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+        </>
+      )}
     </Pressable>
   );
 }
@@ -45,6 +51,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.line,
     backgroundColor: Colors.raised,
+    overflow: 'hidden',
   },
   tileWide: { alignItems: 'flex-start', justifyContent: 'flex-start', padding: Spacing.lg, gap: Spacing.sm, minHeight: 124 },
   label: { ...Type.small, fontSize: 14, color: Colors.cream },

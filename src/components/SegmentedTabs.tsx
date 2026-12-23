@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type NativeSyntheticEvent 
 import { Colors, Radius } from '@/constants/theme';
 
 import { selectionGlow } from './gradient';
+import { GlowOverlay } from './GlowOverlay';
 import './focusRing';
 
 /**
@@ -47,7 +48,12 @@ export function SegmentedTabs<T extends string>({
             onPress={() => onChange(o.id)}
             onKeyDown={onKeyDown(i)}
             style={[styles.tab, selected && styles.tabOn]}>
-            <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
+            {({ pressed }) => (
+              <>
+                {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
+                <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -64,7 +70,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     padding: 3,
   },
-  tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tabOn: { ...selectionGlow, backgroundColor: Colors.raised },
   text: { color: Colors.muted, fontSize: 14, fontWeight: '700' },
   textOn: { color: Colors.cream },

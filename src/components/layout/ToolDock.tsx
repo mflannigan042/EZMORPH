@@ -6,6 +6,7 @@ import type { ToolId } from '@/features/editor/tools';
 import { selectionGlow } from '../gradient';
 import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
+import { GlowOverlay } from '../GlowOverlay';
 import '../focusRing';
 import { TOOLS } from './nav';
 
@@ -24,11 +25,16 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
               {...pressedProps(on)}
               onPress={() => onChange(t.id)}
               style={[styles.item, on && styles.itemOn]}>
-              <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
-              <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>
-                {t.label}
-              </Text>
-              {on ? <View style={styles.underline} /> : null}
+              {({ pressed }) => (
+                <>
+                  {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
+                  <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
+                  <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>
+                    {t.label}
+                  </Text>
+                  {on ? <View style={styles.underline} /> : null}
+                </>
+              )}
             </Pressable>
           );
         })}
@@ -46,6 +52,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

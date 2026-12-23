@@ -7,6 +7,7 @@ import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { selectionGlow } from '../gradient';
 import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
+import { GlowOverlay } from '../GlowOverlay';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
@@ -52,14 +53,14 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
           else if (action === 'navigate') router.navigate(routeFor(id, project) as never, { dangerouslySingular: true });
           else router.push(routeFor(id, project) as never);
         }}
-        style={({ pressed }) => [
-          styles.item,
-          !wide && styles.itemNarrow,
-          on && styles.itemOn,
-          pressed && !on && { backgroundColor: Colors.raised },
-        ]}>
-        <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
-        {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
+        style={[styles.item, !wide && styles.itemNarrow, on && styles.itemOn]}>
+        {({ pressed }) => (
+          <>
+            {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
+            <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
+            {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
+          </>
+        )}
       </Pressable>
     );
   };
@@ -93,6 +94,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
+    overflow: 'hidden',
   },
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
   itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
