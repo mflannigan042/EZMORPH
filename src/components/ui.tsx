@@ -19,7 +19,7 @@ import { Colors, MaxContentWidth, Radius, Spacing, Type } from '@/constants/them
 
 import { pressedProps } from './a11y';
 import './focusRing';
-import { emberGradient } from './gradient';
+import { emberGradient, selectionGlow } from './gradient';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
@@ -81,7 +81,6 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && emberGradient,
-        variant === 'primary' && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
         pressed && { opacity: 0.85 },
@@ -121,8 +120,8 @@ export function Chip({
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
-      <Text style={[styles.chipText, selected && { color: Colors.onChipOn }]}>{label}</Text>
-      {sublabel ? <Text style={[styles.chipSub, selected && { color: Colors.onChipOn }]}>{sublabel}</Text> : null}
+      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+      {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
     </Pressable>
   );
 }
@@ -186,16 +185,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  // Only primary actions receive the luminous steel highlight.
-  buttonPrimary: {
-    borderColor: Colors.cream,
-    boxShadow: '0 0 18px rgba(196,208,220,0.72)',
-    shadowColor: Colors.glow,
-    shadowOpacity: 0.72,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },
   buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
@@ -211,7 +200,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipSelected: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
+  chipSelected: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
+  chipTextSelected: { color: Colors.cream },
   chipText: { color: Colors.muted, fontSize: 13, fontWeight: '700' },
   chipSub: { color: Colors.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
   label: { ...Type.label, color: Colors.muted, textTransform: 'uppercase', marginBottom: Spacing.sm },

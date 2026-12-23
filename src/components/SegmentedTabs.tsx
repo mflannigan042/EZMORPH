@@ -2,10 +2,11 @@ import { Platform, Pressable, StyleSheet, Text, View, type NativeSyntheticEvent 
 
 import { Colors, Radius } from '@/constants/theme';
 
+import { selectionGlow } from './gradient';
 import './focusRing';
 
 /**
- * Two or three tabs in one pill, the selected one cream with dark text. On web the browser only
+ * Two or three tabs in one pill, with a translucent glow on the selected tab. On web the browser only
  * activates a role=tab on Enter, so Space and the left and right arrows are handled here.
  */
 export function SegmentedTabs<T extends string>({
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: Colors.chipOn },
+  tabOn: { ...selectionGlow, backgroundColor: Colors.raised },
   text: { color: Colors.muted, fontSize: 14, fontWeight: '700' },
-  textOn: { color: Colors.onChipOn },
+  textOn: { color: Colors.cream },
 });

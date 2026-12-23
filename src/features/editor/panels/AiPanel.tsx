@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
 import { Button, Label } from '@/components/ui';
+import { selectionGlow } from '@/components/gradient';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { AiOp } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
@@ -44,8 +45,8 @@ export function AiPanel() {
               {...pressedProps(on)}
               onPress={() => setAiOp(t.id)}
               style={[local.tile, on && local.tileOn]}>
-              <Text style={[local.tileTitle, on && { color: Colors.onChipOn }]}>{t.label}</Text>
-              <Text style={[local.tileBlurb, on && { color: Colors.onChipOn }]}>{t.blurb}</Text>
+              <Text style={local.tileTitle}>{t.label}</Text>
+              <Text style={local.tileBlurb}>{t.blurb}</Text>
             </Pressable>
           );
         })}
@@ -92,7 +93,7 @@ const local = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.raised,
   },
-  tileOn: { backgroundColor: Colors.chipOn, borderColor: Colors.chipOn },
+  tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
   tileTitle: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
   tileBlurb: { color: Colors.muted, fontSize: 13, lineHeight: 18 },
 });
