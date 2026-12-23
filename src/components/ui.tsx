@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +20,7 @@ import { pressedProps } from './a11y';
 import './focusRing';
 import { emberGradient, selectionGlow } from './gradient';
 import { GlowOverlay } from './GlowOverlay';
+import { HoverPressable } from './HoverPressable';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
@@ -76,9 +76,10 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
 
 export function Button({ label, variant = 'primary', icon, style, disabled, ...rest }: ButtonProps) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       disabled={disabled}
+      hoverGlowRadius={Radius.pill}
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && emberGradient,
@@ -96,7 +97,7 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
           <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </HoverPressable>
   );
 }
 
@@ -121,8 +122,9 @@ export function Chip({
   action?: boolean;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
+      hoverGlowRadius={!selected ? Radius.pill : undefined}
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
@@ -133,7 +135,7 @@ export function Chip({
           {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
         </>
       )}
-    </Pressable>
+    </HoverPressable>
   );
 }
 

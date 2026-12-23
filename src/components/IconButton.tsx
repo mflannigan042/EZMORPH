@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
 import './focusRing';
 import { Icon, type IconName } from './Icon';
 import { GlowOverlay } from './GlowOverlay';
+import { HoverPressable } from './HoverPressable';
 
 /**
  * A round 40 px icon button inside a 44 px touch area (react-native-web ignores hitSlop, so the
@@ -24,10 +25,11 @@ export function IconButton({
   tone?: 'raised' | 'ghost';
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
+      hoverGlowRadius={20}
       onPress={onPress}
       style={({ pressed }) => [styles.target, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
       {({ pressed }) => (
@@ -36,7 +38,7 @@ export function IconButton({
           <Icon name={icon} size={20} />
         </View>
       )}
-    </Pressable>
+    </HoverPressable>
   );
 }
 

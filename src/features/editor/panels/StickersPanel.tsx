@@ -1,5 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { HoverPressable } from '@/components/HoverPressable';
+import { Radius } from '@/constants/theme';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, Label } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
@@ -15,28 +17,30 @@ export function StickersPanel() {
       <Card title="Shapes">
         <View style={styles.row}>
           {SHAPES.map((d) => (
-            <Pressable
+            <HoverPressable
               key={d.id}
               accessibilityRole="button"
               accessibilityLabel={`Add ${d.name}`}
+              hoverGlowRadius={Radius.md}
               onPress={() => addLayer(newShape(d.id, slides, layers.length))}
               style={styles.stickerBtn}>
               <Text style={styles.stickerGlyph}>{d.glyph}</Text>
-            </Pressable>
+            </HoverPressable>
           ))}
         </View>
       </Card>
       <Card title="Emoji">
         <View style={styles.row}>
           {EMOJI.map((e) => (
-            <Pressable
+            <HoverPressable
               key={e}
               accessibilityRole="button"
               accessibilityLabel={`Add ${e} sticker`}
+              hoverGlowRadius={Radius.md}
               onPress={() => addLayer(newEmoji(e, slides, layers.length))}
               style={styles.stickerBtn}>
               <Text style={styles.emojiGlyph}>{e}</Text>
-            </Pressable>
+            </HoverPressable>
           ))}
         </View>
       </Card>

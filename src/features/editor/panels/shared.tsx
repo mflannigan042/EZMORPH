@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
 import { colorName, isLightColor } from '@/components/colorName';
 import { Icon } from '@/components/Icon';
+import { HoverPressable } from '@/components/HoverPressable';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -71,14 +72,15 @@ export function SizeInput({
  */
 export function Swatch({ color, label, selected, onPress }: { color: string; label: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${colorName(color)}`}
+      hoverStyle={{ borderColor: Colors.chipOn }}
       {...pressedProps(selected)}
       onPress={onPress}
       style={[styles.swatch, { backgroundColor: color }, selected && styles.swatchOn]}>
       {selected ? <Icon name="check" size={22} color={isLightColor(color) ? Colors.onChipOn : Colors.cream} /> : null}
-    </Pressable>
+    </HoverPressable>
   );
 }
 

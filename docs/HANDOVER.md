@@ -3,7 +3,8 @@
 ## 23 December 2026
 
 - Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected and pressed controls keep their base surface and use a translucent green gradient that fades to transparent across buttons, tools and sidebar selections. Public routes, page copy and behavior are unchanged.
-- Typecheck, lint, contrast tests, unit tests and web export pass. In the browser, onboarding rendered at phone and desktop widths; the pressed button overlay fades from transparent to green while preserving its base gradient. Signed-in selection states and a native device have not been visually checked.
+- Added web-only hover feedback to buttons and selection controls, reusing the green fade without changing touch behavior.
+- Typecheck, lint, contrast tests, unit tests and web export pass. In the exported web app, hovering the onboarding button showed the transparent-to-green fade, and moving away removed it at 390 px and 1440 px. Signed-in selection screens and native devices have not been visually checked.
 
 ## 22 December 2026
 

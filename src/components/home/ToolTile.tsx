@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { GlowOverlay } from '@/components/GlowOverlay';
+import { HoverPressable } from '@/components/HoverPressable';
 import '@/components/focusRing';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 
@@ -20,10 +21,11 @@ export function ToolTile({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={hint ? `${label}. ${hint}` : label}
       disabled={disabled}
+      hoverGlowRadius={Radius.tile}
       onPress={onPress}
       style={[styles.tile, hint ? styles.tileWide : null, disabled && { opacity: 0.5 }]}>
       {({ pressed }) => (
@@ -34,7 +36,7 @@ export function ToolTile({
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
         </>
       )}
-    </Pressable>
+    </HoverPressable>
   );
 }
 

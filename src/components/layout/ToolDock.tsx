@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import type { ToolId } from '@/features/editor/tools';
@@ -7,6 +7,7 @@ import { selectionGlow } from '../gradient';
 import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
 import { GlowOverlay } from '../GlowOverlay';
+import { HoverPressable } from '../HoverPressable';
 import '../focusRing';
 import { TOOLS } from './nav';
 
@@ -18,10 +19,11 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
         {TOOLS.map((t) => {
           const on = t.id === value;
           return (
-            <Pressable
+            <HoverPressable
               key={t.id}
               accessibilityRole="button"
               accessibilityLabel={t.label}
+              hoverGlowRadius={!on ? Radius.md : undefined}
               {...pressedProps(on)}
               onPress={() => onChange(t.id)}
               style={[styles.item, on && styles.itemOn]}>
@@ -35,7 +37,7 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
                   {on ? <View style={styles.underline} /> : null}
                 </>
               )}
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </ScrollView>

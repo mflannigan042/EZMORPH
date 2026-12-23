@@ -1,19 +1,20 @@
 import { Asset } from 'expo-asset';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import '@/components/focusRing';
 import { IconButton } from '@/components/IconButton';
 import type { IconName } from '@/components/Icon';
+import { HoverPressable } from '@/components/HoverPressable';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { RecentRow } from '@/components/home/RecentRow';
 import { ToolTile } from '@/components/home/ToolTile';
 import { UploadCard } from '@/components/home/UploadCard';
 import { Wordmark } from '@/components/ui';
-import { Colors, Spacing, Type } from '@/constants/theme';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { startDocFor } from '@/features/editor/doc';
 import { isToolId, type ToolId } from '@/features/editor/tools';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
@@ -223,15 +224,16 @@ export default function Home() {
                 {status}
               </Text>
             ) : null}
-            <Pressable
+            <HoverPressable
               accessibilityRole="button"
               accessibilityLabel="Try a sample photo"
               aria-disabled={busy}
               disabled={busy}
+              hoverGlowRadius={Radius.md}
               onPress={() => void trySample()}
               style={styles.sampleBox}>
               <Text style={styles.sample}>Try a sample photo</Text>
-            </Pressable>
+            </HoverPressable>
 
             <Text style={styles.section} accessibilityRole="header">
               Quick tools

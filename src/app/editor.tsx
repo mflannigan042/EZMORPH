@@ -9,11 +9,12 @@ import {
 } from '@shopify/react-native-skia';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CompareImages } from '@/components/CompareSlider';
 import { IconButton } from '@/components/IconButton';
+import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
 import { Workspace } from '@/components/layout/Workspace';
@@ -864,16 +865,17 @@ export default function Editor() {
             slides={slides}
           />
         </View>
-        <Pressable
+        <HoverPressable
           accessibilityRole="button"
           accessibilityLabel="Reset all edits"
           aria-disabled={atStart}
           disabled={atStart}
+          hoverGlowRadius={Radius.pill}
           hitSlop={4}
           onPress={() => setConfirmReset(true)}
           style={[styles.resetBtn, atStart && styles.off]}>
           <Text style={styles.resetLink}>Reset</Text>
-        </Pressable>
+        </HoverPressable>
       </View>
       {confirmReset && !atStart ? (
         <View style={styles.resetConfirm} accessibilityLiveRegion="polite">

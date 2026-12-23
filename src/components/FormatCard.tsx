@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -7,6 +7,7 @@ import type { FitMode } from '@/features/editor/EditorCanvas';
 
 import { selectionGlow } from './gradient';
 import { pressedProps } from './a11y';
+import { HoverPressable } from './HoverPressable';
 import './focusRing';
 
 // Two tiles must fit side by side in the 340 px side panel (307 px of content, less a scrollbar), so a tile
@@ -37,9 +38,10 @@ export function FormatCard({
   const h = Math.max(8, Math.round(preset.height * k));
   const dims = `${preset.width} × ${preset.height}`;
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={`${preset.name}, ${dims} pixels`}
+      hoverGlowRadius={!selected ? Radius.tile : undefined}
       {...pressedProps(selected)}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, selected && styles.tileOn, pressed && !selected && { opacity: 0.85 }]}>
@@ -61,7 +63,7 @@ export function FormatCard({
       <Text numberOfLines={1} style={styles.dims}>
         {dims}
       </Text>
-    </Pressable>
+    </HoverPressable>
   );
 }
 

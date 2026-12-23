@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
 
 import { emberGradient } from './gradient';
+import { HoverPressable } from './HoverPressable';
 import { Icon, type IconName } from './Icon';
 import { GlowOverlay } from './GlowOverlay';
 
@@ -23,10 +24,11 @@ export function PrimaryButton({
   accessibilityHint?: string;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
       disabled={disabled}
+      hoverGlowRadius={Radius.pill}
       onPress={onPress}
       style={({ pressed }) => [styles.button, emberGradient, pressed && { opacity: 0.88 }, disabled && { opacity: 0.45 }, style]}>
       {({ pressed }) => (
@@ -36,7 +38,7 @@ export function PrimaryButton({
           <Text style={styles.text}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </HoverPressable>
   );
 }
 

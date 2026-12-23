@@ -1,5 +1,5 @@
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { videoToolAvailable } from '@/features/video/resizeVideo';
@@ -8,6 +8,7 @@ import { selectionGlow } from '../gradient';
 import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
 import { GlowOverlay } from '../GlowOverlay';
+import { HoverPressable } from '../HoverPressable';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
@@ -41,10 +42,11 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const item = ({ id, label, icon }: Item) => {
     const on = id === active;
     return (
-      <Pressable
+      <HoverPressable
         key={id}
         accessibilityRole="button"
         accessibilityLabel={label}
+        hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
           const action = railAction(pathname, current, id, project);
@@ -61,7 +63,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
             {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
           </>
         )}
-      </Pressable>
+      </HoverPressable>
     );
   };
 

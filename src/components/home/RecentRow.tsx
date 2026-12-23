@@ -1,6 +1,7 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import '@/components/focusRing';
+import { HoverPressable } from '@/components/HoverPressable';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import type { ExportedProject } from '@/features/projects/recents';
 
@@ -13,10 +14,11 @@ export function RecentRow({ items, onOpen }: { items: ExportedProject[]; onOpen:
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {items.map((p) => (
-        <Pressable
+        <HoverPressable
           key={p.id}
           accessibilityRole="button"
           accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+          hoverGlowRadius={Radius.tile}
           onPress={() => onOpen(p.id)}
           style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
           <View style={styles.thumbBox}>
@@ -31,7 +33,7 @@ export function RecentRow({ items, onOpen }: { items: ExportedProject[]; onOpen:
           </Text>
           <Text style={styles.date}>{when(p.exportedAt)}</Text>
           <Text style={styles.again}>Edit again</Text>
-        </Pressable>
+        </HoverPressable>
       ))}
     </ScrollView>
   );

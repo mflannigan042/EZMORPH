@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { LegalLinks } from '@/components/legal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
+import { HoverPressable } from '@/components/HoverPressable';
 import { PLAN_IDS, TIERS, formatPrice, priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
@@ -266,12 +267,13 @@ export default function Paywall() {
           const t = TIERS[id];
           const on = id === plan;
           return (
-            <Pressable
+            <HoverPressable
               key={id}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               aria-checked={on}
               disabled={busy}
+              hoverGlowRadius={!on ? Radius.tile : undefined}
               onPress={() => setPlan(id)}
               style={[styles.plan, on && styles.planOn]}>
               <View style={[styles.radio, on && styles.radioOn]}>
@@ -282,7 +284,7 @@ export default function Paywall() {
                 <Text style={[styles.planNote, on && styles.onSelected]}>{t.tagline}</Text>
               </View>
               <Text style={[styles.price, on && styles.onSelected]}>{formatPrice(t.priceCents)} / month</Text>
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </View>

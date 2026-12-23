@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
 import { Button, Label } from '@/components/ui';
 import { selectionGlow } from '@/components/gradient';
+import { HoverPressable } from '@/components/HoverPressable';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { AiOp } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
@@ -39,15 +40,16 @@ export function AiPanel() {
         {AI_TOOLS.map((t) => {
           const on = aiOp === t.id;
           return (
-            <Pressable
+            <HoverPressable
               key={t.id}
               accessibilityRole="button"
+              hoverGlowRadius={!on ? Radius.tile : undefined}
               {...pressedProps(on)}
               onPress={() => setAiOp(t.id)}
               style={[local.tile, on && local.tileOn]}>
               <Text style={local.tileTitle}>{t.label}</Text>
               <Text style={local.tileBlurb}>{t.blurb}</Text>
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </View>

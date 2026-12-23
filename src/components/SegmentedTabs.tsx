@@ -1,9 +1,10 @@
-import { Platform, Pressable, StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
+import { Platform, StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
 import { selectionGlow } from './gradient';
 import { GlowOverlay } from './GlowOverlay';
+import { HoverPressable } from './HoverPressable';
 import './focusRing';
 
 /**
@@ -41,10 +42,11 @@ export function SegmentedTabs<T extends string>({
       {options.map((o, i) => {
         const selected = o.id === value;
         return (
-          <Pressable
+          <HoverPressable
             key={o.id}
             accessibilityRole="tab"
             aria-selected={selected}
+            hoverGlowRadius={!selected ? Radius.pill : undefined}
             onPress={() => onChange(o.id)}
             onKeyDown={onKeyDown(i)}
             style={[styles.tab, selected && styles.tabOn]}>
@@ -54,7 +56,7 @@ export function SegmentedTabs<T extends string>({
                 <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
               </>
             )}
-          </Pressable>
+          </HoverPressable>
         );
       })}
     </View>
