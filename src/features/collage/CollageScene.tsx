@@ -1,7 +1,8 @@
-import { Fill, Group, Image, RoundedRect, drawAsImage, rect, rrect, type SkImage } from '@shopify/react-native-skia';
+import { Fill, Group, Image, Path, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 
 import { fitLayout } from '@/features/editor/fit';
 
+import { photoShapeBounds, photoShapePath, type PhotoShapeId } from './photoShapes';
 import { cellRects, pickLayout } from './layouts';
 
 /** Gap, margin and corner radius are set at this canvas width and scale with it. */
@@ -14,6 +15,7 @@ export type CollageState = {
   gap: number;
   margin: number;
   radius: number;
+  photoShape: PhotoShapeId;
   background: string;
   cells: CellView[];
 };
@@ -46,14 +48,17 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
         const image = images[i];
         if (r.w <= 0 || r.h <= 0) return null;
         const r2 = Math.min(radius, r.w / 2, r.h / 2);
-        if (!image) return <RoundedRect key={i} x={r.x} y={r.y} width={r.w} height={r.h} r={r2} color="rgba(147,164,172,0.35)" />;
+        const bounds = photoShapeBounds(state.photoShape, r);
+        const mask = Skia.Path.MakeFromSVGString(photoShapePath(state.photoShape, r, r2));
+        if (!mask) throw new Error(`Could not create ${state.photoShape} collage mask`);
+        if (!image) return <Path key={i} path={mask} color="rgba(147,164,172,0.35)" />;
         const iw = image.width();
         const ih = image.height();
         const view = state.cells[i] ?? { zoom: 1, panX: 0, panY: 0 };
-        const { s, dx, dy } = fitLayout({ ow: iw, oh: ih, width: r.w, height: r.h, pad: 0, fit: 'contain', ...view });
+        const { s, dx, dy } = fitLayout({ ow: iw, oh: ih, width: bounds.w, height: bounds.h, pad: 0, fit: 'contain', ...view });
         return (
-          <Group key={i} clip={rrect(rect(r.x, r.y, r.w, r.h), r2, r2)}>
-            <Group transform={[{ translateX: r.x + dx }, { translateY: r.y + dy }, { scale: s }]}>
+          <Group key={i} clip={mask}>
+            <Group transform={[{ translateX: bounds.x + dx }, { translateY: bounds.y + dy }, { scale: s }]}>
               <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill" />
             </Group>
           </Group>

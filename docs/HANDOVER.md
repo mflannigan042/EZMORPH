@@ -3,6 +3,7 @@
 ## 23 December 2026
 
 - Collage photos now start with the entire image visible inside each chosen cell, in both preview and export. Manual zoom and pan still allow intentional cropping. Added regressions for wide, tall and square images, and panning after zoom. Typecheck, Expo lint, app tests and web export pass.
+- Added a shared photo-shape mask selector for rectangle, square, circle, oval, triangle, star, heart, octagon and hexagon; preview, empty cells and exports use the same shape. Selected photos can move to another cell from the Photos controls, swapping with a filled cell or occupying an empty one.
 - Added a Custom color picker to text, text-shape and sticker color controls while keeping the preset swatches. The wheel chooses hue and brightness; saturation and opacity have separate sliders. Custom colors are stored as RGBA, and the editor's text outline contrast check now parses those colors. Updated the primary and secondary UI text tokens to accessible brighter blues and named the new theme colors for screen readers.
 - Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected and pressed controls keep their base surface and use a translucent green radial glow that fades to transparent around buttons, tools and sidebar selections. Public routes, page copy and behavior are unchanged.
 - Added web-only hover feedback to buttons and selection controls, reusing the green fade without changing touch behavior.

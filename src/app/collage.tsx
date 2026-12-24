@@ -1,4 +1,4 @@
-import { Canvas, RoundedRect, Skia, type SkImage } from '@shopify/react-native-skia';
+import { Canvas, Path, Skia, type SkImage } from '@shopify/react-native-skia';
 import { Image as PhotoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -23,7 +23,9 @@ import {
   type CellView,
   type CollageState,
 } from '@/features/collage/CollageScene';
+import { moveCell } from '@/features/collage/cellMovement';
 import { MAX_PHOTOS, MIN_PHOTOS, cellAt, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
+import { PHOTO_SHAPES, photoShapeBounds, photoShapePath, type PhotoShapeId } from '@/features/collage/photoShapes';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
@@ -93,14 +95,26 @@ function disposeLater(images: (SkImage | null)[], exporting: { current: boolean 
   setTimeout(tick, 500);
 }
 
-const cellFit = (s: Slot, r: Rect) =>
-  fitLayout({ ow: s.image?.width() ?? 1, oh: s.image?.height() ?? 1, width: r.w, height: r.h, pad: 0, fit: 'contain', zoom: s.zoom, panX: s.panX, panY: s.panY });
+const cellFit = (s: Slot, r: Rect, shape: PhotoShapeId) => {
+  const bounds = photoShapeBounds(shape, r);
+  return fitLayout({
+    ow: s.image?.width() ?? 1,
+    oh: s.image?.height() ?? 1,
+    width: bounds.w,
+    height: bounds.h,
+    pad: 0,
+    fit: 'contain',
+    zoom: s.zoom,
+    panX: s.panX,
+    panY: s.panY,
+  });
+};
 
 type Drag = { id: string; x: number; y: number; panX: number; panY: number; dist: number; zoom: number };
 
 /**
- * The collage at the chosen shape, fitted into the box. Tap a photo to select it, drag to move it inside
- * its cell, pinch or scroll to zoom. An empty cell is a button that adds a photo.
+ * The collage at the chosen canvas size, fitted into the box. Drag to move a photo inside its cell;
+ * choose a target cell in the Photos controls to swap photo positions.
  */
 function CollagePreview({
   box,
@@ -154,16 +168,18 @@ function CollagePreview({
   const selected = slots.findIndex((s) => s.id === selectedId);
   const sel = selected >= 0 ? rects[selected] : null;
   const selRadius = sel ? Math.min(radius, sel.w / 2, sel.h / 2) : 0;
+  const selectedPath = sel ? Skia.Path.MakeFromSVGString(photoShapePath(state.photoShape, sel, selRadius)) : null;
+  if (sel && !selectedPath) throw new Error(`Could not create ${state.photoShape} collage selection outline`);
 
   return (
     <View style={styles.stage}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
           <CollageScene images={images} width={pw} height={ph} state={state} />
-          {sel ? (
+          {selectedPath ? (
             <>
-              <RoundedRect x={sel.x} y={sel.y} width={sel.w} height={sel.h} r={selRadius} color={Colors.ink} style="stroke" strokeWidth={5} />
-              <RoundedRect x={sel.x} y={sel.y} width={sel.w} height={sel.h} r={selRadius} color={Colors.chipOn} style="stroke" strokeWidth={2.5} />
+              <Path path={selectedPath} color={Colors.ink} style="stroke" strokeWidth={5} />
+              <Path path={selectedPath} color={Colors.chipOn} style="stroke" strokeWidth={2.5} />
             </>
           ) : null}
         </Canvas>
@@ -171,7 +187,7 @@ function CollagePreview({
           style={StyleSheet.absoluteFill}
           accessible
           accessibilityLabel="Collage preview"
-          accessibilityHint="Drag a photo to move it. Pinch or scroll to zoom."
+          accessibilityHint="Drag a photo to pan it. Pinch or scroll to zoom. Use the Photos controls to move a photo to another cell."
           onStartShouldSetResponder={(e) => {
             const { locationX: x, locationY: y } = e.nativeEvent;
             const s = slots[cellAt(rects, x, y)];
@@ -194,7 +210,7 @@ function CollagePreview({
               // One finger lifted after a pinch: carry on panning from where it is now.
               Object.assign(p, { dist: 0, x, y, panX: slots[i].panX, panY: slots[i].panY });
             } else {
-              const fit = cellFit(slots[i], rects[i]);
+              const fit = cellFit(slots[i], rects[i], state.photoShape);
               onView(p.id, { panX: panFromDrag(p.panX, x - p.x, fit.overflowX), panY: panFromDrag(p.panY, y - p.y, fit.overflowY) });
             }
           }}
@@ -267,6 +283,7 @@ export default function Collage() {
   const [gap, setGap] = useState(12);
   const [margin, setMargin] = useState(12);
   const [radius, setRadius] = useState(16);
+  const [photoShape, setPhotoShape] = useState<PhotoShapeId>('rectangle');
   const [background, setBackground] = useState<string>(SWATCHES[0].color);
   const [shapeId, setShapeId] = useState<string>(SHAPES[0].id);
   const [moreSizes, setMoreSizes] = useState(false);
@@ -305,6 +322,7 @@ export default function Collage() {
     gap,
     margin,
     radius,
+    photoShape,
     background,
     cells: slots.map(({ zoom, panX, panY }) => ({ zoom, panX, panY })),
   };
@@ -506,6 +524,22 @@ export default function Collage() {
           </ChipRow>
           {selected.image ? (
             <>
+              <Label style={styles.section}>Move photo to cell</Label>
+              <ChipRow>
+                {slots.map((target, i) =>
+                  target.id === selected.id ? null : (
+                    <Chip
+                      key={target.id}
+                      label={`Cell ${i + 1}`}
+                      sublabel={target.image ? 'Swap' : 'Empty'}
+                      selected={false}
+                      action
+                      onPress={() => setSlots((cur) => moveCell(cur, selected.id, target.id))}
+                    />
+                  ),
+                )}
+              </ChipRow>
+              <Text style={styles.hint}>Photos swap with a filled cell; moving to an empty cell leaves the source empty.</Text>
               <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
               <SliderRow label="Move left / right" value={Math.round(selected.panX * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panX: v / 100 })} />
               <SliderRow label="Move up / down" value={Math.round(selected.panY * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panY: v / 100 })} />
@@ -521,7 +555,15 @@ export default function Collage() {
 
       <SliderRow label="Gap" value={gap} min={0} max={40} unit=" px" onChange={setGap} />
       <SliderRow label="Margin" value={margin} min={0} max={60} unit=" px" onChange={setMargin} />
-      <SliderRow label="Corner radius" value={radius} min={0} max={80} unit=" px" onChange={setRadius} />
+      {photoShape === 'rectangle' ? <SliderRow label="Corner radius" value={radius} min={0} max={80} unit=" px" onChange={setRadius} /> : null}
+
+      <Label style={styles.section}>Photo shape</Label>
+      <ChipRow>
+        {PHOTO_SHAPES.map((s) => (
+          <Chip key={s.id} label={s.label} selected={s.id === photoShape} onPress={() => setPhotoShape(s.id)} />
+        ))}
+      </ChipRow>
+      <Text style={styles.hint}>Photos are clipped to this shape. Geometric shapes stay centered; oval and rectangle fill each cell.</Text>
 
       <Label style={styles.section}>Background</Label>
       <View style={styles.wrap}>
@@ -542,7 +584,7 @@ export default function Collage() {
         })}
       </View>
 
-      <Label style={styles.section}>Shape</Label>
+      <Label style={styles.section}>Canvas size</Label>
       <ChipRow>
         {SHAPES.map((s) => (
           <Chip
