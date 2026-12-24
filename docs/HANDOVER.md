@@ -2,10 +2,11 @@
 
 ## 23 December 2026
 
+- Added a Custom color picker to text, text-shape and sticker color controls while keeping the preset swatches. The wheel chooses hue and brightness; saturation and opacity have separate sliders. Custom colors are stored as RGBA, and the editor's text outline contrast check now parses those colors. Updated the primary and secondary UI text tokens to accessible brighter blues and named the new theme colors for screen readers.
 - Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected and pressed controls keep their base surface and use a translucent green radial glow that fades to transparent around buttons, tools and sidebar selections. Public routes, page copy and behavior are unchanged.
 - Added web-only hover feedback to buttons and selection controls, reusing the green fade without changing touch behavior.
 - Stacked the existing camera mark above the EZMorph wordmark across shared branded screens, and added a compact lockup to expanded desktop side rails. Launcher icons and the favicon remain camera-only for small-size legibility.
-- Typecheck, Expo lint, all 393 app tests and web export pass. In the exported web app, the stacked logo rendered on onboarding at 390 px and 1440 px; the radial green hover glow appeared over the button's steel gradient and cleared on pointer leave at both widths. Signed-in screens, the desktop rail and native devices have not been visually checked.
+- Typecheck, Expo lint, all 393 app tests and web export pass. In the exported web app, the stacked logo rendered on onboarding at 390 px and 1440 px; the radial green hover glow appeared over the button's steel gradient and cleared on pointer leave at both widths. The authenticated editor and picker, signed-in selection states, and native devices have not been visually checked.
 
 ## 22 December 2026
 
