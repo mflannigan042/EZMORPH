@@ -12,6 +12,8 @@ import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
 import type { TextLayer, TextShape } from '@/features/editor/layers';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
 
+import { ColorPicker } from './ColorPicker';
+
 const TEXT_SHAPES: { id: TextShape; label: string }[] = [
   { id: 'none', label: 'None' },
   { id: 'box', label: 'Box' },
@@ -82,15 +84,29 @@ export function Swatch({ color, label, selected, onPress }: { color: string; lab
   );
 }
 
-export function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
+export function ColorRow({
+  label,
+  value,
+  onChange,
+  expanded,
+  onToggle,
+}: {
+  label: string;
+  value: string;
+  onChange: (c: string) => void;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   return (
     <>
       <Label style={styles.gapTop}>{label}</Label>
       <View style={styles.row}>
+        <Chip label={expanded ? 'Close' : 'Custom'} selected={expanded} onPress={onToggle} />
         {TEXT_COLORS.map((c) => (
           <Swatch key={c} color={c} label={label} selected={value === c} onPress={() => onChange(c)} />
         ))}
       </View>
+      {expanded ? <ColorPicker label={label} value={value} onChange={onChange} /> : null}
     </>
   );
 }
@@ -107,6 +123,7 @@ export function TextControls({
   onCenter: () => void;
   onDelete: () => void;
 }) {
+  const [openColor, setOpenColor] = useState<'text' | 'shape' | null>(null);
   return (
     <>
       <TextInput
@@ -126,7 +143,13 @@ export function TextControls({
         ))}
       </ChipRow>
       <SliderRow label="Size" value={layer.size} min={3} max={24} unit="%" onChange={(size) => update({ size }, 'size')} />
-      <ColorRow label="Color" value={layer.color} onChange={(color) => update({ color }, `color-${color}`)} />
+      <ColorRow
+        label="Color"
+        value={layer.color}
+        onChange={(color) => update({ color }, 'text-color')}
+        expanded={openColor === 'text'}
+        onToggle={() => setOpenColor(openColor === 'text' ? null : 'text')}
+      />
       <Label style={styles.gapTop}>Align</Label>
       <View style={styles.row}>
         {(['left', 'center', 'right'] as const).map((a) => (
@@ -140,7 +163,13 @@ export function TextControls({
         ))}
       </View>
       {layer.shape !== 'none' ? (
-        <ColorRow label="Shape color" value={layer.shapeColor} onChange={(shapeColor) => update({ shapeColor }, `shape-color-${shapeColor}`)} />
+        <ColorRow
+          label="Shape color"
+          value={layer.shapeColor}
+          onChange={(shapeColor) => update({ shapeColor }, 'shape-color')}
+          expanded={openColor === 'shape'}
+          onToggle={() => setOpenColor(openColor === 'shape' ? null : 'shape')}
+        />
       ) : null}
       <Label style={styles.gapTop}>Style</Label>
       <View style={styles.row}>

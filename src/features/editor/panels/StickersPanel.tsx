@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { SliderRow } from '@/components/SliderRow';
@@ -8,6 +9,7 @@ import { EMOJI, SHAPES, newEmoji, newShape } from '@/features/editor/layers';
 import { Card, ColorRow, styles } from './shared';
 
 export function StickersPanel() {
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
   const { layers, slides } = doc;
   return (
@@ -64,6 +66,8 @@ export function StickersPanel() {
               label="Color"
               value={selected.color}
               onChange={(color) => updateLayer(selected.id, { color }, `color-${color}`)}
+              expanded={colorPickerOpen}
+              onToggle={() => setColorPickerOpen((open) => !open)}
             />
           ) : null}
           <View style={[styles.row, styles.gapTop]}>

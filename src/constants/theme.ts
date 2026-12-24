@@ -14,8 +14,8 @@ export const Colors = {
   ember: '#8299B2', // brand steel accent
   emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust
-  cream: '#F3EDE5', // primary text
-  muted: '#8299B2', // secondary text
+  cream: '#8CC8FF', // brighter blue primary text
+  muted: '#6EA6E6', // brighter blue secondary text
   onEmber: '#080C12', // text on steel-primary buttons
   danger: '#EC7A70',
   chipOn: '#8299B2', // selected pill or tile
