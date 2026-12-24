@@ -50,7 +50,7 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
         const iw = image.width();
         const ih = image.height();
         const view = state.cells[i] ?? { zoom: 1, panX: 0, panY: 0 };
-        const { s, dx, dy } = fitLayout({ ow: iw, oh: ih, width: r.w, height: r.h, pad: 0, fit: 'cover', ...view });
+        const { s, dx, dy } = fitLayout({ ow: iw, oh: ih, width: r.w, height: r.h, pad: 0, fit: 'contain', ...view });
         return (
           <Group key={i} clip={rrect(rect(r.x, r.y, r.w, r.h), r2, r2)}>
             <Group transform={[{ translateX: r.x + dx }, { translateY: r.y + dy }, { scale: s }]}>
