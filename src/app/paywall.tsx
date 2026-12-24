@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { LegalLinks } from '@/components/legal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
+import { HoverPressable } from '@/components/HoverPressable';
 import { PLAN_IDS, TIERS, formatPrice, priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
@@ -266,23 +267,24 @@ export default function Paywall() {
           const t = TIERS[id];
           const on = id === plan;
           return (
-            <Pressable
+            <HoverPressable
               key={id}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               aria-checked={on}
               disabled={busy}
+              hoverGlowRadius={!on ? Radius.tile : undefined}
               onPress={() => setPlan(id)}
               style={[styles.plan, on && styles.planOn]}>
               <View style={[styles.radio, on && styles.radioOn]}>
-                {on ? <Icon name="check" size={16} color={Colors.cream} /> : null}
+                {on ? <Icon name="check" size={16} color={Colors.onChipOn} /> : null}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.planName, on && styles.onSelected]}>{t.name}</Text>
                 <Text style={[styles.planNote, on && styles.onSelected]}>{t.tagline}</Text>
               </View>
               <Text style={[styles.price, on && styles.onSelected]}>{formatPrice(t.priceCents)} / month</Text>
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </View>
@@ -378,7 +380,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: Colors.onChipOn, backgroundColor: Colors.onChipOn },
+  radioOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
   planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   planNote: { color: Colors.muted, fontSize: 13 },
   price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },

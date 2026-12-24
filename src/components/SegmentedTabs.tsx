@@ -1,8 +1,10 @@
-import { Platform, Pressable, StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
+import { Platform, StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
 import { selectionGlow } from './gradient';
+import { GlowOverlay } from './GlowOverlay';
+import { HoverPressable } from './HoverPressable';
 import './focusRing';
 
 /**
@@ -40,15 +42,21 @@ export function SegmentedTabs<T extends string>({
       {options.map((o, i) => {
         const selected = o.id === value;
         return (
-          <Pressable
+          <HoverPressable
             key={o.id}
             accessibilityRole="tab"
             aria-selected={selected}
+            hoverGlowRadius={!selected ? Radius.pill : undefined}
             onPress={() => onChange(o.id)}
             onKeyDown={onKeyDown(i)}
             style={[styles.tab, selected && styles.tabOn]}>
-            <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
-          </Pressable>
+            {({ pressed }) => (
+              <>
+                {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
+                <Text style={[styles.text, selected && styles.textOn]}>{o.label}</Text>
+              </>
+            )}
+          </HoverPressable>
         );
       })}
     </View>
@@ -64,7 +72,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     padding: 3,
   },
-  tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tabOn: { ...selectionGlow, backgroundColor: Colors.raised },
   text: { color: Colors.muted, fontSize: 14, fontWeight: '700' },
   textOn: { color: Colors.cream },

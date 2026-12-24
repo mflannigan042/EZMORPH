@@ -1,9 +1,11 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
 
 import { emberGradient } from './gradient';
+import { HoverPressable } from './HoverPressable';
 import { Icon, type IconName } from './Icon';
+import { GlowOverlay } from './GlowOverlay';
 
 /** The one gradient button on a screen: the action that finishes the job (Save, Export, Run). */
 export function PrimaryButton({
@@ -22,15 +24,21 @@ export function PrimaryButton({
   accessibilityHint?: string;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
       disabled={disabled}
+      hoverGlowRadius={Radius.pill}
       onPress={onPress}
       style={({ pressed }) => [styles.button, emberGradient, pressed && { opacity: 0.88 }, disabled && { opacity: 0.45 }, style]}>
-      {icon ? <Icon name={icon} size={20} color={Colors.onEmber} /> : null}
-      <Text style={styles.text}>{label}</Text>
-    </Pressable>
+      {({ pressed }) => (
+        <>
+          {pressed ? <GlowOverlay radius={Radius.pill} /> : null}
+          {icon ? <Icon name={icon} size={20} color={Colors.onEmber} /> : null}
+          <Text style={styles.text}>{label}</Text>
+        </>
+      )}
+    </HoverPressable>
   );
 }
 
@@ -43,6 +51,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: Spacing.sm,
+    overflow: 'hidden',
   },
   text: { color: Colors.onEmber, fontSize: 16, fontWeight: '700' },
 });

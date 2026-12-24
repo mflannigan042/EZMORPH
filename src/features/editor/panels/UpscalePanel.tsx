@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
 import { CompareSwitch } from '@/components/CompareSlider';
 import { selectionGlow } from '@/components/gradient';
+import { HoverPressable } from '@/components/HoverPressable';
 import { Button, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
@@ -25,16 +26,17 @@ export function UpscalePanel() {
               const on = chosenFactor === f.id;
               const dims = `${photoW * scaleOf(f.id)} × ${photoH * scaleOf(f.id)} px`;
               return (
-                <Pressable
+                <HoverPressable
                   key={f.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${f.label}, ${dims}`}
+                  hoverGlowRadius={!on ? Radius.tile : undefined}
                   {...pressedProps(on)}
                   onPress={() => setUpscaleFactor(f.id)}
                   style={[local.card, on && local.cardOn]}>
                   <Text style={local.cardTitle}>{f.label}</Text>
                   <Text style={local.cardDims}>{dims}</Text>
-                </Pressable>
+                </HoverPressable>
               );
             })}
           </View>

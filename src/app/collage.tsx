@@ -2,11 +2,12 @@ import { Canvas, RoundedRect, Skia, type SkImage } from '@shopify/react-native-s
 import { Image as PhotoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { pressedProps } from '@/components/a11y';
 import { Icon } from '@/components/Icon';
+import { HoverPressable } from '@/components/HoverPressable';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
@@ -202,10 +203,11 @@ function CollagePreview({
         />
         {slots.map((s, i) =>
           s.image ? null : (
-            <Pressable
+            <HoverPressable
               key={s.id}
               accessibilityRole="button"
               accessibilityLabel={`Add photo to cell ${i + 1}`}
+              hoverGlowRadius={Math.min(radius, rects[i].w / 2, rects[i].h / 2)}
               onPress={() => {
                 onSelect(s.id);
                 onFill(s.id);
@@ -218,7 +220,7 @@ function CollagePreview({
                 <Icon name="upload" size={16} />
                 <Text style={styles.addPillText}>Add photo</Text>
               </View>
-            </Pressable>
+            </HoverPressable>
           ),
         )}
       </View>
@@ -230,9 +232,10 @@ function CollagePreview({
 function LayoutThumb({ layout, selected, onPress }: { layout: Layout; selected: boolean; onPress: () => void }) {
   const inner = THUMB - 12;
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={`Layout: ${layoutName(layout)}`}
+      hoverGlowRadius={!selected ? Radius.md : undefined}
       {...pressedProps(selected)}
       onPress={onPress}
       style={[styles.layoutThumb, selected && styles.tileOn]}>
@@ -250,7 +253,7 @@ function LayoutThumb({ layout, selected, onPress }: { layout: Layout; selected: 
           }}
         />
       ))}
-    </Pressable>
+    </HoverPressable>
   );
 }
 
@@ -481,15 +484,16 @@ export default function Collage() {
       <Label style={styles.section}>Photos</Label>
       <View style={styles.wrap}>
         {slots.map((s, i) => (
-          <Pressable
+          <HoverPressable
             key={s.id}
             accessibilityRole="button"
             accessibilityLabel={`Photo ${i + 1}${s.image ? '' : ', empty'}`}
+            hoverGlowRadius={s.id !== selectedId ? Radius.md : undefined}
             {...pressedProps(s.id === selectedId)}
             onPress={() => setSelectedId(s.id)}
             style={[styles.photoThumb, s.id === selectedId && styles.photoThumbOn]}>
             {s.image ? <PhotoImage source={{ uri: s.uri }} style={styles.fill} contentFit="cover" accessibilityIgnoresInvertColors /> : <Icon name="upload" size={20} color={Colors.muted} />}
-          </Pressable>
+          </HoverPressable>
         ))}
         {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
         <Chip label="Clear all" selected={false} action onPress={() => clear(null)} />
@@ -524,15 +528,16 @@ export default function Collage() {
         {SWATCHES.map((s) => {
           const on = s.color === background;
           return (
-            <Pressable
+            <HoverPressable
               key={s.color}
               accessibilityRole="button"
               accessibilityLabel={s.name}
+              hoverStyle={!on ? { borderColor: Colors.chipOn } : undefined}
               {...pressedProps(on)}
               onPress={() => setBackground(s.color)}
               style={[styles.swatchRing, on && styles.swatchRingOn]}>
               <View style={[styles.swatch, { backgroundColor: s.color }]} />
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </View>

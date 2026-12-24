@@ -1,5 +1,5 @@
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { videoToolAvailable } from '@/features/video/resizeVideo';
@@ -7,6 +7,9 @@ import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { selectionGlow } from '../gradient';
 import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
+import { GlowOverlay } from '../GlowOverlay';
+import { HoverPressable } from '../HoverPressable';
+import { Wordmark } from '../ui';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
@@ -40,10 +43,11 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const item = ({ id, label, icon }: Item) => {
     const on = id === active;
     return (
-      <Pressable
+      <HoverPressable
         key={id}
         accessibilityRole="button"
         accessibilityLabel={label}
+        hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
           const action = railAction(pathname, current, id, project);
@@ -52,21 +56,26 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
           else if (action === 'navigate') router.navigate(routeFor(id, project) as never, { dangerouslySingular: true });
           else router.push(routeFor(id, project) as never);
         }}
-        style={({ pressed }) => [
-          styles.item,
-          !wide && styles.itemNarrow,
-          on && styles.itemOn,
-          pressed && !on && { backgroundColor: Colors.raised },
-        ]}>
-        <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
-        {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
-      </Pressable>
+        style={[styles.item, !wide && styles.itemNarrow, on && styles.itemOn]}>
+        {({ pressed }) => (
+          <>
+            {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
+            <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
+            {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
+          </>
+        )}
+      </HoverPressable>
     );
   };
 
   return (
     <View role="navigation" aria-label="Main" style={[styles.rail, { width: railWidth }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
+        {railWidth > 100 ? (
+          <View style={styles.brand}>
+            <Wordmark size={16} />
+          </View>
+        ) : null}
         {TOP.map(item)}
         {SECTIONS.map((s) => (
           <View key={s.title} style={styles.section}>
@@ -83,6 +92,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
 const styles = StyleSheet.create({
   rail: { backgroundColor: Colors.panel, borderRightWidth: 1, borderRightColor: Colors.line },
   scroll: { padding: Spacing.md, gap: Spacing.xs },
+  brand: { alignItems: 'center', paddingBottom: Spacing.md, marginBottom: Spacing.xs, borderBottomWidth: 1, borderBottomColor: Colors.line },
   section: { marginTop: Spacing.lg, gap: Spacing.xs },
   heading: { ...Type.label, color: Colors.muted, paddingHorizontal: Spacing.md, marginBottom: Spacing.xs },
   divider: { height: 1, backgroundColor: Colors.line, marginVertical: Spacing.xs },
@@ -93,6 +103,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
+    overflow: 'hidden',
   },
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
   itemOn: { ...selectionGlow, backgroundColor: Colors.panel },

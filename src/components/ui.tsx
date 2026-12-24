@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +19,8 @@ import { Colors, MaxContentWidth, Radius, Spacing, Type } from '@/constants/them
 import { pressedProps } from './a11y';
 import './focusRing';
 import { emberGradient, selectionGlow } from './gradient';
+import { GlowOverlay } from './GlowOverlay';
+import { HoverPressable } from './HoverPressable';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
@@ -50,11 +51,11 @@ export function Screen({
   );
 }
 
-/** Logo mark plus the EZMorph wordmark. */
+/** Camera mark with the EZMorph wordmark underneath. */
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <View style={styles.wordmark} accessibilityRole="header" accessibilityLabel="EZMorph">
-      <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" aria-hidden accessible={false} />
+      <Image source={logoMark} style={{ width: size * 2.25, height: size * 1.6875 }} contentFit="contain" aria-hidden accessible={false} />
       <Text style={[styles.word, { fontSize: size }]}>
         <Text style={{ color: Colors.emberHot }}>EZ</Text>Morph
       </Text>
@@ -75,9 +76,10 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
 
 export function Button({ label, variant = 'primary', icon, style, disabled, ...rest }: ButtonProps) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
       disabled={disabled}
+      hoverGlowRadius={Radius.pill}
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && emberGradient,
@@ -88,9 +90,14 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
         style,
       ]}
       {...rest}>
-      {icon}
-      <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
-    </Pressable>
+      {({ pressed }) => (
+        <>
+          {pressed ? <GlowOverlay radius={Radius.pill} /> : null}
+          {icon}
+          <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
+        </>
+      )}
+    </HoverPressable>
   );
 }
 
@@ -115,14 +122,20 @@ export function Chip({
   action?: boolean;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="button"
+      hoverGlowRadius={!selected ? Radius.pill : undefined}
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected, style]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-      {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
-    </Pressable>
+      {({ pressed }) => (
+        <>
+          {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
+          <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+          {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
+        </>
+      )}
+    </HoverPressable>
   );
 }
 
@@ -172,7 +185,7 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   // The scroller clips what is outside it, and the focus ring sits 4 px outside a chip.
   ringRoom: { padding: Spacing.xs },
-  wordmark: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  wordmark: { alignItems: 'center', gap: Spacing.xs },
   word: { color: Colors.cream, fontWeight: '700', letterSpacing: -0.3 },
   button: {
     minHeight: 52,
@@ -184,6 +197,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     borderWidth: 1,
     borderColor: 'transparent',
+    overflow: 'hidden',
   },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },

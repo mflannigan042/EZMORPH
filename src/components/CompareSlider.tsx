@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { HoverPressable } from './HoverPressable';
 
 import { keySplit } from './compareKey';
 import { clampSplit } from './compareSplit';
@@ -185,13 +186,14 @@ export function CompareSwitch({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <HoverPressable
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityHint={hint}
       aria-checked={value}
       aria-disabled={disabled}
       disabled={disabled}
+      hoverGlowRadius={Radius.md}
       onPress={() => onChange(!value)}
       style={[styles.switchRow, disabled && { opacity: 0.45 }]}>
       <View style={styles.switchText}>
@@ -201,7 +203,7 @@ export function CompareSwitch({
       <View style={[styles.track, value && styles.trackOn]}>
         <View style={[styles.thumb, value && styles.thumbOn]} />
       </View>
-    </Pressable>
+    </HoverPressable>
   );
 }
 

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/IconButton';
+import { HoverPressable } from '@/components/HoverPressable';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { Button, Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -94,10 +95,11 @@ export default function Projects() {
               <Text style={styles.sectionTitle}>Recent exports</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.recentRow}>
                 {recent.map((p) => (
-                  <Pressable
+                  <HoverPressable
                     key={p.id}
                     accessibilityRole="button"
                     accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+                    hoverGlowRadius={Radius.tile}
                     onPress={() => open(p.id)}
                     style={styles.recentCard}>
                     <Thumb uri={p.thumb} size={RECENT_SIZE} />
@@ -106,7 +108,7 @@ export default function Projects() {
                     </Text>
                     <Text style={styles.cardDate}>{when(p.exportedAt)}</Text>
                     <Text style={styles.editAgain}>Edit again</Text>
-                  </Pressable>
+                  </HoverPressable>
                 ))}
               </ScrollView>
             </View>
@@ -124,12 +126,13 @@ export default function Projects() {
               ) : (
                 projects.map((p) => (
                   <View key={p.id} style={styles.card}>
-                    <Pressable
+                    <HoverPressable
                       accessibilityRole="button"
                       accessibilityLabel={`Open, ${p.label || 'Photo'}, edited ${when(p.updatedAt)}`}
+                      hoverGlowRadius={Radius.md}
                       onPress={() => open(p.id)}>
                       <Thumb uri={p.thumb} size={TILE_SIZE} />
-                    </Pressable>
+                    </HoverPressable>
                     <Text style={styles.cardLabel} numberOfLines={1}>
                       {p.label || 'Photo'}
                     </Text>

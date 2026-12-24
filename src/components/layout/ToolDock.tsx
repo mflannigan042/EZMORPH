@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import type { ToolId } from '@/features/editor/tools';
@@ -6,6 +6,8 @@ import type { ToolId } from '@/features/editor/tools';
 import { selectionGlow } from '../gradient';
 import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
+import { GlowOverlay } from '../GlowOverlay';
+import { HoverPressable } from '../HoverPressable';
 import '../focusRing';
 import { TOOLS } from './nav';
 
@@ -17,19 +19,25 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
         {TOOLS.map((t) => {
           const on = t.id === value;
           return (
-            <Pressable
+            <HoverPressable
               key={t.id}
               accessibilityRole="button"
               accessibilityLabel={t.label}
+              hoverGlowRadius={!on ? Radius.md : undefined}
               {...pressedProps(on)}
               onPress={() => onChange(t.id)}
               style={[styles.item, on && styles.itemOn]}>
-              <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
-              <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>
-                {t.label}
-              </Text>
-              {on ? <View style={styles.underline} /> : null}
-            </Pressable>
+              {({ pressed }) => (
+                <>
+                  {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
+                  <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
+                  <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>
+                    {t.label}
+                  </Text>
+                  {on ? <View style={styles.underline} /> : null}
+                </>
+              )}
+            </HoverPressable>
           );
         })}
       </ScrollView>
@@ -46,6 +54,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
