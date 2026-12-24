@@ -94,7 +94,7 @@ function disposeLater(images: (SkImage | null)[], exporting: { current: boolean 
 }
 
 const cellFit = (s: Slot, r: Rect) =>
-  fitLayout({ ow: s.image?.width() ?? 1, oh: s.image?.height() ?? 1, width: r.w, height: r.h, pad: 0, fit: 'cover', zoom: s.zoom, panX: s.panX, panY: s.panY });
+  fitLayout({ ow: s.image?.width() ?? 1, oh: s.image?.height() ?? 1, width: r.w, height: r.h, pad: 0, fit: 'contain', zoom: s.zoom, panX: s.panX, panY: s.panY });
 
 type Drag = { id: string; x: number; y: number; panX: number; panY: number; dist: number; zoom: number };
 
