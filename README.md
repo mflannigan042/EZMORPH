@@ -27,7 +27,7 @@ npm run android    # Android development build
 | Batch (up to 50 photos, one size or each photo's own shape, format, quality, file-size limit; ZIP on web, photo library on phones) and Collage (26 layouts for 2 to 9 photos, spacing, corners, background, any size, open in the editor) | Built; web driven in Chrome, phones need a development build |
 | Video resizing (`/video`: destination size or keep shape, trim, MP4 or WebM, quality or a file-size limit, keep or drop sound; made on the device, never uploaded) | Web built and driven in Chrome. Android built (native module, MP4 only) and compiled, **never run on a phone**; needs a new development build. See [docs/FEATURES.md](docs/FEATURES.md) |
 | Firebase sign-in on web (Google, email link, phone code) | Built; Apple after Apple Developer approval |
-| Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code) | Built; needs a development build to test |
+| Firebase sign-in on iPhone and Android (Apple on iPhone, Google, email + password, phone code; Android can finish web email links) | Built; needs a development build to test |
 | Web payments: Stripe Checkout with Managed Payments (three monthly plans, no trial), Customer Portal, webhook-driven plan access | Built and tested in Stripe test mode; needs a Firebase deploy ([docs/web-payments.md](docs/web-payments.md)) |
 | Android payments (Google Play Billing via RevenueCat) | Release 1. Built (RevenueCat SDK, `revenuecatWebhook` writes the same `entitlements/{uid}` Stripe does); needs a Google Play developer account and RevenueCat project, see `docs/android-billing.md` |
 | iPhone app, Sign in with Apple, Apple payments | Release 2, after the Apple Developer account is paid for. Not needed for launch |

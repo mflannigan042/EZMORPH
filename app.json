@@ -17,6 +17,20 @@
     },
     "android": {
       "package": "com.ezmorph.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "ezmorph.app",
+              "pathPrefix": "/__/auth/links"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0C1318",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

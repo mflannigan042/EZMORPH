@@ -1,7 +1,8 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Linking, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -10,7 +11,8 @@ import { ConsentPrompt } from '@/components/ConsentPrompt';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
-import { initMonitoring } from '@/lib/monitoring';
+import { isFirebaseEmailLink, publishPendingEmailLink } from '@/lib/auth/pendingEmailLink';
+import { initMonitoring, reportError } from '@/lib/monitoring';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
@@ -48,6 +50,20 @@ function AppStack() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+
+  useEffect(() => {
+    if (!ready || signedIn || Platform.OS !== 'android') return;
+
+    const handleUrl = (url: string | null | undefined) => {
+      if (!url || !isFirebaseEmailLink(url)) return;
+      publishPendingEmailLink(url);
+      router.replace('/sign-in');
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    Linking.getInitialURL().then(handleUrl).catch((error: unknown) => reportError(error, 'auth'));
+
+    return () => subscription.remove();
+  }, [ready, signedIn]);
 
   // Keep the splash screen up until we know whether someone is signed in.
   if (!ready) return null;
