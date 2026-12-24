@@ -35,6 +35,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
+import { parseColor } from '@/features/editor/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
@@ -487,13 +488,8 @@ function Layers(props: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; 
   return <Group>{placeLayers(props.layers, props.fonts, props.width, props.height, props.slideW).map((p) => p.draw())}</Group>;
 }
 
-function isLight(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return true;
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
+function isLight(color: string): boolean {
+  const { r, g, b } = parseColor(color);
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
 }
 

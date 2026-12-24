@@ -6,6 +6,8 @@ const NAMES: Record<string, string> = {
   '#202D3B': 'Abyssal Steel',
   '#8299B2': 'Steel Blue',
   '#C4D0DC': 'Pale Steel',
+  '#8CC8FF': 'Sky Blue',
+  '#6EA6E6': 'Cornflower Blue',
   '#0C1318': 'Ink',
   '#141E25': 'Dark teal',
   '#F3EDE5': 'Cream',

@@ -2,6 +2,7 @@
 
 ## 23 December 2026
 
+- Added a Custom color picker to text, text-shape and sticker color controls while keeping the preset swatches. The wheel chooses hue and brightness; saturation and opacity have separate sliders. Custom colors are stored as RGBA, and the editor's text outline contrast check now parses those colors. Updated the primary and secondary UI text tokens to accessible brighter blues and named the new theme colors for screen readers. Typecheck, Expo lint and the app test suite pass. **Not visually checked:** the authenticated editor and picker on web or a phone; the local browser session was signed out, so only the signed-out screen was checked at 390 px and 1440 px.
 - Applied the Abyssal Steel palette from the supplied brand sheet across EZMorph's shared dark UI tokens. Selected controls now keep their dark base surface and use a translucent steel gradient that fades to transparent; primary actions no longer have a permanent bright outline and outer glow. Public routes, page copy and behavior are unchanged.
 - Typecheck, lint, contrast tests and unit tests pass. The web sign-in page renders; signed-in selection states and a native device have not been visually checked.
 
