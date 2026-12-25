@@ -5,6 +5,10 @@ import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { auth, AUTH_FALLBACK_MESSAGE, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
+import {
+  subscribeToPendingEmailLink,
+  takePendingEmailLink,
+} from '@/lib/auth/pendingEmailLink';
 import { reportError } from '@/lib/monitoring';
 import { isOffline, offlineMessage } from '@/lib/network';
 
@@ -24,6 +28,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
+  const [pendingEmailLink, setPendingEmailLink] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -39,6 +44,25 @@ export default function SignIn() {
         if (result === 'need-email') setMode('email-confirm');
       })
       .catch((e) => setError(authErrorMessage(e)));
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const acceptLink = (url: string) => {
+      setPendingEmailLink(url);
+      setEmail('');
+      setError(null);
+      setMode('email-confirm');
+    };
+    const unsubscribe = subscribeToPendingEmailLink((url) => {
+      takePendingEmailLink();
+      acceptLink(url);
+    });
+    const initialLink = takePendingEmailLink();
+    if (initialLink) acceptLink(initialLink);
+
+    return unsubscribe;
   }, []);
 
   const run = async (task: () => Promise<void>) => {
@@ -99,8 +123,18 @@ export default function SignIn() {
 
   const confirmLink = () =>
     run(async () => {
-      if (typeof window === 'undefined') return;
-      await auth.completeEmailLink(window.location.href, email.trim());
+      const link =
+        Platform.OS === 'web'
+          ? typeof window === 'undefined'
+            ? null
+            : window.location.href
+          : pendingEmailLink;
+      if (!link) return;
+      const result = await auth.completeEmailLink(link, checkedEmail());
+      if (result === 'not-a-link') {
+        throw Object.assign(new Error('invalid sign-in link'), { code: 'auth/invalid-action-code' });
+      }
+      if (result === 'signed-in') setPendingEmailLink(null);
     });
 
   const sendCode = () =>

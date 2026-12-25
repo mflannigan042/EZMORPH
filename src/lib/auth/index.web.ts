@@ -89,6 +89,8 @@ export const auth: AuthService = {
     await sendSignInLinkToEmail(firebaseAuth, email, {
       url: `${window.location.origin}/sign-in`,
       handleCodeInApp: true,
+      android: { packageName: 'com.ezmorph.app', installApp: true },
+      linkDomain: 'ezmorph.app',
     });
     writeLocal(EMAIL_KEY, email);
   },

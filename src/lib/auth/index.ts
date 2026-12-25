@@ -4,10 +4,12 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   getIdToken,
+  isSignInWithEmailLink,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
+  signInWithEmailLink,
   signInWithPhoneNumber,
   signOut as firebaseSignOut,
   type User,
@@ -131,11 +133,14 @@ export const auth: AuthService = {
   },
 
   async sendEmailLink() {
-    throw Object.assign(new Error('Email links are web-only for now'), { code: 'auth/operation-not-allowed' });
+    throw Object.assign(new Error('Email links are sent from the website'), { code: 'auth/operation-not-allowed' });
   },
 
-  async completeEmailLink() {
-    return 'not-a-link';
+  async completeEmailLink(url, email) {
+    if (!isSignInWithEmailLink(firebaseAuth, url)) return 'not-a-link';
+    if (!email) return 'need-email';
+    await signInWithEmailLink(firebaseAuth, email, url);
+    return 'signed-in';
   },
 
   async startPhoneSignIn(phoneE164) {
