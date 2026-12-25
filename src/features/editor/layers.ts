@@ -10,7 +10,7 @@
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextShape = 'none' | 'box' | 'rounded' | 'pill';
 
-type Base = { id: string; x: number; y: number; size: number; rotation: number };
+type Base = { id: string; x: number; y: number; size: number; rotation: number; layerDepth?: 'back' | 'front' };
 
 export type TextLayer = Base & {
   kind: 'text';
@@ -82,6 +82,7 @@ export function newText(slides: number, existing: number): TextLayer {
     ...startPosition(slides, existing),
     size: 8,
     rotation: 0,
+    layerDepth: 'front',
     text: 'Your text',
     fontId: 'lexend',
     color: '#FFFFFF',
@@ -94,11 +95,20 @@ export function newText(slides: number, existing: number): TextLayer {
 }
 
 export function newShape(shape: ShapeId, slides: number, existing: number): ShapeLayer {
-  return { kind: 'shape', id: layerId(), ...startPosition(slides, existing), size: 30, rotation: 0, shape, color: '#FFFFFF' };
+  return {
+    kind: 'shape',
+    id: layerId(),
+    ...startPosition(slides, existing),
+    size: 30,
+    rotation: 0,
+    layerDepth: 'front',
+    shape,
+    color: '#FFFFFF',
+  };
 }
 
 export function newEmoji(emoji: string, slides: number, existing: number): EmojiLayer {
-  return { kind: 'emoji', id: layerId(), ...startPosition(slides, existing), size: 22, rotation: 0, emoji };
+  return { kind: 'emoji', id: layerId(), ...startPosition(slides, existing), size: 22, rotation: 0, layerDepth: 'front', emoji };
 }
 
 type OldCaption = {

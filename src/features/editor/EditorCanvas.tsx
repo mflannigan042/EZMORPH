@@ -239,8 +239,8 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
     <Group>
       {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
       {photo}
-      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
       <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
     </Group>
   );
 }
@@ -484,8 +484,16 @@ function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: 
   return p;
 }
 
-function Layers(props: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; width: number; height: number; slideW: number }) {
-  return <Group>{placeLayers(props.layers, props.fonts, props.width, props.height, props.slideW).map((p) => p.draw())}</Group>;
+function Layers({ layers, fonts, width, height, slideW }: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; width: number; height: number; slideW: number }) {
+  const backLayers = layers.filter((l) => l.layerDepth === 'back');
+  const frontLayers = layers.filter((l) => l.layerDepth === 'front');
+
+  return (
+    <Group>
+      {placeLayers(backLayers, fonts, width, height, slideW).map((p) => p.draw())}
+      {placeLayers(frontLayers, fonts, width, height, slideW).map((p) => p.draw())}
+    </Group>
+  );
 }
 
 function isLight(color: string): boolean {

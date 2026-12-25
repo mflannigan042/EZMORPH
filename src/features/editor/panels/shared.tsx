@@ -11,6 +11,7 @@ import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
 import type { TextLayer, TextShape } from '@/features/editor/layers';
+import { colorFromHsva, colorToHsva } from '@/features/editor/colorMath';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
 
 import { ColorPicker } from './ColorPicker';
@@ -128,16 +129,6 @@ export function TextControls({
   const [openColor, setOpenColor] = useState<'text' | 'shape' | null>(null);
   return (
     <>
-      <TextInput
-        accessibilityLabel="Text"
-        value={layer.text}
-        onChangeText={(text) => update({ text }, 'text-typing')}
-        placeholder="Type your text"
-        placeholderTextColor={Colors.muted}
-        maxLength={200}
-        multiline
-        style={[styles.input, styles.gapTop, { paddingVertical: Spacing.sm }]}
-      />
       <Label style={styles.gapTop}>Font</Label>
       <ChipRow>
         {TEXT_FONTS.map((f) => (
@@ -165,13 +156,28 @@ export function TextControls({
         ))}
       </View>
       {layer.shape !== 'none' ? (
-        <ColorRow
-          label="Shape color"
-          value={layer.shapeColor}
-          onChange={(shapeColor) => update({ shapeColor }, 'shape-color')}
-          expanded={openColor === 'shape'}
-          onToggle={() => setOpenColor(openColor === 'shape' ? null : 'shape')}
-        />
+        <>
+          <ColorRow
+            label="Shape color"
+            value={layer.shapeColor}
+            onChange={(shapeColor) => update({ shapeColor }, 'shape-color')}
+            expanded={openColor === 'shape'}
+            onToggle={() => setOpenColor(openColor === 'shape' ? null : 'shape')}
+          />
+          <SliderRow
+            label="Shape opacity"
+            value={Math.round(colorToHsva(layer.shapeColor).alpha * 100)}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={(opacity) =>
+              update(
+                { shapeColor: colorFromHsva({ ...colorToHsva(layer.shapeColor), alpha: opacity / 100 }) },
+                'shape-opacity',
+              )
+            }
+          />
+        </>
       ) : null}
       <Label style={styles.gapTop}>Style</Label>
       <View style={styles.row}>
@@ -232,7 +238,8 @@ export const styles = StyleSheet.create({
     borderColor: Colors.control,
     backgroundColor: Colors.ink,
     color: Colors.cream,
-    paddingHorizontal: Spacing.md,
+    paddingLeft: Spacing.md,
+    paddingRight: Spacing.md + 40,
     fontSize: 16,
   },
 });
