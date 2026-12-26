@@ -1,13 +1,16 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
 
-/** The current zoom, shown over a preview. Never part of the export. */
-export function ZoomBadge({ zoom, left, top }: { zoom: number; left?: number; top?: number }) {
+const hasTouch = () => Platform.OS !== 'web' || (globalThis.matchMedia?.('(any-pointer: coarse)').matches ?? false);
+
+/** Over a preview, never exported: tells touch users they can pinch until they zoom, then shows the zoom. */
+export function ZoomBadge({ zoom, left, top, hintOnly }: { zoom: number; left?: number; top?: number; hintOnly?: boolean }) {
+  if (hintOnly && !hasTouch()) return null;
   const at = left === undefined || top === undefined ? styles.corner : { left, top };
   return (
     <View pointerEvents="none" style={[styles.badge, at]}>
-      <Text style={styles.text}>{Math.round(zoom * 100)}%</Text>
+      <Text style={styles.text}>{zoom === 1 && hasTouch() ? 'Pinch to zoom' : `${Math.round(zoom * 100)}%`}</Text>
     </View>
   );
 }

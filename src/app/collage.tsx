@@ -218,7 +218,11 @@ function CollagePreview({
           onResponderRelease={() => (drag.current = null)}
           onResponderTerminate={() => (drag.current = null)}
         />
-        {sel && slots[selected].image ? <ZoomBadge zoom={slots[selected].zoom} left={sel.x + Spacing.xs} top={sel.y + Spacing.xs} /> : null}
+        {sel && slots[selected].image ? (
+          <ZoomBadge zoom={slots[selected].zoom} left={sel.x + Spacing.xs} top={sel.y + Spacing.xs} />
+        ) : images.some(Boolean) ? (
+          <ZoomBadge zoom={1} hintOnly />
+        ) : null}
         {slots.map((s, i) =>
           s.image ? null : (
             <HoverPressable
