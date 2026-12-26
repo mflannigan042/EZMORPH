@@ -1,5 +1,16 @@
 # Handover
 
+## 26 December 2026 (filter drawer)
+
+- Filters are now chosen in a drawer over the bottom of the preview (`src/features/editor/panels/FilterDrawer.tsx`), not in the settings panel, so the preview keeps its size. It loops round all filters, each thumbnail shows the photo as cropped and turned, pointing at one (holding it on touch) tries it on the preview, and it can be hidden. Thumbnails are CPU-drawn stills made as they come into view. The old strip (`FilterCarousel.tsx`) is gone, and the hover preview, which was never wired to the canvas, now works. The panel keeps Zoom and Adjust.
+- Typecheck, lint and 408 tests pass; checked in the web app at desktop and 375 px widths with the Auth emulator. **Not checked:** Android or iPhone.
+
+## 26 December 2026 (current photo)
+
+- The current photo and its edits now stay put across tools and pages (`src/features/current/`). The last photo that opened successfully is current: Home quick tools, the side rail and `/editor` open it instead of asking for a new one, and a new one comes from the upload card or Choose photo. A cancelled or broken import keeps the old one. Export and AI settings, Collage, Batch and Video choices also survive leaving their page (in memory; only the current project ID survives a reload). A running batch or video now carries on when you leave the page instead of stopping. Signing in as someone else clears all of it.
+- Typecheck, lint and 408 tests pass. Checked in the web app at desktop width with the Auth emulator: a text edit survived Collage, Home, My images and Resize; a reload and the Home Compress tile reopened it; a broken dropped file left it on screen; two Collage photos survived leaving. **Not checked:** phone layout, Android, Batch and Video persistence. Undo history still resets when the editor is closed.
+- Removed two Collage background swatches that repeated another swatch's colour (and raised a React duplicate-key error). The remaining screen-reader names still describe the old palette (the steel swatch is called Orange).
+
 ## 26 December 2026
 
 - Editor tools have a Zoom slider except Enlarge and AI, which also don't pinch or scroll to zoom (owner's choice), and the editor and Collage previews carry a badge (`src/components/ZoomBadge.tsx`; preview only, not exported): "Pinch to zoom" on touch screens until the photo is zoomed, then the percentage. Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.

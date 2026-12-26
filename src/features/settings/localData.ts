@@ -1,3 +1,4 @@
+import { clearCurrentPhoto } from '@/features/current/currentPhoto';
 import { deleteAllProjects, listProjects } from '@/features/projects/store';
 import { readLocal, removeLocal, writeLocal } from '@/lib/storage';
 
@@ -22,6 +23,7 @@ export async function countLocalProjects(owner: string): Promise<number> {
 export async function deleteLocalData(owner: string): Promise<number> {
   const count = await countLocalProjects(owner);
   await deleteAllProjects(owner);
+  clearCurrentPhoto(owner);
   PREFERENCE_KEYS.forEach(removeLocal);
   return count;
 }

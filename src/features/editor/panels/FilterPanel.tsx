@@ -1,31 +1,19 @@
 import { View } from 'react-native';
 
 import { SliderRow } from '@/components/SliderRow';
-import { Chip, ChipRow } from '@/components/ui';
+import { Chip } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
-import { LOOKS, NO_ADJUSTMENTS } from '@/features/editor/looks';
+import { NO_ADJUSTMENTS } from '@/features/editor/looks';
 
 import { Card, styles, ZoomSlider } from './shared';
 
 export function FilterPanel() {
-  const { doc, edit, setAdj, setHoverLookId } = useEditor();
+  const { doc, edit, setAdj } = useEditor();
   const adj = doc.adj;
   return (
     <>
-      <Card title="Looks">
+      <Card title="View">
         <ZoomSlider />
-        <ChipRow style={styles.gapTop}>
-          {LOOKS.map((l) => (
-            <Chip
-              key={l.id}
-              label={l.name}
-              selected={doc.look === l.id}
-              onPress={() => edit({ look: l.id }, 'look')}
-              onPressIn={() => setHoverLookId(l.id)}
-              onPressOut={() => setHoverLookId(null)}
-            />
-          ))}
-        </ChipRow>
       </Card>
       <Card title="Adjust">
         <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />

@@ -1,14 +1,12 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { IconButton } from '@/components/IconButton';
 import { FormatCard } from '@/components/FormatCard';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, SIZE_GROUPS, sizesIn, type SizePreset } from '@/constants/presets';
-import { Colors, Radius, Spacing } from '@/constants/theme';
-import { CROPS, FEATURED_CROPS, originalSizePatch } from '@/features/editor/doc';
+import { Spacing } from '@/constants/theme';
+import { CROPS, originalSizePatch } from '@/features/editor/doc';
 import { useEditor, type ResizeSub } from '@/features/editor/EditorContext';
 import { DPI_OPTIONS, SIZE_UNITS, setSide, swapSize } from '@/features/sizes/customSize';
 import { kbLimitFor, resolvePreset } from '@/features/sizes/resolvePreset';
@@ -212,40 +210,14 @@ function SizeView() {
 
 function CropView() {
   const { doc, edit, rotateBy } = useEditor();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const featured = FEATURED_CROPS.map((f) => ({ ...f, ratio: CROPS.find((c) => c.id === f.id)?.ratio ?? null }));
-  const featuredIds = new Set(FEATURED_CROPS.map((f) => f.id));
-  const more = CROPS.filter((c) => !featuredIds.has(c.id));
-  const choose = (id: string) => {
-    edit({ crop: id, cropX: 0, cropY: 0 }, 'crop');
-    setMoreOpen(false);
-  };
-  const chosenFromMore = more.some((c) => c.id === doc.crop);
   return (
     <>
       <Card title="Crop photo">
         <View style={styles.row}>
-          {featured.map((c) => (
-            <Chip key={c.id} label={c.label} sublabel={ratioText(c.ratio)} selected={doc.crop === c.id} onPress={() => choose(c.id)} />
+          {CROPS.map((c) => (
+            <Chip key={c.id} label={c.label} selected={doc.crop === c.id} onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')} />
           ))}
-          <Chip label="More" selected={chosenFromMore} onPress={() => setMoreOpen(true)} />
         </View>
-        <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
-          <View style={local.drawerScrim}>
-            <Pressable accessibilityLabel="Close more sizes" style={local.drawerBackdrop} onPress={() => setMoreOpen(false)} />
-            <View style={local.drawer}>
-              <View style={local.drawerHead}>
-                <Text style={local.drawerTitle}>More sizes</Text>
-                <IconButton icon="close" label="Close" tone="ghost" onPress={() => setMoreOpen(false)} />
-              </View>
-              <ScrollView contentContainerStyle={styles.row}>
-                {more.map((c) => (
-                  <Chip key={c.id} label={c.label} selected={doc.crop === c.id} onPress={() => choose(c.id)} />
-                ))}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
         {doc.crop !== 'original' && (
           <>
             <SliderRow
@@ -291,32 +263,10 @@ function CropView() {
   );
 }
 
-/** "16:9" for a ratio, or nothing for Original and Match size, which have no fixed one. */
-function ratioText(ratio: number | null): string | undefined {
-  if (ratio === null) return undefined;
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-  const [w, h] = [Math.round(ratio * 1000), 1000];
-  const d = gcd(w, h);
-  return `${w / d}:${h / d}`;
-}
-
 const local = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   gridTop: { marginTop: Spacing.md },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
   selfStart: { alignSelf: 'flex-start' },
   off: { opacity: 0.45, pointerEvents: 'none' },
-  drawerScrim: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
-  drawerBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  drawer: {
-    width: '70%',
-    maxWidth: 420,
-    backgroundColor: Colors.panel,
-    borderTopLeftRadius: Radius.tile,
-    borderBottomLeftRadius: Radius.tile,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  drawerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  drawerTitle: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
 });

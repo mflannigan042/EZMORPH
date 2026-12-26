@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
+import { setKeptOwner } from '@/features/current/kept';
+
 import { track } from '@/lib/analytics';
 import { auth, type AuthUser } from '@/lib/auth';
 import { tierFor, type Tier } from '@/constants/plans';
@@ -58,6 +60,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       auth.subscribe((next) => {
         if (sawFirstAuth.current && next) track('sign_in', { method: next.method });
         sawFirstAuth.current = true;
+        setKeptOwner(next?.id ?? null);
         setUser(next);
         setAuthReady(true);
       }),

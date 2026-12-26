@@ -49,7 +49,7 @@ import { useHistory } from '@/features/editor/useHistory';
 import { isToolId, type ToolId } from '@/features/editor/tools';
 import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
-import { FilterCarousel } from '@/features/editor/panels/FilterCarousel';
+import { FilterDrawer } from '@/features/editor/panels/FilterDrawer';
 import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
@@ -61,6 +61,8 @@ import { UpscalePanel } from '@/features/editor/panels/UpscalePanel';
 import { flattenForFormat } from '@/features/export/encodeImage';
 import { makeExportFiles } from '@/features/export/makeFiles';
 import { renderEdit } from '@/features/export/render';
+import { clearCurrentPhoto, currentEdits, readCurrentPhoto, setCurrentPhoto } from '@/features/current/currentPhoto';
+import { useKept } from '@/features/current/useKept';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { greenScreenToPng } from '@/features/ai/cutout';
 import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
@@ -119,7 +121,9 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box }: { box: { w: number; h: number } }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub } = useEditor();
+  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
+  // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 
@@ -172,7 +176,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   return (
     <View style={styles.stage}>
       <View style={[styles.frame, { width: pw, height: ph }]}>
-        <EditorCanvas image={image} width={pw} height={ph} state={state} fonts={fonts} selected={selectedBox} />
+        <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
@@ -259,16 +263,20 @@ export default function Editor() {
     const discard = owner !== null && failed !== null && failed !== back.projectId && createdHere.current.has(failed);
     if (discard) deleteProject(owner, failed).catch(() => {});
     // With nothing to go back to the editor stays open, so the message below isn't lost to the Home redirect.
+    // A photo that can't be opened is never the current one.
+    if (owner && failed !== null && failed !== back.projectId) clearCurrentPhoto(owner, failed);
     if (back.source === null) opening.current = true;
     setProjectId(back.projectId);
     setSource(back.source);
-    router.setParams({ project: back.projectId ?? undefined });
+    // With nothing on screen to go back to, the current photo from before this visit is opened again.
+    const previous = back.source === null ? readCurrentPhoto(owner) : null;
+    router.setParams({ project: previous ?? back.projectId ?? undefined });
     const kept = failed !== null && failed !== back.projectId && !discard;
-    setStatus(
-      `This photo couldn’t be opened. It may be too large or damaged.${kept ? ' It stays in My images.' : ''}${
-        back.source === null ? '' : ' Your last photo is back on screen.'
-      }`,
-    );
+    const message = `This photo couldn’t be opened. It may be too large or damaged.${kept ? ' It stays in My images.' : ''}${
+      back.source === null && !previous ? '' : ' Your last photo is back on screen.'
+    }`;
+    if (previous) pendingNotice.current = message;
+    setStatus(message);
   });
   // The image that was showing when a new photo was chosen. Until a different one
   // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
@@ -321,15 +329,15 @@ export default function Editor() {
   /** Result of Check file size. Only shown while nothing it depends on has changed (see exportSig). */
   const [sizeCheckResult, setSizeCheckResult] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
-  const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
-  const [maxKB, setMaxKB] = useState<number | null>(null);
+  const [sizeGroup, setSizeGroup] = useKept<SizeGroup>('editor.sizeGroup', 'Popular');
+  const [maxKB, setMaxKB] = useKept<number | null>('editor.maxKB', null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
-  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
-  const [quality, setQuality] = useState(DEFAULT_QUALITY);
-  const [customOn, setCustomOn] = useState(false);
-  const [customText, setCustomText] = useState('');
-  const [aiOp, setAiOp] = useState<AiOp>('expand');
-  const [aiText, setAiText] = useState('');
+  const [format, setFormat] = useKept<ExportFormat>('editor.format', readDefaultFormat);
+  const [quality, setQuality] = useKept<number>('editor.quality', DEFAULT_QUALITY);
+  const [customOn, setCustomOn] = useKept('editor.customOn', false);
+  const [customText, setCustomText] = useKept('editor.customText', '');
+  const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
+  const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
@@ -548,6 +556,13 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, projectId, doc, image, imageReady, fonts]);
 
+  // The photo on screen, once it has really opened, is the current one everywhere in the app.
+  useEffect(() => {
+    if (!owner || !imageReady) return;
+    if (projectId) setCurrentPhoto(owner, projectId, doc);
+    else clearCurrentPhoto(owner);
+  }, [owner, projectId, doc, imageReady]);
+
   // Finish a waiting save when leaving the editor.
   useEffect(() => () => pendingSave.current?.(), []);
 
@@ -561,11 +576,14 @@ export default function Editor() {
       .then((p) => {
         if (cancelled) return;
         if (!p) {
+          clearCurrentPhoto(owner, id);
           setStatus('That project couldn’t be found. It may have been deleted.');
           return;
         }
-        const restored = restoreDoc(p.doc);
-        lastSaved.current = p.meta.thumb ? JSON.stringify(restored) : null;
+        // Edits made a moment ago may not be saved yet, so the ones in memory win.
+        const latest = currentEdits(owner, p.meta.id);
+        const restored = latest ?? restoreDoc(p.doc);
+        lastSaved.current = !latest && p.meta.thumb ? JSON.stringify(restored) : null;
         setProjectId(p.meta.id);
         setStaleImage(image);
         setSource(p.imageUri);
@@ -645,11 +663,15 @@ export default function Editor() {
     if (focused.current) setStatus(message);
   });
 
-  // The editor works on a saved project. Without one (and no photo on its way in, such as one the collage
-  // handed over above), Home is the place to start. Declared after the effects that can open a photo.
+  // The editor works on a saved project. Without one in the address (and no photo on its way in, such as one
+  // the collage handed over above), the current photo opens; with none, Home is the place to start.
+  // Declared after the effects that can open a photo.
   useEffect(() => {
-    if (!params.project && !opening.current) router.replace('/home' as never);
-  }, [params.project, router]);
+    if (params.project || opening.current) return;
+    const current = readCurrentPhoto(owner);
+    if (current) router.setParams({ project: current });
+    else router.replace('/home' as never);
+  }, [owner, params.project, router]);
 
   // ---- AI tools ----
 
@@ -987,9 +1009,9 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={{ w: box.w, h: tool === 'filter' ? box.h * 0.8 : box.h }} />
+          <Stage box={box} />
         </View>
-        {tool === 'filter' && <FilterCarousel />}
+        {tool === 'filter' && <FilterDrawer />}
       </View>
     );
   };

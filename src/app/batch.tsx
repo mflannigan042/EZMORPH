@@ -12,6 +12,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { useKept } from '@/features/current/useKept';
 import { LONGEST_SIDES, describeBatch, type BatchOutcome } from '@/features/batch/batchRules';
 import { heldBytesExceeded } from '@/features/batch/heldBytes';
 import { MAX_BATCH, addToQueue, fromPicked, percentOf, removeFromQueue, summary, type BatchItem } from '@/features/batch/queue';
@@ -69,35 +70,28 @@ const photos = (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`;
 const formatOf = (fileName: string): ExportFormat =>
   FORMAT_ORDER.find((f) => fileName.endsWith(`.${EXPORT_FORMATS[f].ext}`)) ?? 'jpg';
 
+// A run carries on while another page is open, so Cancel and the photo numbers live outside the screen.
+const cancel = { current: false };
+const seq = { current: 0 };
+
 /** Resize or compress many photos with one set of settings, one photo at a time. Nothing is saved to My images. */
 export default function Batch() {
   const router = useRouter();
-  const [items, setItems] = useState<BatchItem[]>([]);
-  const [uris, setUris] = useState<Record<string, string>>({});
-  const [outputs, setOutputs] = useState<Record<string, BatchOutput>>({});
-  const [settings, setSettings] = useState<BatchSettings>(START_SETTINGS);
-  const [running, setRunning] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const [runTotal, setRunTotal] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
-  const [zipName, setZipName] = useState('EZMorph-batch.zip');
+  const [items, setItems] = useKept<BatchItem[]>('batch.items', []);
+  const [uris, setUris] = useKept<Record<string, string>>('batch.uris', {});
+  const [outputs, setOutputs] = useKept<Record<string, BatchOutput>>('batch.outputs', {});
+  const [settings, setSettings] = useKept<BatchSettings>('batch.settings', START_SETTINGS);
+  const [running, setRunning] = useKept('batch.running', false);
+  const [stopping, setStopping] = useKept('batch.stopping', false);
+  const [runTotal, setRunTotal] = useKept('batch.runTotal', 0);
+  const [note, setNote] = useKept<string | null>('batch.note', null);
+  const [zipName, setZipName] = useKept('batch.zipName', 'EZMorph-batch.zip');
   const [confirmClear, setConfirmClear] = useState(false);
-  const cancel = useRef(false);
-  const seq = useRef(0);
   // What the async picker, the drop and the unmount cleanup need to see as it is now, not as it was at the click.
   const latest = useRef({ items, uris, running });
   useEffect(() => {
     latest.current = { items, uris, running };
   });
-  // Leaving the screen stops a run and releases the photos.
-  useEffect(
-    () => () => {
-      cancel.current = true;
-      Object.values(latest.current.uris).forEach(releaseUri);
-    },
-    [],
-  );
-
   // Settings are fixed once a run starts, however a change arrives (a press, the keyboard, a typed size).
   const set = (patch: Partial<BatchSettings>) => {
     if (!running) setSettings((s) => ({ ...s, ...patch }));

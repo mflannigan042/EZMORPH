@@ -28,6 +28,7 @@ import { moveCell } from '@/features/collage/cellMovement';
 import { MAX_PHOTOS, MIN_PHOTOS, cellAt, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
 import { PHOTO_SHAPES, photoShapeBounds, photoShapePath, type PhotoShapeId } from '@/features/collage/photoShapes';
 import { aiResultUri } from '@/features/ai/resultUri';
+import { useKept } from '@/features/current/useKept';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
@@ -56,9 +57,7 @@ const SWATCHES = [
   { color: Colors.panel, name: 'Dark teal' },
   { color: Colors.cream, name: 'Cream' },
   { color: Colors.ember, name: 'Orange' },
-  { color: Colors.emberHot, name: 'Bright orange' },
   { color: Colors.rust, name: 'Rust' },
-  { color: Colors.tide, name: 'Deep teal' },
   { color: Colors.glow, name: 'Teal' },
 ] as const;
 
@@ -281,24 +280,26 @@ function LayoutThumb({ layout, selected, onPress }: { layout: Layout; selected: 
 
 const THUMB = 56;
 
+// Cell numbers carry on across visits, because the cells do.
+const ids = { next: 0 };
+
 export default function Collage() {
   const router = useRouter();
-  const [slots, setSlots] = useState<Slot[]>([]);
-  const [layoutId, setLayoutId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [gap, setGap] = useState(12);
-  const [margin, setMargin] = useState(12);
-  const [radius, setRadius] = useState(16);
-  const [photoShape, setPhotoShape] = useState<PhotoShapeId>('rectangle');
-  const [background, setBackground] = useState<string>(SWATCHES[0].color);
-  const [shapeId, setShapeId] = useState<string>(SHAPES[0].id);
+  const [slots, setSlots] = useKept<Slot[]>('collage.slots', []);
+  const [layoutId, setLayoutId] = useKept<string | null>('collage.layout', null);
+  const [selectedId, setSelectedId] = useKept<string | null>('collage.selected', null);
+  const [gap, setGap] = useKept('collage.gap', 12);
+  const [margin, setMargin] = useKept('collage.margin', 12);
+  const [radius, setRadius] = useKept('collage.radius', 16);
+  const [photoShape, setPhotoShape] = useKept<PhotoShapeId>('collage.photoShape', 'rectangle');
+  const [background, setBackground] = useKept<string>('collage.background', SWATCHES[0].color);
+  const [shapeId, setShapeId] = useKept<string>('collage.shape', SHAPES[0].id);
   const [moreSizes, setMoreSizes] = useState(false);
-  const [format, setFormat] = useState<ExportFormat>('jpg');
-  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [format, setFormat] = useKept<ExportFormat>('collage.format', 'jpg');
+  const [quality, setQuality] = useKept<number>('collage.quality', DEFAULT_QUALITY);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const nextId = useRef(0);
   const alive = useRef(true);
   const exportingRef = useRef(false);
   const slotsRef = useRef<Slot[]>([]);
@@ -307,11 +308,9 @@ export default function Collage() {
   }, [slots]);
   useEffect(() => {
     alive.current = true;
+    // The photos are not released on leaving: they are still there on coming back.
     return () => {
       alive.current = false;
-      const left = slotsRef.current;
-      left.forEach((s) => releaseUri(s.uri));
-      disposeLater(left.map((s) => s.image), exportingRef);
     };
   }, []);
 
@@ -337,7 +336,7 @@ export default function Collage() {
     setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
 
   const slotFrom = (p: PickedPhoto, image: SkImage | null): Slot => ({
-    id: `cell${nextId.current++}`,
+    id: `cell${ids.next++}`,
     uri: p.uri,
     name: p.name,
     image,

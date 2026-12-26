@@ -39,7 +39,7 @@ import { parseColor } from '@/features/editor/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
-import { buildMatrix, concat, type Adjustments } from '@/features/editor/looks';
+import { concat, type Adjustments } from '@/features/editor/looks';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
 export type Background = 'blur' | 'color' | 'gradient' | 'transparent';
@@ -135,7 +135,6 @@ type SceneProps = {
   state: EditState;
   /** Skia's font manager with the text, symbol and emoji fonts; null while they load. */
   fonts: SkTypefaceFontProvider | null;
-  hoverLookId?: string | null;
 };
 
 /**
@@ -147,14 +146,10 @@ type SceneProps = {
  * Border, corners, text and stickers are sized from one slide, so every
  * slide looks like a single post.
  */
-export function EditorScene({ image, width, height, state, fonts, hoverLookId }: SceneProps) {
+export function EditorScene({ image, width, height, state, fonts }: SceneProps) {
   const slides = Math.max(1, Math.round(state.slides));
   const slideW = width / slides;
   const short = Math.min(slideW, height);
-
-  const activeMatrix = hoverLookId
-    ? buildMatrix(hoverLookId, state.adj, 100)
-    : state.matrix;
 
   const pad = Math.round((short * state.padding) / 100);
   let photo = null;
@@ -198,11 +193,11 @@ export function EditorScene({ image, width, height, state, fonts, hoverLookId }:
                   uniforms={{ amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s }}>
                   <ImageShader image={image} x={0} y={0} width={iw} height={ih} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
                 </Shader>
-                <ColorMatrix matrix={activeMatrix} />
+                <ColorMatrix matrix={state.matrix} />
               </Rect>
             ) : (
               <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-                <ColorMatrix matrix={activeMatrix} />
+                <ColorMatrix matrix={state.matrix} />
               </Image>
             )}
           </Group>
@@ -233,7 +228,7 @@ export function EditorScene({ image, width, height, state, fonts, hoverLookId }:
           <Group transform={o.transform((width - o.w * bs) / 2, (height - o.h * bs) / 2, bs)}>
             <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
               <Blur blur={Math.max(slideW, height) / 30 / bs} />
-              <ColorMatrix matrix={concat(DIM, activeMatrix)} />
+              <ColorMatrix matrix={concat(DIM, state.matrix)} />
             </Image>
           </Group>
         </Group>
@@ -539,14 +534,14 @@ function Checkerboard({ width, height }: { width: number; height: number }) {
 }
 
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
-export function EditorCanvas(props: SceneProps & { selected: Box | null; hoverLookId?: string | null }) {
-  const { selected, hoverLookId, ...scene } = props;
+export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
+  const { selected, ...scene } = props;
   if (scene.width <= 0 || scene.height <= 0) return null;
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
       {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
-      <EditorScene {...scene} hoverLookId={hoverLookId} />
+      <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>
           <Rect x={-selected.w / 2 - pad} y={-selected.h / 2 - pad} width={selected.w + 2 * pad} height={selected.h + 2 * pad} color="rgba(255,255,255,0.9)" style="stroke" strokeWidth={1.5}>
