@@ -30,7 +30,7 @@ export const videoToolAvailable = native !== null;
 /** Said when the tool can't run here. */
 export const unavailableMessage =
   Platform.OS === 'ios'
-    ? 'Video resizing is on the web and on Android. The iPhone app gets it later. Photos, Batch and Collage work here.'
+    ? 'Video resizing is on the web and on Android. The iPhone app gets it later. Photos, Batch edit and Collage work here.'
     : 'This build of EZMorph can’t resize video. Install the latest version of the app.';
 
 /** What the screen calls the thing that does the work. */

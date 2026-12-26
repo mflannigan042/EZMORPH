@@ -301,7 +301,7 @@ export default function Batch() {
   return (
     <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
       <Workspace
-        title="Batch"
+        title="Batch edit"
         active="batch"
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         headerRight={null}
@@ -372,7 +372,7 @@ export default function Batch() {
                   </ChipRow>
                   <Text style={[shared.hint, styles.hint]}>
                     {settings.longest === null
-                      ? 'Original size keeps each photo’s own pixels, so Batch works as a bulk compressor. Photos over 17 megapixels are scaled down to 17 MP.'
+                      ? 'Original size keeps each photo’s own pixels, so Batch edit works as a bulk compressor. Photos over 17 megapixels are scaled down to 17 MP.'
                       : 'Each photo keeps its own shape. Use this to shrink, enlarge, convert or compress a whole folder.'}
                   </Text>
                 </>
@@ -551,7 +551,7 @@ function PhotoList({
         <View style={styles.progress}>
           <View
             accessibilityRole="progressbar"
-            accessibilityLabel="Batch progress"
+            accessibilityLabel="Batch edit progress"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}

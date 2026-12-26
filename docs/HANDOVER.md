@@ -1,5 +1,10 @@
 # Handover
 
+## 26 December 2026 (Home and Batch edit)
+
+- Home has no side rail at any width; it has My images and Settings buttons at the top and "Continue editing your photo" when there is a current photo, which keeps its edits.
+- The Batch tool is now called "Batch edit" (the route stays `/batch`).
+
 ## 26 December 2026 (undo)
 
 - Editor, Collage and Batch show Undo at the top left, beside Back, once there is something to undo (`onUndo` on `Workspace`). Redo stays at the top right in the editor only. Collage undoes every setting, photo move, zoom, swap, add, replace, remove and Clear all; Batch undoes settings, added and removed photos until a run starts. The first photos added are not a step. Collage and Batch keep their history in `src/features/current/useKeptHistory.ts`, which releases a photo only when no step holds it. Video has no Undo.

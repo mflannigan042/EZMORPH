@@ -23,7 +23,7 @@ const TOP: Item[] = [
   { id: 'projects', label: 'My images', icon: 'images' },
 ];
 const CREATE: Item[] = [
-  { id: 'batch', label: 'Batch', icon: 'batch' },
+  { id: 'batch', label: 'Batch edit', icon: 'batch' },
   { id: 'collage', label: 'Collage', icon: 'collage' },
   // Hidden where this device can't resize video, as in the rest of the app.
   ...(videoToolAvailable ? [{ id: 'video' as const, label: 'Video', icon: 'video' as const }] : []),
