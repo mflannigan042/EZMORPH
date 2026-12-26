@@ -4,13 +4,14 @@ import { Backdrop } from '@/features/background/Backdrop';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { fitLayout } from '@/features/editor/fit';
 
+import { drawOrder, placeRect, type Placement } from './cellMovement';
 import { photoShapeBounds, photoShapePath, type PhotoShapeId } from './photoShapes';
 import { cellRects, pickLayout } from './layouts';
 
 /** Gap, margin and corner radius are set at this canvas width and scale with it. */
 const REFERENCE_WIDTH = 1080;
 
-export type CellView = { zoom: number; panX: number; panY: number };
+export type CellView = { zoom: number; panX: number; panY: number } & Placement;
 
 export type CollageState = {
   layoutId: string;
@@ -33,11 +34,15 @@ type SceneProps = {
   state: CollageState;
 };
 
-/** The size of one photo cell, shared by the preview's touch handling and the drawing. */
+/** Where each photo cell is now, shared by the preview's touch handling and the drawing. */
 export function collageGeometry(count: number, width: number, height: number, state: CollageState) {
   const k = width / REFERENCE_WIDTH;
   const rects = cellRects(pickLayout(state.layoutId, count), width, height, state.gap * k, state.margin * k);
-  return { rects, radius: state.radius * k };
+  return {
+    rects: rects.map((r, i) => placeRect(r, state.cells[i], width, height)),
+    radius: state.radius * k,
+    order: drawOrder(rects.map((_, i) => state.cells[i])),
+  };
 }
 
 /**
@@ -45,7 +50,7 @@ export function collageGeometry(count: number, width: number, height: number, st
  * full-size export (`renderCollage`) are the same picture.
  */
 export function CollageScene({ images, width, height, state }: SceneProps) {
-  const { rects, radius } = collageGeometry(images.length, width, height, state);
+  const { rects, radius, order } = collageGeometry(images.length, width, height, state);
   const { current: index = 0, kind = 'color', ...backdrop } = state.backdrop ?? {};
   const behind = images[index] ?? images.find((i) => i !== null) ?? null;
   return (
@@ -63,7 +68,8 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
         height={height}
         span={Math.max(width, height)}
       />
-      {rects.map((r, i) => {
+      {order.map((i) => {
+        const r = rects[i];
         const image = images[i];
         if (r.w <= 0 || r.h <= 0) return null;
         const r2 = Math.min(radius, r.w / 2, r.h / 2);

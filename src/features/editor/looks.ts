@@ -339,6 +339,8 @@ const FAMILIES: Record<Exclude<LookCategory, 'Classic'>, [string, Recipe][]> = {
     ['Radiant', { h: 55, s: 1.6, c: 1.15 }],
     ['Half Light', { e: -0.35, c: 1.5, s: 1.2 }],
     ['Washed Out', { e: 0.3, c: 0.7, s: 0.4, l: 0.1 }],
+    ['Underwater', { s: 0.85, c: 0.95, g: [0.5, 0.98, 1.08], o: [0, 0.06, 0.13] }],
+    ['Neon Red & Blue', { c: 1.3, d: ['#0a14b4', '#ff4a5a'] }],
   ],
   'Time of day': [
     ['Sunrise', { w: 0.09, e: 0.1, s: 1.15, l: 0.03 }],

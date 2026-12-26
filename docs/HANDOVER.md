@@ -1,5 +1,11 @@
 # Handover
 
+## 26 December 2026 (Collage move and layers)
+
+- Press and hold a collage picture (0.35 s), then drag, to move it on the canvas; a plain drag still pans it inside its frame. Move backward and Move forward sit under the selected picture and step it through the stack. Position and layer are exported and undoable; choosing a layout or "Move photo to cell" puts pictures back in their cells (`src/features/collage/cellMovement.ts`, tested).
+- Two new filters under Creative: Underwater and Neon Red & Blue (`looks.ts`).
+- Checked in the web app: hold and drag (simulated mouse), Move backward, both filters in the drawer. **Not checked:** a real finger hold, export of moved and stacked pictures, Android or iPhone.
+
 ## 26 December 2026 (Home and Batch edit)
 
 - Home has no side rail at any width; it has My images and Settings buttons at the top and "Continue editing your photo" when there is a current photo, which keeps its edits.
