@@ -1,41 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import { Image } from 'expo-image';
 
 import { Colors } from '@/constants/theme';
 
-type Glyph = ComponentProps<typeof Ionicons>['name'];
+import { iconSvg, type IconName } from './iconArt';
 
-const GLYPHS = {
-  home: 'home-outline',
-  images: 'images-outline',
-  resize: 'resize-outline',
-  crop: 'crop-outline',
-  compress: 'file-tray-full-outline',
-  upscale: 'expand-outline',
-  sparkles: 'sparkles-outline',
-  border: 'square-outline',
-  filter: 'color-filter-outline',
-  text: 'text-outline',
-  sticker: 'happy-outline',
-  batch: 'layers-outline',
-  collage: 'grid-outline',
-  video: 'videocam-outline',
-  settings: 'settings-outline',
-  undo: 'arrow-undo-outline',
-  redo: 'arrow-redo-outline',
-  back: 'chevron-back',
-  close: 'close',
-  download: 'download-outline',
-  copy: 'copy-outline',
-  camera: 'camera-outline',
-  upload: 'images-outline',
-  check: 'checkmark',
-  trash: 'trash-outline',
-} as const satisfies Record<string, Glyph>;
+export type { IconName };
 
-export type IconName = keyof typeof GLYPHS;
+const cache = new Map<string, { uri: string }>();
 
-/** One outline icon set for the whole app. Decorative: give the button around it a label. */
+/** EZMorph's own icon set (see iconArt.ts). Decorative: give the button around it a label. */
 export function Icon({ name, size = 22, color = Colors.cream }: { name: IconName; size?: number; color?: string }) {
-  return <Ionicons name={GLYPHS[name]} size={size} color={color} accessible={false} />;
+  // The green accent only on the ordinary text colors; on a filled button the icon stays one color.
+  const accent = color === Colors.cream || color === Colors.muted ? Colors.glow : color;
+  const key = `${name} ${color} ${accent}`;
+  let source = cache.get(key);
+  if (!source) {
+    source = { uri: `data:image/svg+xml;base64,${btoa(iconSvg(name, color, accent))}` };
+    cache.set(key, source);
+  }
+  return <Image source={source} style={{ width: size, height: size }} contentFit="contain" accessible={false} alt="" />;
 }

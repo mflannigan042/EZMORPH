@@ -51,6 +51,9 @@ function PlatformView() {
         </View>
       </View>
       <Chip label="Original, custom and popular sizes" selected={false} action onPress={() => setPlatformChosen(true)} style={local.selfStart} />
+      <Card>
+        <ZoomSlider />
+      </Card>
     </>
   );
 }

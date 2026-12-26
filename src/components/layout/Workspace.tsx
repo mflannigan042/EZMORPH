@@ -43,7 +43,7 @@ export function Workspace(p: WorkspaceProps) {
 
   const header = (
     <View style={styles.header}>
-      <IconButton icon="back" label="Back" onPress={p.onBack} />
+      <IconButton icon="back" label="Back" caption="Back" onPress={p.onBack} />
       <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>
         {p.title}
       </Text>

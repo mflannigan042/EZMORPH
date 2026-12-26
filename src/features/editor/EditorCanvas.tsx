@@ -1,5 +1,6 @@
 import {
   Blur,
+  BlurMask,
   Canvas,
   ColorMatrix,
   DashPathEffect,
@@ -35,8 +36,9 @@ import { useMemo, type ReactNode } from 'react';
 
 import { BRAND_GRADIENT } from '@/constants/presets';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
-import { parseColor } from '@/features/editor/colorMath';
-import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
+import { parseColor } from '@/features/color/colorMath';
+import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
+import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { concat, type Adjustments } from '@/features/editor/looks';
@@ -239,8 +241,9 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
   return (
     <Group>
       {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
+      <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
-      <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
+      <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
     </Group>
   );
@@ -448,16 +451,14 @@ export function placeLayers(
     }
 
     if (!layer.text.trim()) continue;
-    const maxW = slideW * 0.9;
-    const fill = buildParagraph(layer, fonts, size, maxW, false, layer.shadow && !layer.outline);
-    const outline = layer.outline ? buildParagraph(layer, fonts, size, maxW, true, layer.shadow) : null;
-    const w = Math.ceil(fill.getLongestLine()) + 1;
-    const h = fill.getHeight();
-    const padX = layer.shape === 'none' ? 0 : size * 0.4;
-    const padY = layer.shape === 'none' ? 0 : size * 0.22;
-    const bw = w + 2 * padX;
-    const bh = h + 2 * padY;
-    const r = layer.shape === 'pill' ? bh / 2 : layer.shape === 'rounded' ? size * 0.35 : size * 0.08;
+    const word = placeWord(layer, fonts, size, slideW * 0.9);
+    // A long word in a shape (a tall vertical one, say) is shrunk to stay on the picture.
+    const fit = layer.wordShape && layer.wordShape !== 'straight' ? Math.min(1, (slideW * 0.95) / word.w, (height * 0.95) / word.h) : 1;
+    const border = layer.border ?? 'none';
+    const framed = layer.shape !== 'none' || border !== 'none';
+    const bw = word.w * fit + (framed ? size * 0.8 * fit : 0);
+    const bh = word.h * fit + (framed ? size * 0.44 * fit : 0);
+    const r = layer.shape === 'pill' ? Math.min(bw, bh) / 2 : layer.shape === 'rounded' ? size * 0.35 : size * 0.08;
     placed.push({
       layer,
       box: { cx, cy, w: bw, h: bh, rotation: layer.rotation },
@@ -466,13 +467,120 @@ export function placeLayers(
           {layer.shape !== 'none' ? (
             <RoundedRect x={-bw / 2} y={-bh / 2} width={bw} height={bh} r={r} color={layer.shapeColor} />
           ) : null}
-          {outline ? <Paragraph paragraph={outline} x={-w / 2} y={-h / 2} width={w} /> : null}
-          <Paragraph paragraph={fill} x={-w / 2} y={-h / 2} width={w} />
+          {border !== 'none' ? <TextFrame layer={layer} border={border} w={bw} h={bh} r={r} size={size} /> : null}
+          <Group transform={[{ scale: fit }]}>{word.draw()}</Group>
         </Group>
       ),
     });
   }
   return placed;
+}
+
+/** The letters of one text layer, centred on (0, 0): an ordinary paragraph, or letter by letter in a word shape. */
+function placeWord(layer: TextLayer, fonts: SkTypefaceFontProvider, size: number, maxW: number) {
+  const shadow = layer.shadow && !layer.outline;
+  const pair = (t: TextLayer, width: number) => ({
+    fill: buildParagraph(t, fonts, size, width, false, shadow),
+    outline: layer.outline ? buildParagraph(t, fonts, size, width, true, layer.shadow) : null,
+  });
+  const shape = layer.wordShape ?? 'straight';
+
+  if (shape === 'straight') {
+    const { fill, outline } = pair(layer, maxW);
+    const w = Math.ceil(fill.getLongestLine()) + 1;
+    const h = fill.getHeight();
+    return {
+      w,
+      h,
+      draw: () => (
+        <Group>
+          {outline ? <Paragraph paragraph={outline} x={-w / 2} y={-h / 2} width={w} /> : null}
+          <Paragraph paragraph={fill} x={-w / 2} y={-h / 2} width={w} />
+        </Group>
+      ),
+    };
+  }
+
+  const letters = splitLetters(layer.text);
+  const made = new Map<string, ReturnType<typeof pair> & { w: number }>();
+  let height = size * 1.2;
+  for (const char of letters) {
+    if (char === ' ' || made.has(char)) continue;
+    const p = pair({ ...layer, text: char, align: 'left' }, size * 4);
+    height = p.fill.getHeight();
+    made.set(char, { ...p, w: p.fill.getLongestLine() });
+  }
+  const widths = letters.map((char) => made.get(char)?.w ?? size * 0.3);
+  const { glyphs, w, h } = layoutWord(shape, letters, widths, height);
+  return {
+    w,
+    h,
+    draw: () => (
+      <Group>
+        {glyphs.map((g, i) => {
+          const p = made.get(g.char);
+          if (!p) return null;
+          return (
+            <Group key={i} transform={rotateAbout(g.x, g.y, g.rotation)}>
+              {p.outline ? <Paragraph paragraph={p.outline} x={-p.w / 2} y={-height / 2} width={p.w + 1} /> : null}
+              <Paragraph paragraph={p.fill} x={-p.w / 2} y={-height / 2} width={p.w + 1} />
+            </Group>
+          );
+        })}
+      </Group>
+    ),
+  };
+}
+
+/** The chosen border around a text block. */
+function TextFrame({ layer, border, w, h, r, size }: { layer: TextLayer; border: TextBorder; w: number; h: number; r: number; size: number }) {
+  const line = (size * (layer.borderWidth ?? 4)) / 50;
+  const color = layer.borderColor ?? '#FFFFFF';
+  const box = { x: -w / 2, y: -h / 2, width: w, height: h, r, color, style: 'stroke' as const, strokeWidth: line };
+  if (border === 'corners') {
+    const len = Math.min(w, h) * 0.3;
+    const x = w / 2;
+    const y = h / 2;
+    const path = Skia.Path.MakeFromSVGString(
+      [
+        `M${-x} ${-y + len}V${-y}H${-x + len}`,
+        `M${x - len} ${-y}H${x}V${-y + len}`,
+        `M${x} ${y - len}V${y}H${x - len}`,
+        `M${-x + len} ${y}H${-x}V${y - len}`,
+      ].join(''),
+    );
+    return path ? <Path path={path} color={color} style="stroke" strokeWidth={line * 1.5} strokeCap="round" strokeJoin="round" /> : null;
+  }
+  if (border === 'double') {
+    const inset = line * 1.8;
+    return (
+      <Group>
+        <RoundedRect {...box} strokeWidth={line * 0.7} />
+        <RoundedRect
+          {...box}
+          x={-w / 2 + inset}
+          y={-h / 2 + inset}
+          width={Math.max(0, w - 2 * inset)}
+          height={Math.max(0, h - 2 * inset)}
+          r={Math.max(0, r - inset)}
+          strokeWidth={line * 0.7}
+        />
+      </Group>
+    );
+  }
+  if (border === 'glow') {
+    return (
+      <RoundedRect {...box}>
+        <BlurMask blur={line * 1.5} style="solid" />
+      </RoundedRect>
+    );
+  }
+  return (
+    <RoundedRect {...box} strokeCap={border === 'dotted' ? 'round' : 'butt'}>
+      {border === 'dashed' ? <DashPathEffect intervals={[line * 3, line * 2]} /> : null}
+      {border === 'dotted' ? <DashPathEffect intervals={[0.01, line * 2.2]} /> : null}
+    </RoundedRect>
+  );
 }
 
 function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: number): SkParagraph {
@@ -486,15 +594,7 @@ function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: 
 }
 
 function Layers({ layers, fonts, width, height, slideW }: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; width: number; height: number; slideW: number }) {
-  const backLayers = layers.filter((l) => l.layerDepth === 'back');
-  const frontLayers = layers.filter((l) => l.layerDepth === 'front');
-
-  return (
-    <Group>
-      {placeLayers(backLayers, fonts, width, height, slideW).map((p) => p.draw())}
-      {placeLayers(frontLayers, fonts, width, height, slideW).map((p) => p.draw())}
-    </Group>
-  );
+  return <Group>{placeLayers(layers, fonts, width, height, slideW).map((p) => p.draw())}</Group>;
 }
 
 function isLight(color: string): boolean {

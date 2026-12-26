@@ -16,6 +16,7 @@ import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { ColorPicker } from '@/features/color/ColorPicker';
 import { selectionGlow } from '@/components/gradient';
 import {
   CollageScene,
@@ -50,16 +51,8 @@ const SHAPES = [
   { id: '16:9', width: 1920, height: 1080 },
 ] as const;
 
-/** Background swatches: white first, then the brand colors. */
-const SWATCHES = [
-  { color: '#FFFFFF', name: 'White' },
-  { color: Colors.ink, name: 'Ink' },
-  { color: Colors.panel, name: 'Dark teal' },
-  { color: Colors.cream, name: 'Cream' },
-  { color: Colors.ember, name: 'Orange' },
-  { color: Colors.rust, name: 'Rust' },
-  { color: Colors.glow, name: 'Teal' },
-] as const;
+/** Preset background colors: white first, then the brand colors. */
+const BACKGROUNDS = ['#FFFFFF', Colors.ink, Colors.panel, Colors.cream, Colors.ember, Colors.rust, Colors.glow];
 
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 3;
@@ -292,7 +285,7 @@ export default function Collage() {
   const [margin, setMargin] = useKept('collage.margin', 12);
   const [radius, setRadius] = useKept('collage.radius', 16);
   const [photoShape, setPhotoShape] = useKept<PhotoShapeId>('collage.photoShape', 'rectangle');
-  const [background, setBackground] = useKept<string>('collage.background', SWATCHES[0].color);
+  const [background, setBackground] = useKept<string>('collage.background', BACKGROUNDS[0]);
   const [shapeId, setShapeId] = useKept<string>('collage.shape', SHAPES[0].id);
   const [moreSizes, setMoreSizes] = useState(false);
   const [format, setFormat] = useKept<ExportFormat>('collage.format', 'jpg');
@@ -320,6 +313,8 @@ export default function Collage() {
   const shape = SHAPES.find((s) => s.id === shapeId) ?? ALL_SIZES.find((p) => p.id === shapeId) ?? SHAPES[0];
   const layout = pickLayout(layoutId, count);
   const selected = slots.find((s) => s.id === selectedId) ?? null;
+  // The Zoom slider is always there once there is a photo: the selected one, or else the first.
+  const zoomSlot = selected?.image ? selected : (slots.find((s) => s.image) ?? null);
   const emptyCells = slots.filter((s) => !s.image).length;
   const canExport = hasCollage && emptyCells === 0 && !busy && !exporting;
   const state: CollageState = {
@@ -521,6 +516,9 @@ export default function Collage() {
         {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
         <Chip label="Clear all" selected={false} action onPress={() => clear(null)} />
       </View>
+      {zoomSlot ? (
+        <SliderRow label="Zoom" value={Math.round(zoomSlot.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(zoomSlot.id, { zoom: clampZoom(v / 100) })} />
+      ) : null}
       {selected ? (
         <>
           <ChipRow style={styles.section}>
@@ -545,7 +543,6 @@ export default function Collage() {
                 )}
               </ChipRow>
               <Text style={styles.hint}>Photos swap with a filled cell; moving to an empty cell leaves the source empty.</Text>
-              <SliderRow label="Zoom" value={Math.round(selected.zoom * 100)} min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} unit="%" onChange={(v) => onView(selected.id, { zoom: clampZoom(v / 100) })} />
               <SliderRow label="Move left / right" value={Math.round(selected.panX * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panX: v / 100 })} />
               <SliderRow label="Move up / down" value={Math.round(selected.panY * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panY: v / 100 })} />
               <ChipRow>
@@ -570,24 +567,7 @@ export default function Collage() {
       </ChipRow>
       <Text style={styles.hint}>Photos are clipped to this shape. Geometric shapes stay centered; oval and rectangle fill each cell.</Text>
 
-      <Label style={styles.section}>Background</Label>
-      <View style={styles.wrap}>
-        {SWATCHES.map((s) => {
-          const on = s.color === background;
-          return (
-            <HoverPressable
-              key={s.color}
-              accessibilityRole="button"
-              accessibilityLabel={s.name}
-              hoverStyle={!on ? { borderColor: Colors.chipOn } : undefined}
-              {...pressedProps(on)}
-              onPress={() => setBackground(s.color)}
-              style={[styles.swatchRing, on && styles.swatchRingOn]}>
-              <View style={[styles.swatch, { backgroundColor: s.color }]} />
-            </HoverPressable>
-          );
-        })}
-      </View>
+      <ColorPicker label="Background color" value={background} onChange={setBackground} swatches={BACKGROUNDS} style={styles.section} />
 
       <Label style={styles.section}>Canvas size</Label>
       <ChipRow>
@@ -725,15 +705,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoThumbOn: { borderColor: Colors.chipOn },
-  swatchRing: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swatchRingOn: { borderColor: Colors.chipOn },
-  swatch: { width: 32, height: 32, borderRadius: Radius.pill, borderWidth: 1, borderColor: Colors.line },
 });

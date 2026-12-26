@@ -21,7 +21,8 @@ import { runBatch, type BatchOutput, type BatchSettings } from '@/features/batch
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
 import { LOOKS, looksIn } from '@/features/editor/looks';
-import { Card, SizeInput, Swatch, styles as shared } from '@/features/editor/panels/shared';
+import { ColorPicker } from '@/features/color/ColorPicker';
+import { Card, SizeInput, styles as shared } from '@/features/editor/panels/shared';
 import { saveAndShare, saveZip } from '@/features/editor/saveImage';
 import { savedLabel, specLine } from '@/features/export/spec';
 import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
@@ -410,17 +411,13 @@ export default function Batch() {
                       />
                     </View>
                     {settings.background === 'color' ? (
-                      <View style={[shared.row, shared.gapTop]}>
-                        {BORDER_COLORS.map((c) => (
-                          <Swatch
-                            key={c}
-                            color={c}
-                            label="Background color"
-                            selected={settings.color === c}
-                            onPress={() => set({ color: c })}
-                          />
-                        ))}
-                      </View>
+                      <ColorPicker
+                        label="Background color"
+                        value={settings.color}
+                        onChange={(color) => set({ color })}
+                        swatches={BORDER_COLORS}
+                        style={shared.gapTop}
+                      />
                     ) : null}
                     {settings.background === 'transparent' ? (
                       <Text style={[shared.hint, styles.hint]}>

@@ -1,5 +1,7 @@
+import type { WordShape } from './wordShapes.ts';
+
 /**
- * Text and sticker layers drawn over the photo. Kept free of React and Skia
+ * Text and sticker layers drawn over or behind the photo. Kept free of React and Skia
  * so the data rules can be tested directly.
  *
  * Positions are the layer's center as a fraction of the whole canvas (all
@@ -9,8 +11,9 @@
 
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextShape = 'none' | 'box' | 'rounded' | 'pill';
+export type TextBorder = 'none' | 'solid' | 'double' | 'dashed' | 'dotted' | 'corners' | 'glow';
 
-type Base = { id: string; x: number; y: number; size: number; rotation: number; layerDepth?: 'back' | 'front' };
+type Base = { id: string; x: number; y: number; size: number; rotation: number; behind?: boolean };
 
 export type TextLayer = Base & {
   kind: 'text';
@@ -22,6 +25,11 @@ export type TextLayer = Base & {
   shadow: boolean;
   shape: TextShape;
   shapeColor: string;
+  // Optional, so projects saved before these existed still open.
+  wordShape?: WordShape;
+  border?: TextBorder;
+  borderColor?: string;
+  borderWidth?: number; // 1..10
 };
 export type ShapeLayer = Base & { kind: 'shape'; shape: ShapeId; color: string };
 export type EmojiLayer = Base & { kind: 'emoji'; emoji: string };
@@ -82,7 +90,6 @@ export function newText(slides: number, existing: number): TextLayer {
     ...startPosition(slides, existing),
     size: 8,
     rotation: 0,
-    layerDepth: 'front',
     text: 'Your text',
     fontId: 'lexend',
     color: '#FFFFFF',
@@ -101,14 +108,13 @@ export function newShape(shape: ShapeId, slides: number, existing: number): Shap
     ...startPosition(slides, existing),
     size: 30,
     rotation: 0,
-    layerDepth: 'front',
     shape,
     color: '#FFFFFF',
   };
 }
 
 export function newEmoji(emoji: string, slides: number, existing: number): EmojiLayer {
-  return { kind: 'emoji', id: layerId(), ...startPosition(slides, existing), size: 22, rotation: 0, layerDepth: 'front', emoji };
+  return { kind: 'emoji', id: layerId(), ...startPosition(slides, existing), size: 22, rotation: 0, emoji };
 }
 
 type OldCaption = {
@@ -159,6 +165,37 @@ export function hitTest(boxes: Box[], px: number, py: number, slop = 0): number 
     if (Math.abs(lx) <= b.w / 2 + slop && Math.abs(ly) <= b.h / 2 + slop) return i;
   }
   return null;
+}
+
+export type Move = 'forward' | 'backward';
+
+/**
+ * Moves a layer one step in the stack. The stack is the layers behind the
+ * photo (bottom first), then the photo, then the layers in front, so a step
+ * can take a layer past the photo. Returns the same list at either end.
+ */
+export function moveLayer(layers: Layer[], id: string, move: Move): Layer[] {
+  const behind = layers.filter((l) => l.behind);
+  const front = layers.filter((l) => !l.behind);
+  const isBehind = behind.some((l) => l.id === id);
+  const group = isBehind ? behind : front;
+  const i = group.findIndex((l) => l.id === id);
+  if (i < 0) return layers;
+  const layer = group[i];
+  const to = i + (move === 'forward' ? 1 : -1);
+  if (to >= 0 && to < group.length) {
+    group[i] = group[to];
+    group[to] = layer;
+  } else if (isBehind && move === 'forward') {
+    behind.splice(i, 1);
+    front.unshift({ ...layer, behind: false });
+  } else if (!isBehind && move === 'backward') {
+    front.splice(i, 1);
+    behind.push({ ...layer, behind: true });
+  } else {
+    return layers;
+  }
+  return [...behind, ...front];
 }
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));

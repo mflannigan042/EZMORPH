@@ -38,7 +38,7 @@ import {
   type UpscaleDone,
 } from '@/features/editor/EditorContext';
 import { FONT_SOURCES } from '@/features/editor/fonts';
-import { clamp01, hitTest, type Layer, type TextLayer } from '@/features/editor/layers';
+import { clamp01, hitTest, moveLayer, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
@@ -136,8 +136,11 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
-  const boxes = placeLayers(layers, fonts, pw, ph, pw / slides).map((p) => p.box);
-  const selectedBox = selected ? (boxes[layers.indexOf(selected)] ?? null) : null;
+  // In the order they're drawn: behind the photo first, so the last one hit is the one on top.
+  const placed = [true, false].flatMap((behind) =>
+    placeLayers(layers.filter((l) => !!l.behind === behind), fonts, pw, ph, pw / slides),
+  );
+  const selectedBox = placed.find((p) => p.layer.id === selected?.id)?.box ?? null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
   // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
@@ -190,13 +193,17 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           accessibilityHint={zoomable ? 'Drag to move the photo. Pinch or scroll to zoom.' : 'Drag to move the photo.'}
           onStartShouldSetResponder={(e) => {
             const { locationX: x, locationY: y } = e.nativeEvent;
-            const i = hitTest(boxes, x, y, 8);
+            // A layer behind the photo can't be picked through it, unless it is already selected.
+            const overPhoto =
+              !!photoFit && x >= photoFit.dx && x <= photoFit.dx + photoFit.dw && y >= photoFit.dy && y <= photoFit.dy + photoFit.dh;
+            const pickable = placed.filter((p) => !p.layer.behind || !overPhoto || p.layer.id === selected?.id);
+            const i = hitTest(pickable.map((p) => p.box), x, y, 8);
             if (i === null) {
               if (!photoFit) return false;
               photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
               return true;
             }
-            const l = layers[i];
+            const l = pickable[i].layer;
             drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
             setSelectedId(l.id);
             setTool(l.kind === 'text' ? 'text' : 'stickers');
@@ -232,7 +239,52 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           onResponderRelease={() => (drag.current = photoDrag.current = null)}
           onResponderTerminate={() => (drag.current = photoDrag.current = null)}
         />
+        {selected && selectedBox && (tool === 'text' || tool === 'stickers') ? (
+          <LayerButtons layers={layers} id={selected.id} box={selectedBox} width={pw} height={ph} onMove={(next) => edit({ layers: next }, `order-${Date.now()}`)} />
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+const LAYER_BUTTONS_W = 96;
+const LAYER_BUTTONS_H = 48;
+
+/** Move backward and forward, just under the selected text or sticker (above it when there's no room). */
+function LayerButtons({
+  layers,
+  id,
+  box,
+  width,
+  height,
+  onMove,
+}: {
+  layers: Layer[];
+  id: string;
+  box: { cx: number; cy: number; w: number; h: number; rotation: number };
+  width: number;
+  height: number;
+  onMove: (layers: Layer[]) => void;
+}) {
+  const a = (box.rotation * Math.PI) / 180;
+  const half = (Math.abs(box.w * Math.sin(a)) + Math.abs(box.h * Math.cos(a))) / 2;
+  const under = box.cy + half + 10;
+  const top = under + LAYER_BUTTONS_H <= height ? under : box.cy - half - 10 - LAYER_BUTTONS_H;
+  const backward = moveLayer(layers, id, 'backward');
+  const forward = moveLayer(layers, id, 'forward');
+  const behind = layers.find((l) => l.id === id)?.behind;
+  return (
+    <View
+      style={[
+        styles.layerButtons,
+        {
+          left: Math.max(0, Math.min(width - LAYER_BUTTONS_W, box.cx - LAYER_BUTTONS_W / 2)),
+          top: Math.max(0, Math.min(height - LAYER_BUTTONS_H, top)),
+        },
+      ]}>
+      <IconButton icon="moveBackward" label="Move backward" tone="ghost" disabled={backward === layers} onPress={() => onMove(backward)} />
+      <IconButton icon="moveForward" label="Move forward" tone="ghost" disabled={forward === layers} onPress={() => onMove(forward)} />
+      {behind ? <Text style={styles.behindTag}>Behind photo</Text> : null}
     </View>
   );
 }
@@ -1037,8 +1089,8 @@ export default function Editor() {
           onBack={goBack}
           headerRight={
             <>
-              <IconButton icon="undo" label="Undo" disabled={!history.canUndo} onPress={undo} />
-              <IconButton icon="redo" label="Redo" disabled={!history.canRedo} onPress={redo} />
+              <IconButton icon="undo" label="Undo" caption="Undo" disabled={!history.canUndo} onPress={undo} />
+              <IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />
             </>
           }
           renderCanvas={renderCanvas}
@@ -1074,6 +1126,19 @@ export default function Editor() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.ink },
+  layerButtons: {
+    position: 'absolute',
+    width: LAYER_BUTTONS_W,
+    height: LAYER_BUTTONS_H,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.panel,
+    borderRadius: LAYER_BUTTONS_H / 2,
+    borderWidth: 1,
+    borderColor: Colors.line,
+  },
+  behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 11, paddingHorizontal: 6, borderRadius: 4 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },

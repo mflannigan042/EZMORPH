@@ -45,16 +45,10 @@ export function TextPanel() {
             />
             {selectedLayer.text.length > 0 && (
               <View style={{ position: 'absolute', right: 4 }}>
-                <IconButton icon="close" label="Clear text" tone="ghost" onPress={() => updateLayer(selectedLayer.id, { text: '' }, 'text-typing')} />
+                <IconButton icon="clearText" label="Clear text" tone="ghost" onPress={() => updateLayer(selectedLayer.id, { text: '' }, 'text-typing')} />
               </View>
             )}
           </View>
-          <Chip
-            label={selectedLayer.layerDepth === 'back' ? 'Behind' : 'In front'}
-            sublabel="Tap to switch layer position"
-            selected={false}
-            onPress={() => updateLayer(selectedLayer.id, { layerDepth: selectedLayer.layerDepth === 'back' ? 'front' : 'back' }, 'layer-depth')}
-          />
           <TextControls
             layer={selectedLayer}
             update={(patch, key = 'text') => updateLayer(selectedLayer.id, patch, key)}

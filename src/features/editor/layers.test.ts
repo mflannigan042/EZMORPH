@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hitTest, layersFromSaved, newText, startPosition, type TextLayer } from './layers.ts';
+import { hitTest, layersFromSaved, moveLayer, newText, startPosition, type TextLayer } from './layers.ts';
 
 test('an old caption becomes one text layer in the same place', () => {
   const [layer] = layersFromSaved({
@@ -43,4 +43,17 @@ test('hit testing finds the topmost layer and respects rotation', () => {
   const tall = [{ cx: 50, cy: 50, w: 80, h: 10, rotation: 90 }];
   assert.equal(hitTest(tall, 50, 85), 0, 'a wide box turned 90° covers vertically');
   assert.equal(hitTest(tall, 85, 50), null);
+});
+
+test('a layer steps forward and backward, passing the photo', () => {
+  const layers = [newText(1, 0), newText(1, 1)];
+  const [a, b] = layers.map((l) => l.id);
+  const order = (ls: typeof layers) => ls.map((l) => `${l.id === a ? 'a' : 'b'}${l.behind ? '-behind' : ''}`);
+  const one = moveLayer(layers, b, 'backward') as typeof layers;
+  assert.deepEqual(order(one), ['b', 'a']);
+  const two = moveLayer(one, b, 'backward') as typeof layers;
+  assert.deepEqual(order(two), ['b-behind', 'a']);
+  assert.equal(moveLayer(two, b, 'backward'), two, 'already at the bottom');
+  assert.deepEqual(order(moveLayer(two, b, 'forward') as typeof layers), ['b', 'a']);
+  assert.equal(moveLayer(two, a, 'forward'), two, 'already at the top');
 });

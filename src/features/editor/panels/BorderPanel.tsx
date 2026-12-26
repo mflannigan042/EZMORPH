@@ -3,10 +3,11 @@ import { View } from 'react-native';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow } from '@/components/ui';
 import { BORDER_COLORS } from '@/constants/presets';
+import { ColorPicker } from '@/features/color/ColorPicker';
 import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
 
-import { Card, Swatch, styles, ZoomSlider } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 export function BorderPanel() {
   const { doc, edit } = useEditor();
@@ -25,17 +26,13 @@ export function BorderPanel() {
             onPress={() => edit({ background: 'gradient' }, 'bg')}
           />
         </View>
-        <View style={[styles.row, styles.gapTop]}>
-          {BORDER_COLORS.map((c) => (
-            <Swatch
-              key={c}
-              color={c}
-              label="Border color"
-              selected={doc.color === c && doc.background === 'color'}
-              onPress={() => edit({ color: c, background: 'color' }, 'bg')}
-            />
-          ))}
-        </View>
+        <ColorPicker
+          label="Background color"
+          value={doc.color}
+          onChange={(color) => edit({ color, background: 'color' }, 'bg')}
+          swatches={BORDER_COLORS}
+          style={styles.gapTop}
+        />
       </Card>
       <Card title="Border">
         <SliderRow
@@ -66,17 +63,13 @@ export function BorderPanel() {
           ))}
         </ChipRow>
         {doc.frame !== 'none' && (
-          <View style={[styles.row, styles.gapTop]}>
-            {BORDER_COLORS.map((c) => (
-              <Swatch
-                key={c}
-                color={c}
-                label="Style color"
-                selected={doc.frameColor === c}
-                onPress={() => edit({ frameColor: c }, 'frame-color')}
-              />
-            ))}
-          </View>
+          <ColorPicker
+            label="Style color"
+            value={doc.frameColor}
+            onChange={(frameColor) => edit({ frameColor }, 'frame-color')}
+            swatches={BORDER_COLORS}
+            style={styles.gapTop}
+          />
         )}
       </Card>
     </>
