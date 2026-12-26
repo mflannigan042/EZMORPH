@@ -135,6 +135,7 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     bgBlur: doc.bgBlur,
     bgPhoto: doc.bgPhoto,
     bgZoom: doc.bgZoom,
+    bgShape: doc.bgShape,
     color: doc.color,
     padding: doc.padding,
     radius: doc.radius,

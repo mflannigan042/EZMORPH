@@ -17,7 +17,10 @@ import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { Ambience } from '@/features/background/Ambience';
 import { BackgroundControls } from '@/features/background/BackgroundControls';
+import { shapeOf } from '@/features/background/shape';
+import { matteFor } from '@/features/background/spec';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { Checkerboard } from '@/features/editor/EditorCanvas';
 import { needsWhiteFill } from '@/features/editor/exportFormat';
@@ -225,7 +228,7 @@ function CollagePreview({
     <View style={styles.stage}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
-          {state.backdrop?.kind === 'transparent' ? <Checkerboard width={pw} height={ph} /> : null}
+          {state.backdrop?.kind === 'transparent' || shapeOf(state.backdrop?.bgShape) !== 'full' ? <Checkerboard width={pw} height={ph} /> : null}
           <CollageScene images={images} width={pw} height={ph} state={state} />
           {selectedPath ? (
             <>
@@ -394,10 +397,13 @@ const START_EDITS: CollageEdits = {
 
 const heldBy = (d: CollageEdits) => d.slots.flatMap((s) => (s.image ? [s.uri, s.image] : [s.uri]));
 
-const opaqueFor = (state: CollageState, format: ExportFormat): CollageState =>
-  state.backdrop && needsWhiteFill(state.backdrop.kind, format)
-    ? { ...state, background: '#FFFFFF', backdrop: { ...state.backdrop, kind: 'color', bgBlur: 0 } }
-    : state;
+const opaqueFor = (state: CollageState, format: ExportFormat): CollageState => {
+  if (state.backdrop && needsWhiteFill(state.backdrop.kind, format))
+    return { ...state, background: '#FFFFFF', backdrop: { ...state.backdrop, kind: 'color', bgBlur: 0 } };
+  // Outside a background shape is see-through too.
+  const shaped = shapeOf(state.backdrop?.bgShape) !== 'full';
+  return shaped && needsWhiteFill('transparent', format) ? { ...state, matte: matteFor(state.backdrop?.kind ?? 'color', state.background) } : state;
+};
 
 export default function Collage() {
   const router = useRouter();
@@ -448,6 +454,7 @@ export default function Collage() {
   const zoomSlot = selected?.image ? selected : (slots.find((s) => s.image) ?? null);
   const emptyCells = slots.filter((s) => !s.image).length;
   const canExport = hasCollage && emptyCells === 0 && !busy && !exporting;
+  const backdropCell = Math.max(0, slots.findIndex((s) => s.id === zoomSlot?.id));
   const state: CollageState = {
     layoutId: layout.id,
     gap,
@@ -455,7 +462,7 @@ export default function Collage() {
     radius,
     photoShape,
     background,
-    backdrop: { ...backdrop, current: Math.max(0, slots.findIndex((s) => s.id === zoomSlot?.id)) },
+    backdrop: { ...backdrop, current: backdropCell },
     cells: slots.map(({ zoom, panX, panY, x, y, layer }) => ({ zoom, panX, panY, x, y, layer })),
   };
 
@@ -765,6 +772,22 @@ export default function Collage() {
         }
         undoDisabled={busy || exporting}
         active="collage"
+        renderAmbience={(box) => {
+          const behind = slots[backdropCell]?.image ?? slots.find((s) => s.image)?.image;
+          return hasCollage ? (
+            <Ambience
+              {...backdrop}
+              color={background}
+              current={
+                behind
+                  ? { image: behind, w: behind.width(), h: behind.height(), transform: (x, y, k) => [{ translateX: x }, { translateY: y }, { scale: k }] }
+                  : null
+              }
+              width={box.w}
+              height={box.h}
+            />
+          ) : null;
+        }}
         renderCanvas={(box) =>
           hasCollage ? (
             <CollagePreview

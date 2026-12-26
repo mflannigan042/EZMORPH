@@ -17,12 +17,21 @@ export type BackdropSettings = {
   bgPhoto?: string;
   /** 1..3, how far into the background photo. */
   bgZoom?: number;
+  /** The outline the background is cut to (see shape.ts); unset fills the canvas. */
+  bgShape?: string;
 };
 
 export const GRADIENT_DEFAULTS = { from: '#F0A54E', to: '#25424B', intensity: 100 } as const;
 export const BG_ZOOM_MAX = 3;
 
 export const blurOf = (kind: BackgroundKind, blur: number | undefined) => (kind === 'transparent' ? 0 : (blur ?? (kind === 'blur' ? 100 : 0)));
+
+/** What a JPG puts around a background shape: white, or dark when a light flat color would hide the shape on white. */
+export function matteFor(kind: string, color: string): string {
+  if (kind !== 'color') return '#FFFFFF';
+  const { r, g, b } = parseColor(color);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 200 ? '#0C1318' : '#FFFFFF';
+}
 
 /** The gradient's start and end. At intensity 0 both are the first color; at 100 the end is the second. */
 export function gradientColors(s: BackdropSettings): [string, string] {

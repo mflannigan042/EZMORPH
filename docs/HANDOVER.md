@@ -1,5 +1,17 @@
 # Handover
 
+## 26 December 2026 (themed borders)
+
+- Border tool > Themed borders: 19 full-color borders (flowers, sunflowers, hearts, trees, grass, autumn leaves, brick, wood, fabric, checkers, stripes, polka dots, dinosaurs, stars, space, universe, ocean waves, snowflakes, confetti). Original art in `src/features/editor/themedFrames.ts`, drawn like the line styles; choosing one widens the border to at least 10%.
+- Checked in the web app only; exported files, Android and iPhone not checked.
+
+## 26 December 2026 (background shapes and preview wash)
+
+- Background options have a shape: Full, Circle, Square, Rectangle, Triangle, Star, Heart (editor and Collage). `src/features/background/shape.ts` (pure, tested) gives the outline and the room left for the photo or the collage cells, which sit inside the shape. A see-through background has no shape.
+- Outside a shape is see-through in PNG and WebP; a JPG gets white, or dark behind a very light background color (`matteFor`).
+- `Ambience.tsx` spills the chosen background across the editor and Collage preview pane (softened, dimmed, echoes of the shape, blooms in on a new choice; no animation with reduced motion). Never exported.
+- Checked in the web app only. Not checked: exported files with a shape, Android, iPhone.
+
 ## 26 December 2026 (Collage move and layers)
 
 - Press and hold a collage picture (0.35 s), then drag, to move it on the canvas; a plain drag still pans it inside its frame. Move backward and Move forward sit under the selected picture and step it through the stack. Position and layer are exported and undoable; choosing a layout or "Move photo to cell" puts pictures back in their cells (`src/features/collage/cellMovement.ts`, tested).

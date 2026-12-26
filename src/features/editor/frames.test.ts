@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FRAME_STYLES, frameShapes } from './frames.ts';
+import { THEMED_FRAMES } from './themedFrames.ts';
 
 const W = 1080;
 const H = 1350;
@@ -44,6 +45,24 @@ test('styles scale with the border, so preview and export match', () => {
     assert.equal(small.length, big.length, `${id} changes shape count with size`);
     small.forEach((s, i) => {
       assert.ok(Math.abs((s.width ?? 0) * 4 - (big[i].width ?? 0)) < 0.5, `${id} line width does not scale`);
+    });
+  }
+});
+
+test('themed borders have their own ids and colors, stay near the border and match at every size', () => {
+  const ids = [...FRAME_STYLES, ...THEMED_FRAMES].map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const { id } of THEMED_FRAMES) {
+    const big = frameShapes(id, W, H, PAD);
+    const small = frameShapes(id, W / 4, H / 4, PAD / 4);
+    assert.ok(big.length > 1, `${id} draws too little`);
+    assert.equal(small.length, big.length, `${id} changes shape count with size`);
+    big.forEach((s, i) => {
+      assert.ok(s.color, `${id} shape ${i} has no color`);
+      assert.ok(/^M/.test(s.d), `${id} shape ${i} draws nothing`);
+      assert.ok(!/NaN|Infinity|undefined/.test(s.d), `${id} has a bad number`);
+      assert.equal(small[i].d.match(/[A-Z]/g)?.length, s.d.match(/[A-Z]/g)?.length, `${id} draws a different picture at a smaller size`);
+      for (const n of s.d.match(/-?\d+(\.\d+)?/g)!.map(Number)) assert.ok(n >= -2 * PAD && n <= H + 2 * PAD, `${id} has a stray number ${n}`);
     });
   }
 });
