@@ -1,5 +1,7 @@
-import { Fill, Group, Image, Path, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
+import { Group, Image, Path, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 
+import { Backdrop } from '@/features/background/Backdrop';
+import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { fitLayout } from '@/features/editor/fit';
 
 import { photoShapeBounds, photoShapePath, type PhotoShapeId } from './photoShapes';
@@ -16,7 +18,10 @@ export type CollageState = {
   margin: number;
   radius: number;
   photoShape: PhotoShapeId;
+  /** The background color. */
   background: string;
+  /** A color when unset. `current` is the cell whose photo a photo background uses. */
+  backdrop?: BackdropSettings & { kind: BackgroundKind; current: number };
   cells: CellView[];
 };
 
@@ -41,9 +46,23 @@ export function collageGeometry(count: number, width: number, height: number, st
  */
 export function CollageScene({ images, width, height, state }: SceneProps) {
   const { rects, radius } = collageGeometry(images.length, width, height, state);
+  const { current: index = 0, kind = 'color', ...backdrop } = state.backdrop ?? {};
+  const behind = images[index] ?? images.find((i) => i !== null) ?? null;
   return (
     <Group>
-      <Fill color={state.background} />
+      <Backdrop
+        {...backdrop}
+        kind={kind}
+        color={state.background}
+        current={
+          behind
+            ? { image: behind, w: behind.width(), h: behind.height(), transform: (x, y, s) => [{ translateX: x }, { translateY: y }, { scale: s }] }
+            : null
+        }
+        width={width}
+        height={height}
+        span={Math.max(width, height)}
+      />
       {rects.map((r, i) => {
         const image = images[i];
         if (r.w <= 0 || r.h <= 0) return null;

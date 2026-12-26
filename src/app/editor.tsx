@@ -38,7 +38,7 @@ import {
   type UpscaleDone,
 } from '@/features/editor/EditorContext';
 import { FONT_SOURCES } from '@/features/editor/fonts';
-import { clamp01, hitTest, type Layer, type TextLayer } from '@/features/editor/layers';
+import { clamp01, hitTest, moveLayer, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
@@ -49,11 +49,12 @@ import { useHistory } from '@/features/editor/useHistory';
 import { isToolId, type ToolId } from '@/features/editor/tools';
 import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
-import { FilterCarousel } from '@/features/editor/panels/FilterCarousel';
+import { FilterDrawer } from '@/features/editor/panels/FilterDrawer';
 import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
 import { FilterPanel } from '@/features/editor/panels/FilterPanel';
+import { PlatformDrawer } from '@/features/editor/panels/PlatformDrawer';
 import { ResizePanel } from '@/features/editor/panels/ResizePanel';
 import { StickersPanel } from '@/features/editor/panels/StickersPanel';
 import { TextPanel } from '@/features/editor/panels/TextPanel';
@@ -61,6 +62,8 @@ import { UpscalePanel } from '@/features/editor/panels/UpscalePanel';
 import { flattenForFormat } from '@/features/export/encodeImage';
 import { makeExportFiles } from '@/features/export/makeFiles';
 import { renderEdit } from '@/features/export/render';
+import { clearCurrentPhoto, currentEdits, readCurrentPhoto, setCurrentPhoto } from '@/features/current/currentPhoto';
+import { useKept } from '@/features/current/useKept';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { greenScreenToPng } from '@/features/ai/cutout';
 import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
@@ -119,7 +122,9 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box }: { box: { w: number; h: number } }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub } = useEditor();
+  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
+  // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 
@@ -131,8 +136,11 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
-  const boxes = placeLayers(layers, fonts, pw, ph, pw / slides).map((p) => p.box);
-  const selectedBox = selected ? (boxes[layers.indexOf(selected)] ?? null) : null;
+  // In the order they're drawn: behind the photo first, so the last one hit is the one on top.
+  const placed = [true, false].flatMap((behind) =>
+    placeLayers(layers.filter((l) => !!l.behind === behind), fonts, pw, ph, pw / slides),
+  );
+  const selectedBox = placed.find((p) => p.layer.id === selected?.id)?.box ?? null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
   // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
@@ -172,7 +180,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   return (
     <View style={styles.stage}>
       <View style={[styles.frame, { width: pw, height: ph }]}>
-        <EditorCanvas image={image} width={pw} height={ph} state={state} fonts={fonts} selected={selectedBox} />
+        <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
@@ -185,13 +193,17 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           accessibilityHint={zoomable ? 'Drag to move the photo. Pinch or scroll to zoom.' : 'Drag to move the photo.'}
           onStartShouldSetResponder={(e) => {
             const { locationX: x, locationY: y } = e.nativeEvent;
-            const i = hitTest(boxes, x, y, 8);
+            // A layer behind the photo can't be picked through it, unless it is already selected.
+            const overPhoto =
+              !!photoFit && x >= photoFit.dx && x <= photoFit.dx + photoFit.dw && y >= photoFit.dy && y <= photoFit.dy + photoFit.dh;
+            const pickable = placed.filter((p) => !p.layer.behind || !overPhoto || p.layer.id === selected?.id);
+            const i = hitTest(pickable.map((p) => p.box), x, y, 8);
             if (i === null) {
               if (!photoFit) return false;
               photoDrag.current = { x, y, panX: doc.panX, panY: doc.panY, dist: 0, zoom: doc.zoom };
               return true;
             }
-            const l = layers[i];
+            const l = pickable[i].layer;
             drag.current = { id: l.id, dx: l.x * pw - x, dy: l.y * ph - y };
             setSelectedId(l.id);
             setTool(l.kind === 'text' ? 'text' : 'stickers');
@@ -227,7 +239,52 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           onResponderRelease={() => (drag.current = photoDrag.current = null)}
           onResponderTerminate={() => (drag.current = photoDrag.current = null)}
         />
+        {selected && selectedBox && (tool === 'text' || tool === 'stickers') ? (
+          <LayerButtons layers={layers} id={selected.id} box={selectedBox} width={pw} height={ph} onMove={(next) => edit({ layers: next }, `order-${Date.now()}`)} />
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+const LAYER_BUTTONS_W = 96;
+const LAYER_BUTTONS_H = 48;
+
+/** Move backward and forward, just under the selected text or sticker (above it when there's no room). */
+function LayerButtons({
+  layers,
+  id,
+  box,
+  width,
+  height,
+  onMove,
+}: {
+  layers: Layer[];
+  id: string;
+  box: { cx: number; cy: number; w: number; h: number; rotation: number };
+  width: number;
+  height: number;
+  onMove: (layers: Layer[]) => void;
+}) {
+  const a = (box.rotation * Math.PI) / 180;
+  const half = (Math.abs(box.w * Math.sin(a)) + Math.abs(box.h * Math.cos(a))) / 2;
+  const under = box.cy + half + 10;
+  const top = under + LAYER_BUTTONS_H <= height ? under : box.cy - half - 10 - LAYER_BUTTONS_H;
+  const backward = moveLayer(layers, id, 'backward');
+  const forward = moveLayer(layers, id, 'forward');
+  const behind = layers.find((l) => l.id === id)?.behind;
+  return (
+    <View
+      style={[
+        styles.layerButtons,
+        {
+          left: Math.max(0, Math.min(width - LAYER_BUTTONS_W, box.cx - LAYER_BUTTONS_W / 2)),
+          top: Math.max(0, Math.min(height - LAYER_BUTTONS_H, top)),
+        },
+      ]}>
+      <IconButton icon="moveBackward" label="Move backward" tone="ghost" disabled={backward === layers} onPress={() => onMove(backward)} />
+      <IconButton icon="moveForward" label="Move forward" tone="ghost" disabled={forward === layers} onPress={() => onMove(forward)} />
+      {behind ? <Text style={styles.behindTag}>Behind photo</Text> : null}
     </View>
   );
 }
@@ -259,16 +316,20 @@ export default function Editor() {
     const discard = owner !== null && failed !== null && failed !== back.projectId && createdHere.current.has(failed);
     if (discard) deleteProject(owner, failed).catch(() => {});
     // With nothing to go back to the editor stays open, so the message below isn't lost to the Home redirect.
+    // A photo that can't be opened is never the current one.
+    if (owner && failed !== null && failed !== back.projectId) clearCurrentPhoto(owner, failed);
     if (back.source === null) opening.current = true;
     setProjectId(back.projectId);
     setSource(back.source);
-    router.setParams({ project: back.projectId ?? undefined });
+    // With nothing on screen to go back to, the current photo from before this visit is opened again.
+    const previous = back.source === null ? readCurrentPhoto(owner) : null;
+    router.setParams({ project: previous ?? back.projectId ?? undefined });
     const kept = failed !== null && failed !== back.projectId && !discard;
-    setStatus(
-      `This photo couldn’t be opened. It may be too large or damaged.${kept ? ' It stays in My images.' : ''}${
-        back.source === null ? '' : ' Your last photo is back on screen.'
-      }`,
-    );
+    const message = `This photo couldn’t be opened. It may be too large or damaged.${kept ? ' It stays in My images.' : ''}${
+      back.source === null && !previous ? '' : ' Your last photo is back on screen.'
+    }`;
+    if (previous) pendingNotice.current = message;
+    setStatus(message);
   });
   // The image that was showing when a new photo was chosen. Until a different one
   // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
@@ -321,15 +382,20 @@ export default function Editor() {
   /** Result of Check file size. Only shown while nothing it depends on has changed (see exportSig). */
   const [sizeCheckResult, setSizeCheckResult] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
-  const [sizeGroup, setSizeGroup] = useState<SizeGroup>('Popular');
-  const [maxKB, setMaxKB] = useState<number | null>(null);
+  const [sizeGroup, setSizeGroup] = useKept<SizeGroup>('editor.sizeGroup', 'Popular');
+  const [platformChosen, setPlatformChosen] = useKept('editor.platformChosen', false);
+  const [platformsOpen, setPlatformsOpen] = useState(false);
+  const closePlatforms = useCallback(() => setPlatformsOpen(false), []);
+  // The drawer belongs to the Size panel, so leaving that panel shuts it.
+  if (platformsOpen && (tool !== 'resize' || sub !== 'size')) setPlatformsOpen(false);
+  const [maxKB, setMaxKB] = useKept<number | null>('editor.maxKB', null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
-  const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
-  const [quality, setQuality] = useState(DEFAULT_QUALITY);
-  const [customOn, setCustomOn] = useState(false);
-  const [customText, setCustomText] = useState('');
-  const [aiOp, setAiOp] = useState<AiOp>('expand');
-  const [aiText, setAiText] = useState('');
+  const [format, setFormat] = useKept<ExportFormat>('editor.format', readDefaultFormat);
+  const [quality, setQuality] = useKept<number>('editor.quality', DEFAULT_QUALITY);
+  const [customOn, setCustomOn] = useKept('editor.customOn', false);
+  const [customText, setCustomText] = useKept('editor.customText', '');
+  const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
+  const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
@@ -548,6 +614,13 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, projectId, doc, image, imageReady, fonts]);
 
+  // The photo on screen, once it has really opened, is the current one everywhere in the app.
+  useEffect(() => {
+    if (!owner || !imageReady) return;
+    if (projectId) setCurrentPhoto(owner, projectId, doc);
+    else clearCurrentPhoto(owner);
+  }, [owner, projectId, doc, imageReady]);
+
   // Finish a waiting save when leaving the editor.
   useEffect(() => () => pendingSave.current?.(), []);
 
@@ -561,11 +634,14 @@ export default function Editor() {
       .then((p) => {
         if (cancelled) return;
         if (!p) {
+          clearCurrentPhoto(owner, id);
           setStatus('That project couldn’t be found. It may have been deleted.');
           return;
         }
-        const restored = restoreDoc(p.doc);
-        lastSaved.current = p.meta.thumb ? JSON.stringify(restored) : null;
+        // Edits made a moment ago may not be saved yet, so the ones in memory win.
+        const latest = currentEdits(owner, p.meta.id);
+        const restored = latest ?? restoreDoc(p.doc);
+        lastSaved.current = !latest && p.meta.thumb ? JSON.stringify(restored) : null;
         setProjectId(p.meta.id);
         setStaleImage(image);
         setSource(p.imageUri);
@@ -645,11 +721,15 @@ export default function Editor() {
     if (focused.current) setStatus(message);
   });
 
-  // The editor works on a saved project. Without one (and no photo on its way in, such as one the collage
-  // handed over above), Home is the place to start. Declared after the effects that can open a photo.
+  // The editor works on a saved project. Without one in the address (and no photo on its way in, such as one
+  // the collage handed over above), the current photo opens; with none, Home is the place to start.
+  // Declared after the effects that can open a photo.
   useEffect(() => {
-    if (!params.project && !opening.current) router.replace('/home' as never);
-  }, [params.project, router]);
+    if (params.project || opening.current) return;
+    const current = readCurrentPhoto(owner);
+    if (current) router.setParams({ project: current });
+    else router.replace('/home' as never);
+  }, [owner, params.project, router]);
 
   // ---- AI tools ----
 
@@ -803,6 +883,13 @@ export default function Editor() {
     setAdj,
     sizeGroup,
     setSizeGroup,
+    platformChosen,
+    setPlatformChosen,
+    choosePlatform: (g) => {
+      setSizeGroup(g);
+      setPlatformChosen(true);
+    },
+    openPlatforms: () => setPlatformsOpen(true),
     format,
     setFormat,
     quality,
@@ -987,9 +1074,9 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={{ w: box.w, h: tool === 'filter' ? box.h * 0.8 : box.h }} />
+          <Stage box={box} />
         </View>
-        {tool === 'filter' && <FilterCarousel />}
+        {tool === 'filter' && <FilterDrawer />}
       </View>
     );
   };
@@ -1002,8 +1089,8 @@ export default function Editor() {
           onBack={goBack}
           headerRight={
             <>
-              <IconButton icon="undo" label="Undo" disabled={!history.canUndo} onPress={undo} />
-              <IconButton icon="redo" label="Redo" disabled={!history.canRedo} onPress={redo} />
+              <IconButton icon="undo" label="Undo" caption="Undo" disabled={!history.canUndo} onPress={undo} />
+              <IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />
             </>
           }
           renderCanvas={renderCanvas}
@@ -1023,6 +1110,7 @@ export default function Editor() {
             </>
           }
           actions={actions}
+          overlay={platformsOpen ? <PlatformDrawer onClosed={closePlatforms} /> : null}
           status={status}
           project={projectId}
         />
@@ -1038,6 +1126,19 @@ export default function Editor() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.ink },
+  layerButtons: {
+    position: 'absolute',
+    width: LAYER_BUTTONS_W,
+    height: LAYER_BUTTONS_H,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.panel,
+    borderRadius: LAYER_BUTTONS_H / 2,
+    borderWidth: 1,
+    borderColor: Colors.line,
+  },
+  behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 11, paddingHorizontal: 6, borderRadius: 4 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },

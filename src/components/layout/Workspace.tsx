@@ -21,6 +21,8 @@ type WorkspaceProps = {
   dock?: ReactNode;
   panel: ReactNode;
   actions: ReactNode;
+  /** Drawn over the side panel on desktop, over the whole page on a phone. */
+  overlay?: ReactNode;
   /** One line about what just happened. Read out when it changes. */
   status?: string | null;
   project?: string | null;
@@ -41,7 +43,7 @@ export function Workspace(p: WorkspaceProps) {
 
   const header = (
     <View style={styles.header}>
-      <IconButton icon="back" label="Back" onPress={p.onBack} />
+      <IconButton icon="back" label="Back" caption="Back" onPress={p.onBack} />
       <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>
         {p.title}
       </Text>
@@ -81,6 +83,7 @@ export function Workspace(p: WorkspaceProps) {
           </ScrollView>
           {actions}
           {p.dock}
+          {p.overlay}
         </View>
       </AppFrame>
     );
@@ -99,6 +102,7 @@ export function Workspace(p: WorkspaceProps) {
             {p.panel}
           </ScrollView>
           {actions}
+          {p.overlay}
         </View>
       </View>
     </AppFrame>

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { SIZE_PRESETS, type SizePreset } from '@/constants/presets';
 import { Colors, MaxContentWidth, Spacing, Type } from '@/constants/theme';
+import { useKept } from '@/features/current/useKept';
 import { SizePicker } from '@/features/sizes/SizePicker';
 import { VideoPlayer } from '@/features/video/VideoPlayer';
 import {
@@ -58,46 +59,42 @@ type Made = { url: string; fileName: string; width: number; height: number; summ
 const hideUnsupported = deviceWord !== 'browser';
 const share = shareVideo;
 
+// A video being made carries on while another page is open, so the job lives outside the screen.
+let job: VideoJob | null = null;
+const holdJob = (next: VideoJob | null) => {
+  job = next;
+};
+
 /**
  * Video: pick one video, choose a destination size (or keep its shape), trim it, and make a new file at that size.
  * Runs in the browser on this device and never uploads. Phones: not built yet, the screen says so.
  */
 export default function Video() {
   const router = useRouter();
-  const [video, setVideo] = useState<PickedVideo | null>(null);
-  const [info, setInfo] = useState<VideoInfo | null>(null);
-  const [mode, setMode] = useState<Mode>('destination');
-  const [preset, setPreset] = useState<SizePreset>(SIZE_PRESETS[0]);
-  const [longest, setLongest] = useState<number | null>(1280);
-  const [fit, setFit] = useState<VideoFit>('cover');
-  const [format, setFormat] = useState<VideoFormat>('mp4');
-  const [quality, setQuality] = useState<VideoQuality>('medium');
-  const [limitMB, setLimitMB] = useState<number | null>(null);
-  const [keepSound, setKeepSound] = useState(true);
-  const [start, setStart] = useState(0);
-  const [end, setEnd] = useState<number | null>(null);
+  const [video, setVideo] = useKept<PickedVideo | null>('video.video', null);
+  const [info, setInfo] = useKept<VideoInfo | null>('video.info', null);
+  const [mode, setMode] = useKept<Mode>('video.mode', 'destination');
+  const [preset, setPreset] = useKept<SizePreset>('video.preset', SIZE_PRESETS[0]);
+  const [longest, setLongest] = useKept<number | null>('video.longest', 1280);
+  const [fit, setFit] = useKept<VideoFit>('video.fit', 'cover');
+  const [format, setFormat] = useKept<VideoFormat>('video.format', 'mp4');
+  const [quality, setQuality] = useKept<VideoQuality>('video.quality', 'medium');
+  const [limitMB, setLimitMB] = useKept<number | null>('video.limitMB', null);
+  const [keepSound, setKeepSound] = useKept('video.keepSound', true);
+  const [start, setStart] = useKept('video.start', 0);
+  const [end, setEnd] = useKept<number | null>('video.end', null);
   const [support, setSupport] = useState<Record<VideoFormat, boolean> | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState<string | null>(null);
-  const [made, setMade] = useState<Made | null>(null);
-  const job = useRef<VideoJob | null>(null);
-  const madeUrl = useRef<string | null>(null);
+  const [busy, setBusy] = useKept('video.busy', false);
+  const [progress, setProgress] = useKept('video.progress', 0);
+  const [status, setStatus] = useKept<string | null>('video.status', null);
+  const [made, setMade] = useKept<Made | null>('video.made', null);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   const clearMade = () => {
-    if (madeUrl.current) releaseVideo(madeUrl.current);
-    madeUrl.current = null;
+    if (made) releaseVideo(made.url);
     setMade(null);
   };
-  useEffect(
-    () => () => {
-      job.current?.cancel();
-      if (madeUrl.current) releaseVideo(madeUrl.current);
-    },
-    [],
-  );
 
   const size: VideoSize = mode === 'destination' ? { kind: 'destination', width: preset.width, height: preset.height } : { kind: 'scale', longest };
   const out = useMemo(() => (info ? videoOutputSize(size, info.width, info.height) : null), [info, mode, preset, longest]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -169,10 +166,9 @@ export default function Video() {
       },
       setProgress,
     );
-    job.current = j;
+    holdJob(j);
     try {
       const r = await j.done;
-      madeUrl.current = r.url;
       const w = r.width ?? out.width;
       const h = r.height ?? out.height;
       const fileName = videoFileName(video.name, w, h, r.ext);
@@ -188,7 +184,7 @@ export default function Video() {
         setStatus('The video couldn’t be made. Try a smaller size, a shorter clip or WebM.');
       }
     } finally {
-      job.current = null;
+      holdJob(null);
       setBusy(false);
     }
   };
@@ -334,7 +330,7 @@ export default function Video() {
 
               <View style={styles.go}>
                 <PrimaryButton label={makeLabel} onPress={run} disabled={busy || blocked} />
-                {busy ? <Chip label="Stop" selected={false} action onPress={() => job.current?.cancel()} /> : null}
+                {busy ? <Chip label="Stop" selected={false} action onPress={() => job?.cancel()} /> : null}
               </View>
               <Text style={styles.hint}>Keep this screen open while it works. Long or large videos take a while.</Text>
             </>

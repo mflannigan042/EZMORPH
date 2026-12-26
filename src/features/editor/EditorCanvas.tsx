@@ -1,14 +1,12 @@
 import {
-  Blur,
+  BlurMask,
   Canvas,
   ColorMatrix,
   DashPathEffect,
-  Fill,
   FilterMode,
   Group,
   Image,
   ImageShader,
-  LinearGradient,
   MipmapMode,
   PaintStyle,
   Paragraph,
@@ -33,20 +31,22 @@ import {
 } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
 
-import { BRAND_GRADIENT } from '@/constants/presets';
+import { Backdrop } from '@/features/background/Backdrop';
+import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
-import { parseColor } from '@/features/editor/colorMath';
-import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextLayer } from '@/features/editor/layers';
+import { parseColor } from '@/features/color/colorMath';
+import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
+import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
-import { buildMatrix, concat, type Adjustments } from '@/features/editor/looks';
+import { type Adjustments } from '@/features/editor/looks';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
-export type Background = 'blur' | 'color' | 'gradient' | 'transparent';
+export type Background = BackgroundKind;
 export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
-export type EditState = {
+export type EditState = BackdropSettings & {
   fit: FitMode;
   zoom: number; // 0.5..2
   panX: number; // -1..1: where the photo sits across its overflow (0 = centred), see fit.ts
@@ -125,9 +125,6 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   };
 }
 
-// Darken the blurred background slightly so the photo stands out.
-const DIM = [0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 1, 0];
-
 type SceneProps = {
   image: SkImage | null;
   width: number;
@@ -135,7 +132,6 @@ type SceneProps = {
   state: EditState;
   /** Skia's font manager with the text, symbol and emoji fonts; null while they load. */
   fonts: SkTypefaceFontProvider | null;
-  hoverLookId?: string | null;
 };
 
 /**
@@ -147,18 +143,14 @@ type SceneProps = {
  * Border, corners, text and stickers are sized from one slide, so every
  * slide looks like a single post.
  */
-export function EditorScene({ image, width, height, state, fonts, hoverLookId }: SceneProps) {
+export function EditorScene({ image, width, height, state, fonts }: SceneProps) {
   const slides = Math.max(1, Math.round(state.slides));
   const slideW = width / slides;
   const short = Math.min(slideW, height);
 
-  const activeMatrix = hoverLookId
-    ? buildMatrix(hoverLookId, state.adj, 100)
-    : state.matrix;
-
   const pad = Math.round((short * state.padding) / 100);
   let photo = null;
-  let backdrop = null;
+  let current = null;
   if (image) {
     const iw = image.width();
     const ih = image.height();
@@ -198,11 +190,11 @@ export function EditorScene({ image, width, height, state, fonts, hoverLookId }:
                   uniforms={{ amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s }}>
                   <ImageShader image={image} x={0} y={0} width={iw} height={ih} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
                 </Shader>
-                <ColorMatrix matrix={activeMatrix} />
+                <ColorMatrix matrix={state.matrix} />
               </Rect>
             ) : (
               <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-                <ColorMatrix matrix={activeMatrix} />
+                <ColorMatrix matrix={state.matrix} />
               </Image>
             )}
           </Group>
@@ -225,43 +217,32 @@ export function EditorScene({ image, width, height, state, fonts, hoverLookId }:
       </Group>
     );
 
-    if (state.background === 'blur') {
-      // The same oriented crop, scaled to cover the whole frame, then blurred.
-      const bs = Math.max(width / o.w, height / o.h);
-      backdrop = (
-        <Group clip={rect(0, 0, width, height)}>
-          <Group transform={o.transform((width - o.w * bs) / 2, (height - o.h * bs) / 2, bs)}>
-            <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-              <Blur blur={Math.max(slideW, height) / 30 / bs} />
-              <ColorMatrix matrix={concat(DIM, activeMatrix)} />
-            </Image>
-          </Group>
-        </Group>
-      );
-    }
+    // The same oriented crop, for a photo background.
+    current = { image, w: o.w, h: o.h, transform: o.transform, matrix: state.matrix };
   }
 
   return (
     <Group>
-      {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
+      <Backdrop
+        kind={state.background}
+        color={state.color}
+        current={current}
+        width={width}
+        height={height}
+        span={Math.max(slideW, height)}
+        gradientFrom={state.gradientFrom}
+        gradientTo={state.gradientTo}
+        gradientIntensity={state.gradientIntensity}
+        bgBlur={state.bgBlur}
+        bgPhoto={state.bgPhoto}
+        bgZoom={state.bgZoom}
+      />
+      <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
-      <Layers layers={state.layers} fonts={fonts} width={width} height={height} slideW={slideW} />
+      <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
     </Group>
   );
-}
-
-/** Colour, gradient or nothing (transparent) behind the photo, for every background except blur. */
-function FlatBackground({ state, width, height }: { state: EditState; width: number; height: number }) {
-  if (state.background === 'transparent') return null;
-  if (state.background === 'gradient') {
-    return (
-      <Rect x={0} y={0} width={width} height={height}>
-        <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
-      </Rect>
-    );
-  }
-  return <Fill color={state.color} />;
 }
 
 /** The chosen border style, drawn over the border band (see frames.ts). */
@@ -453,16 +434,14 @@ export function placeLayers(
     }
 
     if (!layer.text.trim()) continue;
-    const maxW = slideW * 0.9;
-    const fill = buildParagraph(layer, fonts, size, maxW, false, layer.shadow && !layer.outline);
-    const outline = layer.outline ? buildParagraph(layer, fonts, size, maxW, true, layer.shadow) : null;
-    const w = Math.ceil(fill.getLongestLine()) + 1;
-    const h = fill.getHeight();
-    const padX = layer.shape === 'none' ? 0 : size * 0.4;
-    const padY = layer.shape === 'none' ? 0 : size * 0.22;
-    const bw = w + 2 * padX;
-    const bh = h + 2 * padY;
-    const r = layer.shape === 'pill' ? bh / 2 : layer.shape === 'rounded' ? size * 0.35 : size * 0.08;
+    const word = placeWord(layer, fonts, size, slideW * 0.9);
+    // A long word in a shape (a tall vertical one, say) is shrunk to stay on the picture.
+    const fit = layer.wordShape && layer.wordShape !== 'straight' ? Math.min(1, (slideW * 0.95) / word.w, (height * 0.95) / word.h) : 1;
+    const border = layer.border ?? 'none';
+    const framed = layer.shape !== 'none' || border !== 'none';
+    const bw = word.w * fit + (framed ? size * 0.8 * fit : 0);
+    const bh = word.h * fit + (framed ? size * 0.44 * fit : 0);
+    const r = layer.shape === 'pill' ? Math.min(bw, bh) / 2 : layer.shape === 'rounded' ? size * 0.35 : size * 0.08;
     placed.push({
       layer,
       box: { cx, cy, w: bw, h: bh, rotation: layer.rotation },
@@ -471,13 +450,120 @@ export function placeLayers(
           {layer.shape !== 'none' ? (
             <RoundedRect x={-bw / 2} y={-bh / 2} width={bw} height={bh} r={r} color={layer.shapeColor} />
           ) : null}
-          {outline ? <Paragraph paragraph={outline} x={-w / 2} y={-h / 2} width={w} /> : null}
-          <Paragraph paragraph={fill} x={-w / 2} y={-h / 2} width={w} />
+          {border !== 'none' ? <TextFrame layer={layer} border={border} w={bw} h={bh} r={r} size={size} /> : null}
+          <Group transform={[{ scale: fit }]}>{word.draw()}</Group>
         </Group>
       ),
     });
   }
   return placed;
+}
+
+/** The letters of one text layer, centred on (0, 0): an ordinary paragraph, or letter by letter in a word shape. */
+function placeWord(layer: TextLayer, fonts: SkTypefaceFontProvider, size: number, maxW: number) {
+  const shadow = layer.shadow && !layer.outline;
+  const pair = (t: TextLayer, width: number) => ({
+    fill: buildParagraph(t, fonts, size, width, false, shadow),
+    outline: layer.outline ? buildParagraph(t, fonts, size, width, true, layer.shadow) : null,
+  });
+  const shape = layer.wordShape ?? 'straight';
+
+  if (shape === 'straight') {
+    const { fill, outline } = pair(layer, maxW);
+    const w = Math.ceil(fill.getLongestLine()) + 1;
+    const h = fill.getHeight();
+    return {
+      w,
+      h,
+      draw: () => (
+        <Group>
+          {outline ? <Paragraph paragraph={outline} x={-w / 2} y={-h / 2} width={w} /> : null}
+          <Paragraph paragraph={fill} x={-w / 2} y={-h / 2} width={w} />
+        </Group>
+      ),
+    };
+  }
+
+  const letters = splitLetters(layer.text);
+  const made = new Map<string, ReturnType<typeof pair> & { w: number }>();
+  let height = size * 1.2;
+  for (const char of letters) {
+    if (char === ' ' || made.has(char)) continue;
+    const p = pair({ ...layer, text: char, align: 'left' }, size * 4);
+    height = p.fill.getHeight();
+    made.set(char, { ...p, w: p.fill.getLongestLine() });
+  }
+  const widths = letters.map((char) => made.get(char)?.w ?? size * 0.3);
+  const { glyphs, w, h } = layoutWord(shape, letters, widths, height);
+  return {
+    w,
+    h,
+    draw: () => (
+      <Group>
+        {glyphs.map((g, i) => {
+          const p = made.get(g.char);
+          if (!p) return null;
+          return (
+            <Group key={i} transform={rotateAbout(g.x, g.y, g.rotation)}>
+              {p.outline ? <Paragraph paragraph={p.outline} x={-p.w / 2} y={-height / 2} width={p.w + 1} /> : null}
+              <Paragraph paragraph={p.fill} x={-p.w / 2} y={-height / 2} width={p.w + 1} />
+            </Group>
+          );
+        })}
+      </Group>
+    ),
+  };
+}
+
+/** The chosen border around a text block. */
+function TextFrame({ layer, border, w, h, r, size }: { layer: TextLayer; border: TextBorder; w: number; h: number; r: number; size: number }) {
+  const line = (size * (layer.borderWidth ?? 4)) / 50;
+  const color = layer.borderColor ?? '#FFFFFF';
+  const box = { x: -w / 2, y: -h / 2, width: w, height: h, r, color, style: 'stroke' as const, strokeWidth: line };
+  if (border === 'corners') {
+    const len = Math.min(w, h) * 0.3;
+    const x = w / 2;
+    const y = h / 2;
+    const path = Skia.Path.MakeFromSVGString(
+      [
+        `M${-x} ${-y + len}V${-y}H${-x + len}`,
+        `M${x - len} ${-y}H${x}V${-y + len}`,
+        `M${x} ${y - len}V${y}H${x - len}`,
+        `M${-x + len} ${y}H${-x}V${y - len}`,
+      ].join(''),
+    );
+    return path ? <Path path={path} color={color} style="stroke" strokeWidth={line * 1.5} strokeCap="round" strokeJoin="round" /> : null;
+  }
+  if (border === 'double') {
+    const inset = line * 1.8;
+    return (
+      <Group>
+        <RoundedRect {...box} strokeWidth={line * 0.7} />
+        <RoundedRect
+          {...box}
+          x={-w / 2 + inset}
+          y={-h / 2 + inset}
+          width={Math.max(0, w - 2 * inset)}
+          height={Math.max(0, h - 2 * inset)}
+          r={Math.max(0, r - inset)}
+          strokeWidth={line * 0.7}
+        />
+      </Group>
+    );
+  }
+  if (border === 'glow') {
+    return (
+      <RoundedRect {...box}>
+        <BlurMask blur={line * 1.5} style="solid" />
+      </RoundedRect>
+    );
+  }
+  return (
+    <RoundedRect {...box} strokeCap={border === 'dotted' ? 'round' : 'butt'}>
+      {border === 'dashed' ? <DashPathEffect intervals={[line * 3, line * 2]} /> : null}
+      {border === 'dotted' ? <DashPathEffect intervals={[0.01, line * 2.2]} /> : null}
+    </RoundedRect>
+  );
 }
 
 function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: number): SkParagraph {
@@ -491,15 +577,7 @@ function emojiParagraph(layer: EmojiLayer, fonts: SkTypefaceFontProvider, size: 
 }
 
 function Layers({ layers, fonts, width, height, slideW }: { layers: Layer[]; fonts: SkTypefaceFontProvider | null; width: number; height: number; slideW: number }) {
-  const backLayers = layers.filter((l) => l.layerDepth === 'back');
-  const frontLayers = layers.filter((l) => l.layerDepth === 'front');
-
-  return (
-    <Group>
-      {placeLayers(backLayers, fonts, width, height, slideW).map((p) => p.draw())}
-      {placeLayers(frontLayers, fonts, width, height, slideW).map((p) => p.draw())}
-    </Group>
-  );
+  return <Group>{placeLayers(layers, fonts, width, height, slideW).map((p) => p.draw())}</Group>;
 }
 
 function isLight(color: string): boolean {
@@ -521,7 +599,7 @@ export function SlideScene({ index, ...props }: SceneProps & { index: number }) 
 }
 
 /** Grey squares on white, so a transparent background is visible in the preview. Never part of an export. */
-function Checkerboard({ width, height }: { width: number; height: number }) {
+export function Checkerboard({ width, height }: { width: number; height: number }) {
   const dark = useMemo(() => {
     const cell = 10;
     let d = '';
@@ -539,14 +617,14 @@ function Checkerboard({ width, height }: { width: number; height: number }) {
 }
 
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
-export function EditorCanvas(props: SceneProps & { selected: Box | null; hoverLookId?: string | null }) {
-  const { selected, hoverLookId, ...scene } = props;
+export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
+  const { selected, ...scene } = props;
   if (scene.width <= 0 || scene.height <= 0) return null;
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
       {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
-      <EditorScene {...scene} hoverLookId={hoverLookId} />
+      <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>
           <Rect x={-selected.w / 2 - pad} y={-selected.h / 2 - pad} width={selected.w + 2 * pad} height={selected.h + 2 * pad} color="rgba(255,255,255,0.9)" style="stroke" strokeWidth={1.5}>

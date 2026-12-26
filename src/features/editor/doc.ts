@@ -1,5 +1,6 @@
 import { BORDER_COLORS, SIZE_PRESETS } from '../../constants/presets.ts';
 import { DEFAULT_DPI, type SizeUnit } from '../sizes/customSize.ts';
+import type { BackdropSettings } from '../background/spec.ts';
 import type { Background, EditState, FitMode, Rotation } from './EditorCanvas.tsx';
 import { layersFromSaved, type Layer } from './layers.ts';
 import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
@@ -25,19 +26,6 @@ export const CROPS: { id: string; label: string; ratio: number | null }[] = [
 ];
 
 /**
- * The crop ratios shown up front, named after the platform that uses them. Several platforms share one
- * ratio, so these point at existing crop ids rather than adding new ones. Everything else is behind "More".
- */
-export const FEATURED_CROPS: { id: string; label: string }[] = [
-  { id: '1:1', label: 'Instagram' },
-  { id: '4:5', label: 'Threads' },
-  { id: '1.91:1', label: 'Facebook' },
-  { id: '16:9', label: 'YouTube' },
-  { id: '9:16', label: 'TikTok' },
-  { id: '2:3', label: 'Pinterest' },
-];
-
-/**
  * The crop ratio for a crop id. "Match size" crops to the shape of the output (`outputRatio`, width over
  * height across every slide); with no output shape to match (Original size) it crops nothing.
  */
@@ -50,7 +38,7 @@ export function cropRatio(id: string, outputRatio: number | null = null): number
 export const cropChoices = (presetId: string) => (presetId === 'original' ? CROPS.filter((c) => c.id !== 'output') : CROPS);
 
 /** Everything the user can change, kept together so undo and redo cover all of it. */
-export type Doc = {
+export type Doc = BackdropSettings & {
   /** A preset id, 'custom', or 'original' (the photo's own pixels after rotation and crop). */
   presetId: string;
   customW: number;
@@ -141,6 +129,12 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     panX: doc.panX,
     panY: doc.panY,
     background: doc.background,
+    gradientFrom: doc.gradientFrom,
+    gradientTo: doc.gradientTo,
+    gradientIntensity: doc.gradientIntensity,
+    bgBlur: doc.bgBlur,
+    bgPhoto: doc.bgPhoto,
+    bgZoom: doc.bgZoom,
     color: doc.color,
     padding: doc.padding,
     radius: doc.radius,

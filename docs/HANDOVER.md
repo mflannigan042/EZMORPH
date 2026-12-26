@@ -1,5 +1,45 @@
 # Handover
 
+## 26 December 2026 (backgrounds)
+
+- Editor Border panel and Collage share one set of background options (`src/features/background/`): Photo (the current picture by default, or an imported one), Color, Gradient (two chosen colors with an intensity slider) and Transparent, plus Background blur (not for Transparent) and Background zoom (100 to 300%). An imported background is stored in the project as a JPEG of at most 1600 px. In Collage, Transparent exports as white for JPG.
+- Typecheck, lint and 420 tests pass. Checked in the web app at desktop width with the Auth emulator: gradient in the editor; current photo, imported photo, blur and zoom in Collage. **Not checked:** photo import in the editor, export to a file, a saved project reopened with an imported background, 375 px, Android or iPhone.
+
+## 26 December 2026 (icons, labels, zoom)
+
+- EZMorph now draws its own icons (`src/components/iconArt.ts`, SVG shown with expo-image) in place of Ionicons, including a clear-text icon for the text fields. Back, Undo and Redo above the preview have labels.
+- Touch screens show "Pinch to zoom" at the top of every zoomable preview, with the percentage once zoomed. Every page that zooms has a Zoom slider, now including the first Resize panel and Collage with no photo selected. Enlarge and AI still do not zoom.
+- Typecheck, lint and 418 tests pass. Icons and labels viewed in the web app at desktop width, the pinch hint at 375 px. **Not checked:** the new icons on Android (SVG data images), a real pinch on a device, Collage. A direct reload of `/editor` without a project showed a blank preview once in the phone-sized test; not looked into.
+
+## 26 December 2026 (text and layers)
+
+- Text: a word shape (Straight, Circle, Arch, Smile, Wave, Zigzag, Slant, Stairs, Vertical; `src/features/editor/wordShapes.ts`, tested; a shaped word shrinks to fit the picture), a Background slider from clear to solid, and a border that is exported (None, Solid, Double, Dashed, Dotted, Corners, Glow, with thickness and color). The dashed box round a selected item is only an editing guide and is never exported.
+- Layers: Move backward and Move forward buttons sit under the selected text or sticker and step it through the stack, including behind the photo (`behind` on the layer, `moveLayer`). Behind the photo it shows only where the photo does not cover. The old Behind / In front chip and `layerDepth` are gone; projects saved with it open with everything in front, which is how it already looked.
+- Typecheck, lint and 417 tests pass; checked in the web app at desktop width with the Auth emulator: circle, zigzag, vertical, background, dashed border, behind photo and back, a shape sticker. **Not checked:** the other shapes and borders by eye, emoji stickers, export of the new styles to a file, 375 px, Android or iPhone.
+
+## 26 December 2026 (color selector)
+
+- Every color choice (Border background and style, text and text shape, shape stickers, Batch and Collage backgrounds) now uses one control, `src/features/color/ColorPicker.tsx`: a button that opens a panel with a saturation/brightness square, hue rail, opacity rail (text, shape and stickers only), HEX/RGB/HSL fields, the screen eyedropper where the browser has one, and the old preset colors. It is a React Native rebuild of a picker sample the owner supplied. New colors are stored as hex (`#RRGGBB` or `#RRGGBBAA`); older `rgba()` values still load.
+- Removed the color wheel, the preset swatch rows, the separate Shape opacity slider and `features/editor/colorMath.ts` (now `features/color/colorMath.ts`).
+- Typecheck, lint and 409 tests pass; checked in the web app with the Auth emulator: Border, Text and Collage at desktop width, Text at 375 px. **Not checked:** Batch, stickers, the eyedropper itself, typing into the fields, keyboard stepping, Android or iPhone.
+
+## 26 December 2026 (platform drawer)
+
+- Resize > Size is now two panels. The first shows only Facebook, Instagram, X (Twitter), Snapchat, Pinterest, TikTok, Threads, YouTube and More, plus a button to skip to original, custom and popular sizes. Choosing a platform replaces it with that platform's sizes and the other size options, with a back button to Platforms. More slides a slightly see-through drawer, three quarters of the side panel's height, over it with the other 80 destinations (`PlatformDrawer.tsx`; on a phone it covers the page). Its design follows a sidebar sample the owner supplied, rewritten in React Native; no code or content was copied.
+- Removed the Crop tab's "More sizes" drawer and platform-named shortcuts (`FEATURED_CROPS`); every crop ratio is a chip again.
+- Typecheck, lint and 409 tests pass; checked in the web app at desktop and 375 px with the Auth emulator. **Not checked:** Android or iPhone, screen reader and keyboard focus inside the drawer.
+
+## 26 December 2026 (filter drawer)
+
+- Filters are now chosen in a drawer over the bottom of the preview (`src/features/editor/panels/FilterDrawer.tsx`), not in the settings panel, so the preview keeps its size. It loops round all filters, each thumbnail shows the photo as cropped and turned, pointing at one (holding it on touch) tries it on the preview, and it can be hidden. Thumbnails are CPU-drawn stills made as they come into view. The old strip (`FilterCarousel.tsx`) is gone, and the hover preview, which was never wired to the canvas, now works. The panel keeps Zoom and Adjust.
+- Typecheck, lint and 408 tests pass; checked in the web app at desktop and 375 px widths with the Auth emulator. **Not checked:** Android or iPhone.
+
+## 26 December 2026 (current photo)
+
+- The current photo and its edits now stay put across tools and pages (`src/features/current/`). The last photo that opened successfully is current: Home quick tools, the side rail and `/editor` open it instead of asking for a new one, and a new one comes from the upload card or Choose photo. A cancelled or broken import keeps the old one. Export and AI settings, Collage, Batch and Video choices also survive leaving their page (in memory; only the current project ID survives a reload). A running batch or video now carries on when you leave the page instead of stopping. Signing in as someone else clears all of it.
+- Typecheck, lint and 408 tests pass. Checked in the web app at desktop width with the Auth emulator: a text edit survived Collage, Home, My images and Resize; a reload and the Home Compress tile reopened it; a broken dropped file left it on screen; two Collage photos survived leaving. **Not checked:** phone layout, Android, Batch and Video persistence. Undo history still resets when the editor is closed.
+- Removed two Collage background swatches that repeated another swatch's colour (and raised a React duplicate-key error). The remaining screen-reader names still describe the old palette (the steel swatch is called Orange).
+
 ## 26 December 2026
 
 - Editor tools have a Zoom slider except Enlarge and AI, which also don't pinch or scroll to zoom (owner's choice), and the editor and Collage previews carry a badge (`src/components/ZoomBadge.tsx`; preview only, not exported): "Pinch to zoom" on touch screens until the photo is zoomed, then the percentage. Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.

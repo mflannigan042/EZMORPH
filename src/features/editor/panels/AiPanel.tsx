@@ -73,7 +73,7 @@ export function AiPanel() {
             />
             {aiText.length > 0 && (
               <View style={{ position: 'absolute', right: 4 }}>
-                <IconButton icon="close" label="Clear text" tone="ghost" onPress={() => setAiText('')} />
+                <IconButton icon="clearText" label="Clear text" tone="ghost" onPress={() => setAiText('')} />
               </View>
             )}
           </View>

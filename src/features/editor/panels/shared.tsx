@@ -2,20 +2,16 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { pressedProps } from '@/components/a11y';
-import { colorName, isLightColor } from '@/components/colorName';
-import { Icon } from '@/components/Icon';
-import { HoverPressable } from '@/components/HoverPressable';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { ColorPicker } from '@/features/color/ColorPicker';
 import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
-import type { TextLayer, TextShape } from '@/features/editor/layers';
-import { colorFromHsva, colorToHsva } from '@/features/editor/colorMath';
+import type { TextBorder, TextLayer, TextShape } from '@/features/editor/layers';
+import { WORD_SHAPES } from '@/features/editor/wordShapes';
+import { parseColor, rgbaToHex } from '@/features/color/colorMath';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
 import { useEditor } from '@/features/editor/EditorContext';
-
-import { ColorPicker } from './ColorPicker';
 
 export function ZoomSlider() {
   const { doc, edit } = useEditor();
@@ -36,6 +32,16 @@ const TEXT_SHAPES: { id: TextShape; label: string }[] = [
   { id: 'box', label: 'Box' },
   { id: 'rounded', label: 'Rounded' },
   { id: 'pill', label: 'Pill' },
+];
+
+const TEXT_BORDERS: { id: TextBorder; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'solid', label: 'Solid' },
+  { id: 'double', label: 'Double' },
+  { id: 'dashed', label: 'Dashed' },
+  { id: 'dotted', label: 'Dotted' },
+  { id: 'corners', label: 'Corners' },
+  { id: 'glow', label: 'Glow' },
 ];
 
 /**
@@ -84,51 +90,6 @@ export function SizeInput({
   );
 }
 
-/**
- * One colour swatch: named for a screen reader ("Border color White"), outlined so a swatch close to the
- * panel colour still shows, and a check mark inside when chosen. Use it for every swatch row.
- */
-export function Swatch({ color, label, selected, onPress }: { color: string; label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <HoverPressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label} ${colorName(color)}`}
-      hoverStyle={{ borderColor: Colors.chipOn }}
-      {...pressedProps(selected)}
-      onPress={onPress}
-      style={[styles.swatch, { backgroundColor: color }, selected && styles.swatchOn]}>
-      {selected ? <Icon name="check" size={22} color={isLightColor(color) ? Colors.onChipOn : Colors.cream} /> : null}
-    </HoverPressable>
-  );
-}
-
-export function ColorRow({
-  label,
-  value,
-  onChange,
-  expanded,
-  onToggle,
-}: {
-  label: string;
-  value: string;
-  onChange: (c: string) => void;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <>
-      <Label style={styles.gapTop}>{label}</Label>
-      <View style={styles.row}>
-        <Chip label={expanded ? 'Close' : 'Custom'} selected={expanded} onPress={onToggle} />
-        {TEXT_COLORS.map((c) => (
-          <Swatch key={c} color={c} label={label} selected={value === c} onPress={() => onChange(c)} />
-        ))}
-      </View>
-      {expanded ? <ColorPicker label={label} value={value} onChange={onChange} /> : null}
-    </>
-  );
-}
-
 /** Controls for one text layer. */
 export function TextControls({
   layer,
@@ -141,9 +102,17 @@ export function TextControls({
   onCenter: () => void;
   onDelete: () => void;
 }) {
-  const [openColor, setOpenColor] = useState<'text' | 'shape' | null>(null);
+  const wordShape = layer.wordShape ?? 'straight';
+  const border = layer.border ?? 'none';
+  const background = parseColor(layer.shapeColor);
   return (
     <>
+      <Label style={styles.gapTop}>Word shape</Label>
+      <View style={styles.row}>
+        {WORD_SHAPES.map((s) => (
+          <Chip key={s.id} label={s.label} selected={wordShape === s.id} onPress={() => update({ wordShape: s.id }, `word-${s.id}`)} />
+        ))}
+      </View>
       <Label style={styles.gapTop}>Font</Label>
       <ChipRow>
         {TEXT_FONTS.map((f) => (
@@ -151,46 +120,70 @@ export function TextControls({
         ))}
       </ChipRow>
       <SliderRow label="Size" value={layer.size} min={3} max={24} unit="%" onChange={(size) => update({ size }, 'size')} />
-      <ColorRow
-        label="Color"
+      <ColorPicker
+        label="Text color"
         value={layer.color}
         onChange={(color) => update({ color }, 'text-color')}
-        expanded={openColor === 'text'}
-        onToggle={() => setOpenColor(openColor === 'text' ? null : 'text')}
+        alpha
+        swatches={TEXT_COLORS}
+        style={styles.gapTop}
       />
-      <Label style={styles.gapTop}>Align</Label>
-      <View style={styles.row}>
-        {(['left', 'center', 'right'] as const).map((a) => (
-          <Chip key={a} label={a[0].toUpperCase() + a.slice(1)} selected={layer.align === a} onPress={() => update({ align: a }, `align-${a}`)} />
-        ))}
-      </View>
-      <Label style={styles.gapTop}>Shape behind text</Label>
+      {wordShape === 'straight' ? (
+        <>
+          <Label style={styles.gapTop}>Align</Label>
+          <View style={styles.row}>
+            {(['left', 'center', 'right'] as const).map((a) => (
+              <Chip key={a} label={a[0].toUpperCase() + a.slice(1)} selected={layer.align === a} onPress={() => update({ align: a }, `align-${a}`)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+      <Label style={styles.gapTop}>Background shape</Label>
       <View style={styles.row}>
         {TEXT_SHAPES.map((t) => (
           <Chip key={t.id} label={t.label} selected={layer.shape === t.id} onPress={() => update({ shape: t.id }, `shape-${t.id}`)} />
         ))}
       </View>
+      {/* From clear to solid. Raising it with no shape chosen gives the text a rounded one. */}
+      <SliderRow
+        label="Background"
+        value={layer.shape === 'none' ? 0 : Math.round(background.a * 100)}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) =>
+          update(
+            { shape: layer.shape === 'none' ? 'rounded' : layer.shape, shapeColor: rgbaToHex({ ...background, a: v / 100 }, true) },
+            'background',
+          )
+        }
+      />
       {layer.shape !== 'none' ? (
+        <ColorPicker
+          label="Background color"
+          value={layer.shapeColor}
+          onChange={(shapeColor) => update({ shapeColor }, 'shape-color')}
+          alpha
+          swatches={TEXT_COLORS}
+          style={styles.gapTop}
+        />
+      ) : null}
+      <Label style={styles.gapTop}>Border</Label>
+      <View style={styles.row}>
+        {TEXT_BORDERS.map((b) => (
+          <Chip key={b.id} label={b.label} selected={border === b.id} onPress={() => update({ border: b.id }, `border-${b.id}`)} />
+        ))}
+      </View>
+      {border !== 'none' ? (
         <>
-          <ColorRow
-            label="Shape color"
-            value={layer.shapeColor}
-            onChange={(shapeColor) => update({ shapeColor }, 'shape-color')}
-            expanded={openColor === 'shape'}
-            onToggle={() => setOpenColor(openColor === 'shape' ? null : 'shape')}
-          />
-          <SliderRow
-            label="Shape opacity"
-            value={Math.round(colorToHsva(layer.shapeColor).alpha * 100)}
-            min={0}
-            max={100}
-            unit="%"
-            onChange={(opacity) =>
-              update(
-                { shapeColor: colorFromHsva({ ...colorToHsva(layer.shapeColor), alpha: opacity / 100 }) },
-                'shape-opacity',
-              )
-            }
+          <SliderRow label="Thickness" value={layer.borderWidth ?? 4} min={1} max={10} unit="" onChange={(borderWidth) => update({ borderWidth }, 'border-width')} />
+          <ColorPicker
+            label="Border color"
+            value={layer.borderColor ?? '#FFFFFF'}
+            onChange={(borderColor) => update({ borderColor }, 'border-color')}
+            alpha
+            swatches={TEXT_COLORS}
+            style={styles.gapTop}
           />
         </>
       ) : null}
@@ -231,8 +224,6 @@ export const styles = StyleSheet.create({
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gapTop: { marginTop: Spacing.lg },
-  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: Colors.muted, alignItems: 'center', justifyContent: 'center' },
-  swatchOn: { borderWidth: 3, borderColor: Colors.chipOn },
   stickerBtn: {
     width: 48,
     height: 48,

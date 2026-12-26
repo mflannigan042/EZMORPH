@@ -2,7 +2,9 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { readCurrentPhoto } from '@/features/current/currentPhoto';
 import { videoToolAvailable } from '@/features/video/resizeVideo';
+import { useSession } from '@/lib/session';
 
 import { selectionGlow } from '../gradient';
 import { currentProps } from '../a11y';
@@ -37,6 +39,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const pathname = usePathname();
   const current = useGlobalSearchParams<{ project?: string }>().project;
   const { width } = useWindowDimensions();
+  const owner = useSession().user?.id ?? null;
   const railWidth = railWidthFor(width);
   const wide = railWidth === 232;
 
@@ -50,11 +53,14 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
-          const action = railAction(pathname, current, id, project);
+          // Away from the editor, a tool opens on the current photo instead of asking for a new one.
+          const photo = project ?? readCurrentPhoto(owner);
+          const action = railAction(pathname, current, id, photo);
           if (action === 'setParams') router.setParams({ tool: id });
           else if (action === 'start') router.navigate({ pathname: '/home', params: { start: id } } as never, { dangerouslySingular: true });
-          else if (action === 'navigate') router.navigate(routeFor(id, project) as never, { dangerouslySingular: true });
-          else router.push(routeFor(id, project) as never);
+          else if (action === 'navigate') router.navigate(routeFor(id, photo) as never, { dangerouslySingular: true });
+          // Returns to the editor if it is already open, so there is never a second, out-of-date copy.
+          else router.dismissTo(routeFor(id, photo) as never);
         }}
         style={[styles.item, !wide && styles.itemNarrow, on && styles.itemOn]}>
         {({ pressed }) => (

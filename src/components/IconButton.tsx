@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
@@ -17,12 +17,15 @@ export function IconButton({
   onPress,
   disabled,
   tone = 'raised',
+  caption,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: 'raised' | 'ghost';
+  /** A short word shown under the icon. */
+  caption?: string;
 }) {
   return (
     <HoverPressable
@@ -31,12 +34,15 @@ export function IconButton({
       disabled={disabled}
       hoverGlowRadius={20}
       onPress={onPress}
-      style={({ pressed }) => [styles.target, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
+      style={({ pressed }) => [styles.target, caption ? styles.captioned : null, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
       {({ pressed }) => (
-        <View style={[styles.button, tone === 'raised' && styles.raised]}>
-          {pressed ? <GlowOverlay radius={20} /> : null}
-          <Icon name={icon} size={20} />
-        </View>
+        <>
+          <View style={[styles.button, tone === 'raised' && styles.raised]}>
+            {pressed ? <GlowOverlay radius={20} /> : null}
+            <Icon name={icon} size={20} />
+          </View>
+          {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+        </>
       )}
     </HoverPressable>
   );
@@ -44,6 +50,8 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  captioned: { height: undefined, minWidth: 48 },
+  caption: { color: Colors.muted, fontSize: 11 },
   button: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   raised: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
 });

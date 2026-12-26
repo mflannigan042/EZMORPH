@@ -1,14 +1,12 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { IconButton } from '@/components/IconButton';
 import { FormatCard } from '@/components/FormatCard';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
-import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, SIZE_GROUPS, sizesIn, type SizePreset } from '@/constants/presets';
-import { Colors, Radius, Spacing } from '@/constants/theme';
-import { CROPS, FEATURED_CROPS, originalSizePatch } from '@/features/editor/doc';
+import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, MAIN_PLATFORMS, sizesIn, type SizePreset } from '@/constants/presets';
+import { Spacing } from '@/constants/theme';
+import { CROPS, originalSizePatch } from '@/features/editor/doc';
 import { useEditor, type ResizeSub } from '@/features/editor/EditorContext';
 import { DPI_OPTIONS, SIZE_UNITS, setSide, swapSize } from '@/features/sizes/customSize';
 import { kbLimitFor, resolvePreset } from '@/features/sizes/resolvePreset';
@@ -28,17 +26,40 @@ const FITS: { id: 'contain' | 'cover'; label: string }[] = [
 
 /** Resize and crop in one tool: Size picks the output shape, Crop trims the photo itself. */
 export function ResizePanel() {
-  const { sub, setSub } = useEditor();
+  const { sub, setSub, platformChosen } = useEditor();
   return (
     <>
       <SegmentedTabs value={sub} options={SUBS} onChange={setSub} />
-      {sub === 'size' ? <SizeView /> : <CropView />}
+      {sub === 'crop' ? <CropView /> : platformChosen ? <SizeView /> : <PlatformView />}
+    </>
+  );
+}
+
+/** The first Size panel: only which platform the photo is for. */
+function PlatformView() {
+  const { sizeGroup, choosePlatform, openPlatforms, setPlatformChosen } = useEditor();
+  const inMore = sizeGroup !== 'Popular' && !MAIN_PLATFORMS.some((p) => p.group === sizeGroup);
+  return (
+    <>
+      <View>
+        <Label>Fit to</Label>
+        <View style={styles.row}>
+          {MAIN_PLATFORMS.map((p) => (
+            <Chip key={p.group} label={p.label} selected={p.group === sizeGroup} onPress={() => choosePlatform(p.group)} />
+          ))}
+          <Chip label="More" sublabel={inMore ? sizeGroup : undefined} selected={inMore} onPress={openPlatforms} />
+        </View>
+      </View>
+      <Chip label="Original, custom and popular sizes" selected={false} action onPress={() => setPlatformChosen(true)} style={local.selfStart} />
+      <Card>
+        <ZoomSlider />
+      </Card>
     </>
   );
 }
 
 function SizeView() {
-  const { doc, edit, preset, original, photoUri, sizeGroup, setSizeGroup, maxKB, setMaxKB, customOn } = useEditor();
+  const { doc, edit, preset, original, photoUri, sizeGroup, setPlatformChosen, maxKB, setMaxKB, customOn } = useEditor();
   const slides = doc.slides;
   // A marketplace size that asks for a small file starts Compress at the closest limit, unless the user chose one.
   // A limit that only the previous size set goes away with it, so it never caps an unrelated export.
@@ -57,6 +78,27 @@ function SizeView() {
   const noSlides = preset.id === 'original';
   return (
     <>
+      <Chip label="‹ Platforms" selected={false} action onPress={() => setPlatformChosen(false)} style={local.selfStart} />
+      <View>
+        <Label>{`${MAIN_PLATFORMS.find((p) => p.group === sizeGroup)?.label ?? sizeGroup} sizes`}</Label>
+        <View style={local.grid}>
+          {sizesIn(sizeGroup).map((p) => (
+            <FormatCard
+              key={p.id}
+              preset={p}
+              photoUri={photoUri}
+              fit={doc.fit}
+              selected={p.id === preset.id}
+              onPress={() => choose(p)}
+            />
+          ))}
+        </View>
+        {preset.maxKB ? (
+          <Text style={[styles.hint, local.hintTop]}>
+            {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Compress uses the closest limit unless you already set one.
+          </Text>
+        ) : null}
+      </View>
       <View>
         <Label>Original size</Label>
         <View style={local.grid}>
@@ -82,31 +124,6 @@ function SizeView() {
       <View>
         <Label>Photo in the frame</Label>
         <SegmentedTabs value={doc.fit} options={FITS} onChange={(fit) => edit({ fit }, 'fit')} />
-      </View>
-      <View>
-        <Label>Fit to</Label>
-        <ChipRow>
-          {SIZE_GROUPS.map((g) => (
-            <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
-          ))}
-        </ChipRow>
-        <View style={[local.grid, local.gridTop]}>
-          {sizesIn(sizeGroup).map((p) => (
-            <FormatCard
-              key={p.id}
-              preset={p}
-              photoUri={photoUri}
-              fit={doc.fit}
-              selected={p.id === preset.id}
-              onPress={() => choose(p)}
-            />
-          ))}
-        </View>
-        {preset.maxKB ? (
-          <Text style={[styles.hint, local.hintTop]}>
-            {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Compress uses the closest limit unless you already set one.
-          </Text>
-        ) : null}
       </View>
       <Card title="Custom size">
         <Chip
@@ -212,40 +229,14 @@ function SizeView() {
 
 function CropView() {
   const { doc, edit, rotateBy } = useEditor();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const featured = FEATURED_CROPS.map((f) => ({ ...f, ratio: CROPS.find((c) => c.id === f.id)?.ratio ?? null }));
-  const featuredIds = new Set(FEATURED_CROPS.map((f) => f.id));
-  const more = CROPS.filter((c) => !featuredIds.has(c.id));
-  const choose = (id: string) => {
-    edit({ crop: id, cropX: 0, cropY: 0 }, 'crop');
-    setMoreOpen(false);
-  };
-  const chosenFromMore = more.some((c) => c.id === doc.crop);
   return (
     <>
       <Card title="Crop photo">
         <View style={styles.row}>
-          {featured.map((c) => (
-            <Chip key={c.id} label={c.label} sublabel={ratioText(c.ratio)} selected={doc.crop === c.id} onPress={() => choose(c.id)} />
+          {CROPS.map((c) => (
+            <Chip key={c.id} label={c.label} selected={doc.crop === c.id} onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')} />
           ))}
-          <Chip label="More" selected={chosenFromMore} onPress={() => setMoreOpen(true)} />
         </View>
-        <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
-          <View style={local.drawerScrim}>
-            <Pressable accessibilityLabel="Close more sizes" style={local.drawerBackdrop} onPress={() => setMoreOpen(false)} />
-            <View style={local.drawer}>
-              <View style={local.drawerHead}>
-                <Text style={local.drawerTitle}>More sizes</Text>
-                <IconButton icon="close" label="Close" tone="ghost" onPress={() => setMoreOpen(false)} />
-              </View>
-              <ScrollView contentContainerStyle={styles.row}>
-                {more.map((c) => (
-                  <Chip key={c.id} label={c.label} selected={doc.crop === c.id} onPress={() => choose(c.id)} />
-                ))}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
         {doc.crop !== 'original' && (
           <>
             <SliderRow
@@ -291,32 +282,9 @@ function CropView() {
   );
 }
 
-/** "16:9" for a ratio, or nothing for Original and Match size, which have no fixed one. */
-function ratioText(ratio: number | null): string | undefined {
-  if (ratio === null) return undefined;
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-  const [w, h] = [Math.round(ratio * 1000), 1000];
-  const d = gcd(w, h);
-  return `${w / d}:${h / d}`;
-}
-
 const local = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  gridTop: { marginTop: Spacing.md },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
   selfStart: { alignSelf: 'flex-start' },
   off: { opacity: 0.45, pointerEvents: 'none' },
-  drawerScrim: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
-  drawerBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  drawer: {
-    width: '70%',
-    maxWidth: 420,
-    backgroundColor: Colors.panel,
-    borderTopLeftRadius: Radius.tile,
-    borderBottomLeftRadius: Radius.tile,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  drawerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  drawerTitle: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
 });

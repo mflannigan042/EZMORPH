@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { HoverPressable } from '@/components/HoverPressable';
 import { Radius } from '@/constants/theme';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, Label } from '@/components/ui';
+import { ColorPicker } from '@/features/color/ColorPicker';
 import { useEditor } from '@/features/editor/EditorContext';
+import { TEXT_COLORS } from '@/features/editor/fonts';
 import { EMOJI, SHAPES, type Layer, newEmoji, newShape } from '@/features/editor/layers';
 
-import { Card, ColorRow, styles, ZoomSlider } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 export function StickersPanel() {
-  const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
   const { layers, slides } = doc;
   const selectedLayer = selected?.kind !== 'text' ? selected : null;
@@ -53,12 +53,6 @@ export function StickersPanel() {
       {selectedLayer ? (
         <Card>
           <Label>Selected sticker</Label>
-          <Chip
-            label={selectedLayer.layerDepth === 'back' ? 'Behind' : 'In front'}
-            sublabel="Tap to switch layer position"
-            selected={false}
-            onPress={() => updateLayer(selectedLayer.id, { layerDepth: selectedLayer.layerDepth === 'back' ? 'front' : 'back' }, 'layer-depth')}
-          />
           <SliderRow
             label="Size"
             value={selectedLayer.size}
@@ -76,12 +70,13 @@ export function StickersPanel() {
             onChange={(rotation) => updateLayer(selectedLayer.id, { rotation }, 'rotation')}
           />
           {selectedLayer.kind === 'shape' ? (
-            <ColorRow
-              label="Color"
+            <ColorPicker
+              label="Sticker color"
               value={selectedLayer.color}
-              onChange={(color) => updateLayer(selectedLayer.id, { color }, `color-${color}`)}
-              expanded={colorPickerOpen}
-              onToggle={() => setColorPickerOpen((open) => !open)}
+              onChange={(color) => updateLayer(selectedLayer.id, { color }, 'sticker-color')}
+              alpha
+              swatches={TEXT_COLORS}
+              style={styles.gapTop}
             />
           ) : null}
           <View style={[styles.row, styles.gapTop]}>

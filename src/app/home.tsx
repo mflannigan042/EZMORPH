@@ -15,6 +15,7 @@ import { ToolTile } from '@/components/home/ToolTile';
 import { UploadCard } from '@/components/home/UploadCard';
 import { Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { readCurrentPhoto } from '@/features/current/currentPhoto';
 import { startDocFor } from '@/features/editor/doc';
 import { isToolId, type ToolId } from '@/features/editor/tools';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
@@ -182,9 +183,16 @@ export default function Home() {
     if (!want) asked.current = null;
   }, [want]);
 
+  // A tool works on the current photo. A new one is imported with the upload card above.
   const go = (t: Tile) => {
-    if ('page' in t.go) router.push(t.go.page);
-    else void start(t.go.tool, t.go.sub);
+    if ('page' in t.go) {
+      router.push(t.go.page);
+      return;
+    }
+    const { tool, sub } = t.go;
+    const current = readCurrentPhoto(owner);
+    if (!current || (tool === 'ai' && !isPaid)) void start(tool, sub);
+    else router.push({ pathname: '/editor', params: { project: current, tool, ...(sub ? { sub } : {}) } });
   };
 
   // Video is left out where this device can't resize it.

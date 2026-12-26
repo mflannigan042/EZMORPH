@@ -9,6 +9,7 @@ import { HoverPressable } from '@/components/HoverPressable';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { Button, Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { clearCurrentPhoto } from '@/features/current/currentPhoto';
 import { recentExports } from '@/features/projects/recents';
 import { deleteProject, listProjects } from '@/features/projects/store';
 import type { ProjectMeta } from '@/features/projects/types';
@@ -54,6 +55,7 @@ export default function Projects() {
     setConfirming(null);
     try {
       await deleteProject(owner, id);
+      clearCurrentPhoto(owner, id);
     } catch {
       setError('That image couldn’t be deleted. Please try again.');
     }
