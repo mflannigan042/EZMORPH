@@ -2,7 +2,7 @@
 
 ## 26 December 2026
 
-- Every editor tool now has a Zoom slider (Compress, Enlarge and AI were the ones missing), and the editor and Collage previews carry a badge (`src/components/ZoomBadge.tsx`; preview only, not exported): "Pinch to zoom" on touch screens until the photo is zoomed, then the percentage. Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.
+- Editor tools have a Zoom slider except Enlarge and AI, which also don't pinch or scroll to zoom (owner's choice), and the editor and Collage previews carry a badge (`src/components/ZoomBadge.tsx`; preview only, not exported): "Pinch to zoom" on touch screens until the photo is zoomed, then the percentage. Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.
 
 ## 23 December 2026
 
