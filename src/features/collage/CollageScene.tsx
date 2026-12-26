@@ -1,6 +1,7 @@
-import { Group, Image, Path, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
+import { Group, Image, Path, Rect as SkRect, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 
 import { Backdrop } from '@/features/background/Backdrop';
+import { shapeOf, shapeRoom } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { fitLayout } from '@/features/editor/fit';
 
@@ -21,6 +22,8 @@ export type CollageState = {
   photoShape: PhotoShapeId;
   /** The background color. */
   background: string;
+  /** White under a shaped background when the format can't be see-through. */
+  matte?: string;
   /** A color when unset. `current` is the cell whose photo a photo background uses. */
   backdrop?: BackdropSettings & { kind: BackgroundKind; current: number };
   cells: CellView[];
@@ -37,7 +40,9 @@ type SceneProps = {
 /** Where each photo cell is now, shared by the preview's touch handling and the drawing. */
 export function collageGeometry(count: number, width: number, height: number, state: CollageState) {
   const k = width / REFERENCE_WIDTH;
-  const rects = cellRects(pickLayout(state.layoutId, count), width, height, state.gap * k, state.margin * k);
+  // A shaped background keeps the cells inside the shape; a picture can still be dragged out.
+  const room = shapeRoom(shapeOf(state.backdrop?.bgShape, state.backdrop?.kind), width, height);
+  const rects = cellRects(pickLayout(state.layoutId, count), room.w, room.h, state.gap * k, state.margin * k).map((r) => ({ ...r, x: r.x + room.x, y: r.y + room.y }));
   return {
     rects: rects.map((r, i) => placeRect(r, state.cells[i], width, height)),
     radius: state.radius * k,
@@ -55,6 +60,7 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
   const behind = images[index] ?? images.find((i) => i !== null) ?? null;
   return (
     <Group>
+      {state.matte ? <SkRect x={0} y={0} width={width} height={height} color={state.matte} /> : null}
       <Backdrop
         {...backdrop}
         kind={kind}

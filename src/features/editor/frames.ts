@@ -4,6 +4,8 @@
  * and every measurement is a fraction of the border width `t`, so the preview and
  * the full-size export look the same. The art is original to EZMorph.
  */
+import { THEMED_FRAMES } from './themedFrames.ts';
+
 export type FrameShape = {
   /** SVG path data. */
   d: string;
@@ -13,6 +15,8 @@ export type FrameShape = {
   /** Dash length and gap, in output pixels. */
   dash?: [number, number];
   alpha?: number;
+  /** A themed border brings its own colors; unset uses the chosen style color. */
+  color?: string;
 };
 
 type Geo = { W: number; H: number; t: number };
@@ -287,6 +291,6 @@ export const FRAME_STYLES: Style[] = [
 
 /** The shapes for a style on a `width` × `height` picture with a border `pad` pixels wide. Nothing for 'none', an unknown id or no border. */
 export function frameShapes(id: string, width: number, height: number, pad: number): FrameShape[] {
-  const style = FRAME_STYLES.find((s) => s.id === id);
+  const style = FRAME_STYLES.find((s) => s.id === id) ?? THEMED_FRAMES.find((s) => s.id === id);
   return style && pad > 0 ? style.shapes({ W: width, H: height, t: pad }) : [];
 }

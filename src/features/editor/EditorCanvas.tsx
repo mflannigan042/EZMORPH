@@ -32,6 +32,7 @@ import {
 import { useMemo, type ReactNode } from 'react';
 
 import { Backdrop } from '@/features/background/Backdrop';
+import { shapeOf, shapeRoom } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
@@ -53,6 +54,8 @@ export type EditState = BackdropSettings & {
   panY: number;
   background: Background;
   color: string;
+  /** White under a shaped background when the format can't be see-through. */
+  matte?: string;
   padding: number; // border width, % of the shorter side (0..25)
   radius: number; // corner radius in px at 1080 wide (0..80)
   shadow: boolean;
@@ -125,6 +128,12 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   };
 }
 
+/** The photo as the edit shows it (turned, flipped, cropped, filtered), for drawing a photo background. */
+export function photoForBackdrop(image: SkImage, state: EditState) {
+  const o = orient(image.width(), image.height(), state);
+  return { image, w: o.w, h: o.h, transform: o.transform, matrix: state.matrix };
+}
+
 type SceneProps = {
   image: SkImage | null;
   width: number;
@@ -155,22 +164,27 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    const { s, sx, sy, dw, dh, dx, dy } = fitLayout({
+    // A shaped background keeps the photo inside the shape, so the shape stays visible.
+    const room = shapeRoom(shapeOf(state.bgShape, state.background), width, height);
+    const fitted = fitLayout({
       ow: o.w,
       oh: o.h,
-      width,
-      height,
+      width: room.w,
+      height: room.h,
       pad,
       fit: state.fit,
       zoom: state.zoom,
       panX: state.panX,
       panY: state.panY,
     });
+    const { s, sx, sy, dw, dh } = fitted;
+    const dx = room.x + fitted.dx;
+    const dy = room.y + fitted.dy;
     // The visible photo box never spills into the border.
-    const bx = Math.max(dx, pad);
-    const by = Math.max(dy, pad);
-    const bw = Math.min(dx + dw, width - pad) - bx;
-    const bh = Math.min(dy + dh, height - pad) - by;
+    const bx = Math.max(dx, room.x + pad);
+    const by = Math.max(dy, room.y + pad);
+    const bw = Math.min(dx + dw, room.x + room.w - pad) - bx;
+    const bh = Math.min(dy + dh, room.y + room.h - pad) - by;
     const r = Math.min((state.radius * short) / 1080, bw / 2, bh / 2);
 
     photo = (
@@ -223,6 +237,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
 
   return (
     <Group>
+      {state.matte ? <Rect x={0} y={0} width={width} height={height} color={state.matte} /> : null}
       <Backdrop
         kind={state.background}
         color={state.color}
@@ -236,6 +251,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         bgBlur={state.bgBlur}
         bgPhoto={state.bgPhoto}
         bgZoom={state.bgZoom}
+        bgShape={state.bgShape}
       />
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
@@ -257,7 +273,7 @@ function FrameArt(props: { style: string; color: string; width: number; height: 
           <Path
             key={i}
             path={path}
-            color={props.color}
+            color={s.color ?? props.color}
             style={s.mode}
             strokeWidth={s.width ?? 0}
             strokeJoin="round"
@@ -623,7 +639,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
-      {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
+      {scene.state.background === 'transparent' || shapeOf(scene.state.bgShape) !== 'full' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>

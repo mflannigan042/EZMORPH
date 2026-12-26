@@ -1,3 +1,4 @@
+import { matteFor } from '../background/spec.ts';
 import { EXPORT_FORMATS, MIN_QUALITY, needsWhiteFill, type ExportFormat } from '../editor/exportFormat.ts';
 import { base64Bytes, formatBytes, formatKB, kbToBytes, searchQuality, searchQualityAsync } from '../sizes/targetSize.ts';
 
@@ -34,8 +35,11 @@ function cachedEncoder(encodeAt: EncodeAt, format: ExportFormat) {
  * A JPG has no transparency, so a transparent background is drawn on white before the picture is encoded
  * (Skia would turn the clear pixels black). PNG and WebP keep it.
  */
-export function flattenForFormat<T extends { background: string; color: string }>(state: T, format: ExportFormat): T {
-  return needsWhiteFill(state.background, format) ? ({ ...state, background: 'color', color: '#FFFFFF' } as T) : state;
+export function flattenForFormat<T extends { background: string; color: string; bgShape?: string }>(state: T, format: ExportFormat): T {
+  if (needsWhiteFill(state.background, format)) return { ...state, background: 'color', color: '#FFFFFF' } as T;
+  // Outside a background shape is see-through too.
+  const shaped = !!state.bgShape && state.bgShape !== 'full';
+  return shaped && needsWhiteFill('transparent', format) ? ({ ...state, matte: matteFor(state.background, state.color) } as T) : state;
 }
 
 /**

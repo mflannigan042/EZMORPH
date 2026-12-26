@@ -1,6 +1,7 @@
-import { Blur, ColorMatrix, Fill, Group, Image, LinearGradient, Rect, rect, vec, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { Blur, ColorMatrix, Fill, Group, Image, LinearGradient, Rect, Skia, rect, vec, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
 
 import { backgroundImage } from './photo';
+import { shapeOf, shapeOutline } from './shape';
 import { blurOf, gradientColors, type BackdropSettings, type BackgroundKind } from './spec';
 
 /** The current photo as the screen sees it: `transform` draws it, scaled by `s`, with its top left at (x, y). */
@@ -23,8 +24,20 @@ const DIM = [0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 1, 0
  * Everything behind the photo: a photo, a color, a gradient, or nothing. A blurred color or gradient is
  * laid thinly over the blurred photo, since a flat color on its own has nothing to blur.
  */
-export function Backdrop({ kind, color, current, width, height, span, ...s }: Props) {
-  if (kind === 'transparent') return null;
+export function Backdrop(props: Props) {
+  if (props.kind === 'transparent') return null;
+  const d = shapeOutline(shapeOf(props.bgShape), props.width, props.height);
+  const clip = d ? Skia.Path.MakeFromSVGString(d) : null;
+  return clip ? (
+    <Group clip={clip}>
+      <Painted {...props} />
+    </Group>
+  ) : (
+    <Painted {...props} />
+  );
+}
+
+function Painted({ kind, color, current, width, height, span, ...s }: Props) {
   const blur = blurOf(kind, s.bgBlur);
   const custom = s.bgPhoto ? backgroundImage(s.bgPhoto) : null;
   const photo: CurrentPhoto | null = custom

@@ -25,8 +25,10 @@ import { Button, Chip } from '@/components/ui';
 import type { SizeGroup, SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
+import { Ambience } from '@/features/background/Ambience';
+import { shapeOf, shapeRoom } from '@/features/background/shape';
 import { CropGrid } from '@/features/editor/CropGrid';
-import { EditorCanvas, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
+import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
 import { START_DOC, cropRatio, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import {
   EditorProvider,
@@ -145,12 +147,13 @@ function Stage({ box }: { box: { w: number; h: number } }) {
 
   // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
   const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
-  const photoFit = cropped
+  const room = shapeRoom(shapeOf(doc.bgShape, doc.background), pw, ph);
+  const fitted = cropped
     ? fitLayout({
         ow: cropped.w,
         oh: cropped.h,
-        width: pw,
-        height: ph,
+        width: room.w,
+        height: room.h,
         pad: Math.round((Math.min(pw / slides, ph) * doc.padding) / 100),
         fit: doc.fit,
         zoom: doc.zoom,
@@ -158,6 +161,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
         panY: doc.panY,
       })
     : null;
+  const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
   const photoDrag = useRef<{ x: number; y: number; panX: number; panY: number; dist: number; zoom: number } | null>(null);
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
   const zoomNow = useRef(doc.zoom);
@@ -1090,6 +1094,11 @@ export default function Editor() {
           onUndo={history.canUndo ? undo : null}
           headerRight={<IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />}
           renderCanvas={renderCanvas}
+          renderAmbience={(box) =>
+            image ? (
+              <Ambience {...state} kind={state.background} current={photoForBackdrop(image, state)} width={box.w} height={box.h} />
+            ) : null
+          }
           specBar={specBar}
           active={tool}
           dock={<ToolDock value={tool} onChange={setTool} />}

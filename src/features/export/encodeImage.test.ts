@@ -106,4 +106,10 @@ test('A transparent background is drawn on white for JPG only', () => {
   assert.equal(flattenForFormat(st, 'webp'), st);
   const solid = { background: 'blur', color: '#123456' };
   assert.equal(flattenForFormat(solid, 'jpg'), solid);
+  const shaped = { ...solid, bgShape: 'heart' };
+  assert.deepEqual(flattenForFormat(shaped, 'jpg'), { ...shaped, matte: '#FFFFFF' });
+  assert.equal(flattenForFormat(shaped, 'png'), shaped);
+  // A light background would vanish into a white surround.
+  const pale = { ...shaped, background: 'color', color: '#FFFFFF' };
+  assert.deepEqual(flattenForFormat(pale, 'jpg'), { ...pale, matte: '#0C1318' });
 });

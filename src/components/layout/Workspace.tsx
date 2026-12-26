@@ -17,6 +17,8 @@ type WorkspaceProps = {
   onUndo?: (() => void) | null;
   undoDisabled?: boolean;
   renderCanvas: (box: { w: number; h: number }) => ReactNode;
+  /** Drawn across the preview pane, behind the canvas. */
+  renderAmbience?: (box: { w: number; h: number }) => ReactNode;
   specBar: ReactNode;
   /** Which side-rail item to highlight on desktop. */
   active: NavId;
@@ -58,7 +60,12 @@ export function Workspace(p: WorkspaceProps) {
   );
   const canvas = (
     <View style={styles.canvas} onLayout={onLayout}>
-      {box.w > 0 && box.h > 0 ? p.renderCanvas(box) : null}
+      {box.w > 0 && box.h > 0 ? (
+        <>
+          {p.renderAmbience?.(box)}
+          {p.renderCanvas(box)}
+        </>
+      ) : null}
     </View>
   );
   // The live region stays in the page even when empty, because a screen reader announces a change inside

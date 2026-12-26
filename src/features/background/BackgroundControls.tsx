@@ -7,6 +7,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { ColorPicker } from '@/features/color/ColorPicker';
 
 import { pickBackground } from './photo';
+import { BG_SHAPES, shapeOf } from './shape';
 import { BG_ZOOM_MAX, GRADIENT_DEFAULTS, blurOf, type BackdropSettings, type BackgroundKind } from './spec';
 
 export type BackgroundValue = BackdropSettings & { kind: BackgroundKind; color: string };
@@ -53,6 +54,19 @@ export function BackgroundControls({
         </View>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {kind !== 'transparent' ? (
+        <>
+          <Text style={styles.label}>Background shape</Text>
+          <View style={styles.row}>
+            {BG_SHAPES.map((s) => (
+              <Chip key={s.id} label={s.label} selected={shapeOf(value.bgShape) === s.id} onPress={() => onChange({ bgShape: s.id }, 'bg-shape')} />
+            ))}
+          </View>
+          {shapeOf(value.bgShape) !== 'full' ? (
+            <Text style={styles.hint}>Outside the shape is see-through in PNG and WebP. A JPG fills it white, or dark if your background color is very light.</Text>
+          ) : null}
+        </>
+      ) : null}
       {kind === 'color' ? (
         <ColorPicker label="Background color" value={value.color} onChange={(color) => onChange({ color }, 'bg-color')} swatches={swatches} />
       ) : null}
@@ -101,4 +115,6 @@ const styles = StyleSheet.create({
   box: { gap: Spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   error: { color: Colors.danger, fontSize: 12 },
+  label: { color: Colors.muted, fontSize: 12, fontWeight: '600' },
+  hint: { color: Colors.muted, fontSize: 12 },
 });
