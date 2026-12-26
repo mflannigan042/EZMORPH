@@ -10,7 +10,7 @@ import type { AiOp } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { useEditor } from '@/features/editor/EditorContext';
 
-import { Card, styles, ZoomSlider } from './shared';
+import { styles } from './shared';
 
 const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: string; placeholder: string } }[] = [
   {

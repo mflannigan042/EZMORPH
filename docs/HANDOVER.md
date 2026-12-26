@@ -1,5 +1,9 @@
 # Handover
 
+## 26 December 2026
+
+- Editor tools have a Zoom slider except Enlarge and AI, which also don't pinch or scroll to zoom (owner's choice), and the editor and Collage previews carry a badge (`src/components/ZoomBadge.tsx`; preview only, not exported): "Pinch to zoom" on touch screens until the photo is zoomed, then the percentage. Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.
+
 ## 23 December 2026
 
 - Added Android App Links for Firebase web email sign-in. Web links now use `ezmorph.app` as their Hosting link domain and target `com.ezmorph.app`; the Expo Android intent filter claims `/__/auth/links`. The native app handles cold and warm links, asks for the email if needed, and completes sign-in with React Native Firebase. The deployed root-domain `assetlinks.json` currently advertises the app package and signing fingerprint. **Not verified on an Android device:** Firebase's passwordless Email link provider must be enabled, and a new development/production build is required before App Links can open the app.

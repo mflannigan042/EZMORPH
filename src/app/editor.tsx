@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
+import { ZoomBadge } from '@/components/ZoomBadge';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SpecBar } from '@/components/SpecBar';
@@ -155,16 +156,18 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   useEffect(() => {
     zoomNow.current = doc.zoom;
   }, [doc.zoom]);
+  // Enlarge and AI work on the whole photo, so they don't zoom.
+  const zoomable = tool !== 'upscale' && tool !== 'ai';
   useEffect(() => {
     const el = overlayRef.current as unknown as HTMLElement | null;
-    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    if (!zoomable || Platform.OS !== 'web' || !el?.addEventListener) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       edit({ zoom: pinchZoom(zoomNow.current, 1, Math.exp(-e.deltaY / 400)) }, 'zoom');
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [edit]);
+  }, [edit, zoomable]);
 
   return (
     <View style={styles.stage}>
@@ -174,11 +177,12 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
         {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
+        {image && zoomable ? <ZoomBadge zoom={doc.zoom} /> : null}
         {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
         <View
           ref={overlayRef}
           style={StyleSheet.absoluteFill}
-          accessibilityHint="Drag to move the photo. Pinch or scroll to zoom."
+          accessibilityHint={zoomable ? 'Drag to move the photo. Pinch or scroll to zoom.' : 'Drag to move the photo.'}
           onStartShouldSetResponder={(e) => {
             const { locationX: x, locationY: y } = e.nativeEvent;
             const i = hitTest(boxes, x, y, 8);
@@ -201,7 +205,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
               if (touches.length >= 2) {
                 const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
                 if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
-                else edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
+                else if (zoomable) edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
               } else if (p.dist) {
                 // One finger lifted after a pinch: carry on panning from where it is now.
                 Object.assign(p, { dist: 0, x, y, panX: doc.panX, panY: doc.panY });
