@@ -10,7 +10,7 @@ import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, scaleOf } from '@/features/ai/upscale';
 import { useEditor } from '@/features/editor/EditorContext';
 
-import { styles } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 /** Enlarges the photo 2x to 4x with the AI upscaler; a finished result opens as the photo and can be compared with the one before. */
 export function UpscalePanel() {
@@ -63,6 +63,9 @@ export function UpscalePanel() {
         limited time to check for misuse. This uses one AI edit, and a failed one isn’t counted.
       </Text>
       <ReportAiResult op="upscale" />
+      <Card title="Move and zoom">
+        <ZoomSlider />
+      </Card>
     </>
   );
 }

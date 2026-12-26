@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
+import { ZoomBadge } from '@/components/ZoomBadge';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SpecBar } from '@/components/SpecBar';
@@ -174,6 +175,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
         {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
+        {image ? <ZoomBadge zoom={doc.zoom} /> : null}
         {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
         <View
           ref={overlayRef}

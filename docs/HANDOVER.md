@@ -1,5 +1,9 @@
 # Handover
 
+## 26 December 2026
+
+- Every editor tool now has a Zoom slider (Compress, Enlarge and AI were the ones missing), and the editor and Collage previews show the current zoom percentage (`src/components/ZoomBadge.tsx`; preview only, not exported; in Collage, on the selected photo). Typecheck, lint and app tests pass. **Not viewed** in a browser or on a phone.
+
 ## 23 December 2026
 
 - Added Android App Links for Firebase web email sign-in. Web links now use `ezmorph.app` as their Hosting link domain and target `com.ezmorph.app`; the Expo Android intent filter claims `/__/auth/links`. The native app handles cold and warm links, asks for the email if needed, and completes sign-in with React Native Firebase. The deployed root-domain `assetlinks.json` currently advertises the app package and signing fingerprint. **Not verified on an Android device:** Firebase's passwordless Email link provider must be enabled, and a new development/production build is required before App Links can open the app.

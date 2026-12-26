@@ -13,6 +13,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
 import { SpecBar } from '@/components/SpecBar';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
+import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
@@ -217,6 +218,7 @@ function CollagePreview({
           onResponderRelease={() => (drag.current = null)}
           onResponderTerminate={() => (drag.current = null)}
         />
+        {sel && slots[selected].image ? <ZoomBadge zoom={slots[selected].zoom} left={sel.x + Spacing.xs} top={sel.y + Spacing.xs} /> : null}
         {slots.map((s, i) =>
           s.image ? null : (
             <HoverPressable

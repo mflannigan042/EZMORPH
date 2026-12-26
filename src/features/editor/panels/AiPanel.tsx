@@ -91,6 +91,9 @@ export function AiPanel() {
         time to check for misuse. A failed edit isn’t counted.
       </Text>
       <ReportAiResult op={aiOp} />
+      <Card title="Move and zoom">
+        <ZoomSlider />
+      </Card>
     </>
   );
 }

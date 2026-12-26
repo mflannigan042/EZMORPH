@@ -10,7 +10,7 @@ import { useEditor } from '@/features/editor/EditorContext';
 import { EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY } from '@/features/editor/exportFormat';
 import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, formatBytes, formatKB, parseCustomKB } from '@/features/sizes/targetSize';
 
-import { Card, styles } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 function Row({ label, value, tone }: { label: string; value: string; tone?: 'result' }) {
   return (
@@ -138,6 +138,9 @@ export function CompressPanel() {
         value={compare}
         onChange={setCompare}
       />
+      <Card title="Move and zoom">
+        <ZoomSlider />
+      </Card>
     </>
   );
 }
