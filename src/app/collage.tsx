@@ -16,7 +16,10 @@ import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
-import { ColorPicker } from '@/features/color/ColorPicker';
+import { BackgroundControls } from '@/features/background/BackgroundControls';
+import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
+import { Checkerboard } from '@/features/editor/EditorCanvas';
+import { needsWhiteFill } from '@/features/editor/exportFormat';
 import { selectionGlow } from '@/components/gradient';
 import {
   CollageScene,
@@ -168,6 +171,7 @@ function CollagePreview({
     <View style={styles.stage}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
+          {state.backdrop?.kind === 'transparent' ? <Checkerboard width={pw} height={ph} /> : null}
           <CollageScene images={images} width={pw} height={ph} state={state} />
           {selectedPath ? (
             <>
@@ -276,6 +280,11 @@ const THUMB = 56;
 // Cell numbers carry on across visits, because the cells do.
 const ids = { next: 0 };
 
+const opaqueFor = (state: CollageState, format: ExportFormat): CollageState =>
+  state.backdrop && needsWhiteFill(state.backdrop.kind, format)
+    ? { ...state, background: '#FFFFFF', backdrop: { ...state.backdrop, kind: 'color', bgBlur: 0 } }
+    : state;
+
 export default function Collage() {
   const router = useRouter();
   const [slots, setSlots] = useKept<Slot[]>('collage.slots', []);
@@ -286,6 +295,7 @@ export default function Collage() {
   const [radius, setRadius] = useKept('collage.radius', 16);
   const [photoShape, setPhotoShape] = useKept<PhotoShapeId>('collage.photoShape', 'rectangle');
   const [background, setBackground] = useKept<string>('collage.background', BACKGROUNDS[0]);
+  const [backdrop, setBackdrop] = useKept<BackdropSettings & { kind: BackgroundKind }>('collage.backdrop', { kind: 'color' });
   const [shapeId, setShapeId] = useKept<string>('collage.shape', SHAPES[0].id);
   const [moreSizes, setMoreSizes] = useState(false);
   const [format, setFormat] = useKept<ExportFormat>('collage.format', 'jpg');
@@ -324,6 +334,7 @@ export default function Collage() {
     radius,
     photoShape,
     background,
+    backdrop: { ...backdrop, current: Math.max(0, slots.findIndex((s) => s.id === zoomSlot?.id)) },
     cells: slots.map(({ zoom, panX, panY }) => ({ zoom, panX, panY })),
   };
 
@@ -447,7 +458,8 @@ export default function Collage() {
     try {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
       const fmt = EXPORT_FORMATS[format];
-      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state });
+      // A JPG can't be see-through, so a transparent background is white there.
+      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state: opaqueFor(state, format) });
       const { base64, info } = encodeImage(skiaEncoder(full), { format, quality, maxKB: null });
       const result = await saveAndShare(base64, `EZMorph-collage-${stamp}.${fmt.ext}`, format);
       setStatus(`${result.message} ${fmt.label}, ${describeExport(info)}`);
@@ -469,7 +481,7 @@ export default function Collage() {
     setStatus(null);
     let full: SkImage | null = null;
     try {
-      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state });
+      full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state: opaqueFor(state, 'jpg') });
       const { base64 } = encodeImage(skiaEncoder(full), { format: 'jpg', quality: 95, maxKB: null });
       setPendingPhoto(await aiResultUri(base64, 'image/jpeg'));
       router.dismissTo('/editor');
@@ -567,7 +579,15 @@ export default function Collage() {
       </ChipRow>
       <Text style={styles.hint}>Photos are clipped to this shape. Geometric shapes stay centered; oval and rectangle fill each cell.</Text>
 
-      <ColorPicker label="Background color" value={background} onChange={setBackground} swatches={BACKGROUNDS} style={styles.section} />
+      <Label style={styles.section}>Background</Label>
+      <BackgroundControls
+        value={{ ...backdrop, color: background }}
+        swatches={BACKGROUNDS}
+        onChange={({ color, ...patch }) => {
+          if (color) setBackground(color);
+          if (Object.keys(patch).length) setBackdrop((cur) => ({ ...cur, ...patch }));
+        }}
+      />
 
       <Label style={styles.section}>Canvas size</Label>
       <ChipRow>

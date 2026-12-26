@@ -1,15 +1,12 @@
 import {
-  Blur,
   BlurMask,
   Canvas,
   ColorMatrix,
   DashPathEffect,
-  Fill,
   FilterMode,
   Group,
   Image,
   ImageShader,
-  LinearGradient,
   MipmapMode,
   PaintStyle,
   Paragraph,
@@ -34,21 +31,22 @@ import {
 } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
 
-import { BRAND_GRADIENT } from '@/constants/presets';
+import { Backdrop } from '@/features/background/Backdrop';
+import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
 import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
-import { concat, type Adjustments } from '@/features/editor/looks';
+import { type Adjustments } from '@/features/editor/looks';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
-export type Background = 'blur' | 'color' | 'gradient' | 'transparent';
+export type Background = BackgroundKind;
 export type FitMode = FitKind;
 export type Rotation = 0 | 90 | 180 | 270;
 
-export type EditState = {
+export type EditState = BackdropSettings & {
   fit: FitMode;
   zoom: number; // 0.5..2
   panX: number; // -1..1: where the photo sits across its overflow (0 = centred), see fit.ts
@@ -127,9 +125,6 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   };
 }
 
-// Darken the blurred background slightly so the photo stands out.
-const DIM = [0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 0.82, 0, 0, 0, 0, 0, 1, 0];
-
 type SceneProps = {
   image: SkImage | null;
   width: number;
@@ -155,7 +150,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
 
   const pad = Math.round((short * state.padding) / 100);
   let photo = null;
-  let backdrop = null;
+  let current = null;
   if (image) {
     const iw = image.width();
     const ih = image.height();
@@ -222,44 +217,32 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       </Group>
     );
 
-    if (state.background === 'blur') {
-      // The same oriented crop, scaled to cover the whole frame, then blurred.
-      const bs = Math.max(width / o.w, height / o.h);
-      backdrop = (
-        <Group clip={rect(0, 0, width, height)}>
-          <Group transform={o.transform((width - o.w * bs) / 2, (height - o.h * bs) / 2, bs)}>
-            <Image image={image} x={0} y={0} width={iw} height={ih} fit="fill">
-              <Blur blur={Math.max(slideW, height) / 30 / bs} />
-              <ColorMatrix matrix={concat(DIM, state.matrix)} />
-            </Image>
-          </Group>
-        </Group>
-      );
-    }
+    // The same oriented crop, for a photo background.
+    current = { image, w: o.w, h: o.h, transform: o.transform, matrix: state.matrix };
   }
 
   return (
     <Group>
-      {backdrop ?? <FlatBackground state={state} width={width} height={height} />}
+      <Backdrop
+        kind={state.background}
+        color={state.color}
+        current={current}
+        width={width}
+        height={height}
+        span={Math.max(slideW, height)}
+        gradientFrom={state.gradientFrom}
+        gradientTo={state.gradientTo}
+        gradientIntensity={state.gradientIntensity}
+        bgBlur={state.bgBlur}
+        bgPhoto={state.bgPhoto}
+        bgZoom={state.bgZoom}
+      />
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
     </Group>
   );
-}
-
-/** Colour, gradient or nothing (transparent) behind the photo, for every background except blur. */
-function FlatBackground({ state, width, height }: { state: EditState; width: number; height: number }) {
-  if (state.background === 'transparent') return null;
-  if (state.background === 'gradient') {
-    return (
-      <Rect x={0} y={0} width={width} height={height}>
-        <LinearGradient start={vec(0, 0)} end={vec(width, height)} colors={[...BRAND_GRADIENT]} />
-      </Rect>
-    );
-  }
-  return <Fill color={state.color} />;
 }
 
 /** The chosen border style, drawn over the border band (see frames.ts). */
@@ -616,7 +599,7 @@ export function SlideScene({ index, ...props }: SceneProps & { index: number }) 
 }
 
 /** Grey squares on white, so a transparent background is visible in the preview. Never part of an export. */
-function Checkerboard({ width, height }: { width: number; height: number }) {
+export function Checkerboard({ width, height }: { width: number; height: number }) {
   const dark = useMemo(() => {
     const cell = 10;
     let d = '';

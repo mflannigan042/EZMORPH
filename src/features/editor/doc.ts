@@ -1,5 +1,6 @@
 import { BORDER_COLORS, SIZE_PRESETS } from '../../constants/presets.ts';
 import { DEFAULT_DPI, type SizeUnit } from '../sizes/customSize.ts';
+import type { BackdropSettings } from '../background/spec.ts';
 import type { Background, EditState, FitMode, Rotation } from './EditorCanvas.tsx';
 import { layersFromSaved, type Layer } from './layers.ts';
 import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
@@ -37,7 +38,7 @@ export function cropRatio(id: string, outputRatio: number | null = null): number
 export const cropChoices = (presetId: string) => (presetId === 'original' ? CROPS.filter((c) => c.id !== 'output') : CROPS);
 
 /** Everything the user can change, kept together so undo and redo cover all of it. */
-export type Doc = {
+export type Doc = BackdropSettings & {
   /** A preset id, 'custom', or 'original' (the photo's own pixels after rotation and crop). */
   presetId: string;
   customW: number;
@@ -128,6 +129,12 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     panX: doc.panX,
     panY: doc.panY,
     background: doc.background,
+    gradientFrom: doc.gradientFrom,
+    gradientTo: doc.gradientTo,
+    gradientIntensity: doc.gradientIntensity,
+    bgBlur: doc.bgBlur,
+    bgPhoto: doc.bgPhoto,
+    bgZoom: doc.bgZoom,
     color: doc.color,
     padding: doc.padding,
     radius: doc.radius,

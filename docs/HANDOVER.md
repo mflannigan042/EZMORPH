@@ -1,5 +1,10 @@
 # Handover
 
+## 26 December 2026 (backgrounds)
+
+- Editor Border panel and Collage share one set of background options (`src/features/background/`): Photo (the current picture by default, or an imported one), Color, Gradient (two chosen colors with an intensity slider) and Transparent, plus Background blur (not for Transparent) and Background zoom (100 to 300%). An imported background is stored in the project as a JPEG of at most 1600 px. In Collage, Transparent exports as white for JPG.
+- Typecheck, lint and 420 tests pass. Checked in the web app at desktop width with the Auth emulator: gradient in the editor; current photo, imported photo, blur and zoom in Collage. **Not checked:** photo import in the editor, export to a file, a saved project reopened with an imported background, 375 px, Android or iPhone.
+
 ## 26 December 2026 (icons, labels, zoom)
 
 - EZMorph now draws its own icons (`src/components/iconArt.ts`, SVG shown with expo-image) in place of Ionicons, including a clear-text icon for the text fields. Back, Undo and Redo above the preview have labels.
