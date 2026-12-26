@@ -6,7 +6,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { newText, type TextLayer } from '@/features/editor/layers';
 
-import { Card, TextControls, styles } from './shared';
+import { Card, TextControls, styles, ZoomSlider } from './shared';
 
 export function TextPanel() {
   const { doc, selected, selectedId, setSelectedId, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
@@ -26,6 +26,9 @@ export function TextPanel() {
             />
           ))}
         <Chip label="+ Add text" selected={false} action onPress={() => addLayer(newText(slides, layers.length))} />
+      </View>
+      <View style={styles.gapTop}>
+        <ZoomSlider />
       </View>
       {selectedLayer ? (
         <>

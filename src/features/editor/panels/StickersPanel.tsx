@@ -8,7 +8,7 @@ import { Chip, Label } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
 import { EMOJI, SHAPES, type Layer, newEmoji, newShape } from '@/features/editor/layers';
 
-import { Card, ColorRow, styles } from './shared';
+import { Card, ColorRow, styles, ZoomSlider } from './shared';
 
 export function StickersPanel() {
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
@@ -46,6 +46,9 @@ export function StickersPanel() {
             </HoverPressable>
           ))}
         </View>
+      </Card>
+      <Card title="Move and zoom">
+        <ZoomSlider />
       </Card>
       {selectedLayer ? (
         <Card>

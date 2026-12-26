@@ -5,17 +5,25 @@ import { Chip, ChipRow } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS } from '@/features/editor/looks';
 
-import { Card, styles } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 export function FilterPanel() {
-  const { doc, edit, setAdj } = useEditor();
+  const { doc, edit, setAdj, setHoverLookId } = useEditor();
   const adj = doc.adj;
   return (
     <>
       <Card title="Looks">
-        <ChipRow>
+        <ZoomSlider />
+        <ChipRow style={styles.gapTop}>
           {LOOKS.map((l) => (
-            <Chip key={l.id} label={l.name} selected={doc.look === l.id} onPress={() => edit({ look: l.id }, 'look')} />
+            <Chip
+              key={l.id}
+              label={l.name}
+              selected={doc.look === l.id}
+              onPress={() => edit({ look: l.id }, 'look')}
+              onPressIn={() => setHoverLookId(l.id)}
+              onPressOut={() => setHoverLookId(null)}
+            />
           ))}
         </ChipRow>
       </Card>

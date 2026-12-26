@@ -6,12 +6,15 @@ import { BORDER_COLORS } from '@/constants/presets';
 import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
 
-import { Card, Swatch, styles } from './shared';
+import { Card, Swatch, styles, ZoomSlider } from './shared';
 
 export function BorderPanel() {
   const { doc, edit } = useEditor();
   return (
     <>
+      <Card title="Move and zoom">
+        <ZoomSlider />
+      </Card>
       <Card title="Background">
         <View style={styles.row}>
           <Chip label="Blur" selected={doc.background === 'blur'} onPress={() => edit({ background: 'blur' }, 'bg')} />

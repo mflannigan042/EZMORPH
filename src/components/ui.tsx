@@ -110,6 +110,8 @@ export function Chip({
   label,
   selected,
   onPress,
+  onPressIn,
+  onPressOut,
   sublabel,
   style,
   action = false,
@@ -117,6 +119,8 @@ export function Chip({
   label: string;
   selected: boolean;
   onPress: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   sublabel?: string;
   style?: StyleProp<ViewStyle>;
   action?: boolean;
@@ -127,6 +131,8 @@ export function Chip({
       hoverGlowRadius={!selected ? Radius.pill : undefined}
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       style={[styles.chip, selected && styles.chipSelected, style]}>
       {({ pressed }) => (
         <>

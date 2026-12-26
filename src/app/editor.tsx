@@ -48,6 +48,7 @@ import { useHistory } from '@/features/editor/useHistory';
 import { isToolId, type ToolId } from '@/features/editor/tools';
 import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
+import { FilterCarousel } from '@/features/editor/panels/FilterCarousel';
 import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
@@ -328,6 +329,7 @@ export default function Editor() {
   const [aiBusy, setAiBusy] = useState(false);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
+  const [hoverLookId, setHoverLookId] = useState<string | null>(null);
   // The photo as it was before an enlargement, and the photo the enlargement produced, for the before/after view.
   const [upscaleRun, setUpscaleRun] = useState<{
     beforeSource: string | number;
@@ -838,6 +840,8 @@ export default function Editor() {
     runAi,
     runUpscale,
     upscaleDone,
+    hoverLookId,
+    setHoverLookId,
   };
 
   const goBack = () => {
@@ -976,7 +980,14 @@ export default function Editor() {
         />
       );
     }
-    return <Stage box={box} />;
+    return (
+      <View style={{ flex: 1, width: '100%' }}>
+        <View style={{ flex: 1 }}>
+          <Stage box={{ w: box.w, h: tool === 'filter' ? box.h * 0.8 : box.h }} />
+        </View>
+        {tool === 'filter' && <FilterCarousel />}
+      </View>
+    );
   };
 
   return (

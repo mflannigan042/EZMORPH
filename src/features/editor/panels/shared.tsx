@@ -13,8 +13,23 @@ import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
 import type { TextLayer, TextShape } from '@/features/editor/layers';
 import { colorFromHsva, colorToHsva } from '@/features/editor/colorMath';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
+import { useEditor } from '@/features/editor/EditorContext';
 
 import { ColorPicker } from './ColorPicker';
+
+export function ZoomSlider() {
+  const { doc, edit } = useEditor();
+  return (
+    <SliderRow
+      label="Zoom"
+      value={doc.zoom * 100}
+      min={50}
+      max={200}
+      unit="%"
+      onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
+    />
+  );
+}
 
 const TEXT_SHAPES: { id: TextShape; label: string }[] = [
   { id: 'none', label: 'None' },
