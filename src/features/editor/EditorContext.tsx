@@ -116,6 +116,11 @@ export type EditorApi = {
   runUpscale: () => Promise<void>;
   /** Set once an enlargement has finished and its result is open; null otherwise. */
   upscaleDone: UpscaleDone | null;
+
+  // Previews
+  /** The look id currently hovered in the Filter tab, to show it on the main image without committing. */
+  hoverLookId: string | null;
+  setHoverLookId: (id: string | null) => void;
 };
 
 const EditorContext = createContext<EditorApi | null>(null);

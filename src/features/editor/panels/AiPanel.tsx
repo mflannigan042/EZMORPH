@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { pressedProps } from '@/components/a11y';
+import { IconButton } from '@/components/IconButton';
 import { Button, Label } from '@/components/ui';
 import { selectionGlow } from '@/components/gradient';
 import { HoverPressable } from '@/components/HoverPressable';
@@ -9,7 +10,7 @@ import type { AiOp } from '@/features/ai';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { useEditor } from '@/features/editor/EditorContext';
 
-import { styles } from './shared';
+import { Card, styles, ZoomSlider } from './shared';
 
 const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: string; placeholder: string } }[] = [
   {
@@ -45,7 +46,10 @@ export function AiPanel() {
               accessibilityRole="button"
               hoverGlowRadius={!on ? Radius.tile : undefined}
               {...pressedProps(on)}
-              onPress={() => setAiOp(t.id)}
+              onPress={() => {
+                setAiOp(t.id);
+                setAiText('');
+              }}
               style={[local.tile, on && local.tileOn]}>
               <Text style={local.tileTitle}>{t.label}</Text>
               <Text style={local.tileBlurb}>{t.blurb}</Text>
@@ -57,15 +61,22 @@ export function AiPanel() {
       {active?.field && (
         <View>
           <Label>{active.field.label}</Label>
-          <TextInput
-            value={aiText}
-            onChangeText={setAiText}
-            placeholder={active.field.placeholder}
-            placeholderTextColor={Colors.muted}
-            maxLength={200}
-            style={styles.input}
-            accessibilityLabel={active.field.label}
-          />
+          <View style={{ justifyContent: 'center' }}>
+            <TextInput
+              value={aiText}
+              onChangeText={setAiText}
+              placeholder={active.field.placeholder}
+              placeholderTextColor={Colors.muted}
+              maxLength={200}
+              style={styles.input}
+              accessibilityLabel={active.field.label}
+            />
+            {aiText.length > 0 && (
+              <View style={{ position: 'absolute', right: 4 }}>
+                <IconButton icon="close" label="Clear text" tone="ghost" onPress={() => setAiText('')} />
+              </View>
+            )}
+          </View>
         </View>
       )}
       <Button

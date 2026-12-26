@@ -10,7 +10,7 @@ const GLYPHS = {
   images: 'images-outline',
   resize: 'resize-outline',
   crop: 'crop-outline',
-  compress: 'contract-outline',
+  compress: 'file-tray-full-outline',
   upscale: 'expand-outline',
   sparkles: 'sparkles-outline',
   border: 'square-outline',
@@ -28,7 +28,7 @@ const GLYPHS = {
   download: 'download-outline',
   copy: 'copy-outline',
   camera: 'camera-outline',
-  upload: 'cloud-upload-outline',
+  upload: 'images-outline',
   check: 'checkmark',
   trash: 'trash-outline',
 } as const satisfies Record<string, Glyph>;

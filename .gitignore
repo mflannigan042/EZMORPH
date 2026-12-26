@@ -51,3 +51,5 @@ firebase-debug.log
 firestore-debug.log
 functions/.env.local
 functions/.secret.local
+
+/app-debug.apk

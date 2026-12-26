@@ -1,9 +1,19 @@
 import { Canvas, Circle, RadialGradient, SweepGradient, vec } from '@shopify/react-native-skia';
-import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type NativeSyntheticEvent } from 'react-native';
+import * as React from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type GestureResponderEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { SliderRow } from '@/components/SliderRow';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import { colorFromHsva, colorHex, colorToHsva, type Hsva } from '@/features/editor/colorMath';
+import { colorFromHsva, colorHex, colorToHsva, parseColor, type Hsva } from '@/features/editor/colorMath';
 
 const WHEEL_SIZE = 216;
 const WHEEL_RADIUS = WHEEL_SIZE / 2 - 12;
@@ -13,13 +23,17 @@ const HUE_POSITIONS = HUE_STOPS.map((hue) => hue / 360);
 
 export function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
   const hsva = colorToHsva(value);
+  const [hexDraft, setHexDraft] = React.useState<string | null>(null);
   const center = WHEEL_SIZE / 2;
   const markerRadius = hsva.value * WHEEL_RADIUS;
   const angle = (hsva.hue * Math.PI) / 180;
   const markerX = center + Math.cos(angle) * markerRadius;
   const markerY = center + Math.sin(angle) * markerRadius;
 
-  const setColor = (patch: Partial<Hsva>) => onChange(colorFromHsva({ ...hsva, ...patch }));
+  const setColor = (patch: Partial<Hsva>) => {
+    onChange(colorFromHsva({ ...hsva, ...patch }));
+    setHexDraft(null);
+  };
   const setFromTouch = (event: GestureResponderEvent) => {
     const dx = event.nativeEvent.locationX - center;
     const dy = event.nativeEvent.locationY - center;
@@ -46,7 +60,23 @@ export function ColorPicker({ label, value, onChange }: { label: string; value: 
       <Text style={styles.hint}>Hue around the wheel; brightness from center to edge.</Text>
       <View style={styles.previewRow}>
         <View style={[styles.preview, { backgroundColor: value }]} />
-        <Text style={styles.previewText}>{`${colorHex(value)} · ${Math.round(hsva.alpha * 100)}% opacity`}</Text>
+        <View style={{ flex: 1 }}>
+          <TextInput
+            style={styles.hexInput}
+            value={hexDraft ?? colorHex(value)}
+            onChangeText={setHexDraft}
+            onEndEditing={(e) => {
+              try {
+                const hex = e.nativeEvent.text.startsWith('#') ? e.nativeEvent.text : `#${e.nativeEvent.text}`;
+                parseColor(hex);
+                onChange(hex);
+              } catch {
+                setHexDraft(null);
+              }
+            }}
+          />
+        </View>
+        <Text style={styles.previewText}>{`${Math.round(hsva.alpha * 100)}% opacity`}</Text>
       </View>
       <Pressable
         accessible
@@ -116,6 +146,15 @@ const styles = StyleSheet.create({
   hint: { color: Colors.muted, fontSize: 12, lineHeight: 18 },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   preview: { width: 44, height: 44, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.edge },
+  hexInput: {
+    paddingHorizontal: Spacing.sm,
+    color: Colors.cream,
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: Colors.control,
+    borderRadius: Radius.md,
+    height: 44,
+  },
   previewText: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
   wheel: { alignSelf: 'center', width: WHEEL_SIZE, height: WHEEL_SIZE, borderRadius: WHEEL_SIZE / 2, overflow: 'hidden' },
   canvas: { width: WHEEL_SIZE, height: WHEEL_SIZE },

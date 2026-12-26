@@ -25,6 +25,19 @@ export const CROPS: { id: string; label: string; ratio: number | null }[] = [
 ];
 
 /**
+ * The crop ratios shown up front, named after the platform that uses them. Several platforms share one
+ * ratio, so these point at existing crop ids rather than adding new ones. Everything else is behind "More".
+ */
+export const FEATURED_CROPS: { id: string; label: string }[] = [
+  { id: '1:1', label: 'Instagram' },
+  { id: '4:5', label: 'Threads' },
+  { id: '1.91:1', label: 'Facebook' },
+  { id: '16:9', label: 'YouTube' },
+  { id: '9:16', label: 'TikTok' },
+  { id: '2:3', label: 'Pinterest' },
+];
+
+/**
  * The crop ratio for a crop id. "Match size" crops to the shape of the output (`outputRatio`, width over
  * height across every slide); with no output shape to match (Original size) it crops nothing.
  */
@@ -147,6 +160,7 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     cropX: doc.cropX,
     cropY: doc.cropY,
     slides: doc.slides,
+    adj: doc.adj,
   };
 }
 
