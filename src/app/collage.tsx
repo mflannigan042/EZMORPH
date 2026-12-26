@@ -33,6 +33,7 @@ import { MAX_PHOTOS, MIN_PHOTOS, cellAt, layoutName, layoutsFor, pickLayout, typ
 import { PHOTO_SHAPES, photoShapeBounds, photoShapePath, type PhotoShapeId } from '@/features/collage/photoShapes';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { useKept } from '@/features/current/useKept';
+import { useKeptHistory } from '@/features/current/useKeptHistory';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
@@ -280,6 +281,36 @@ const THUMB = 56;
 // Cell numbers carry on across visits, because the cells do.
 const ids = { next: 0 };
 
+type CollageEdits = {
+  slots: Slot[];
+  layoutId: string | null;
+  gap: number;
+  margin: number;
+  radius: number;
+  photoShape: PhotoShapeId;
+  background: string;
+  backdrop: BackdropSettings & { kind: BackgroundKind };
+  shapeId: string;
+  format: ExportFormat;
+  quality: number;
+};
+
+const START_EDITS: CollageEdits = {
+  slots: [],
+  layoutId: null,
+  gap: 12,
+  margin: 12,
+  radius: 16,
+  photoShape: 'rectangle',
+  background: BACKGROUNDS[0],
+  backdrop: { kind: 'color' },
+  shapeId: SHAPES[0].id,
+  format: 'jpg',
+  quality: DEFAULT_QUALITY,
+};
+
+const heldBy = (d: CollageEdits) => d.slots.flatMap((s) => (s.image ? [s.uri, s.image] : [s.uri]));
+
 const opaqueFor = (state: CollageState, format: ExportFormat): CollageState =>
   state.backdrop && needsWhiteFill(state.backdrop.kind, format)
     ? { ...state, background: '#FFFFFF', backdrop: { ...state.backdrop, kind: 'color', bgBlur: 0 } }
@@ -287,25 +318,30 @@ const opaqueFor = (state: CollageState, format: ExportFormat): CollageState =>
 
 export default function Collage() {
   const router = useRouter();
-  const [slots, setSlots] = useKept<Slot[]>('collage.slots', []);
-  const [layoutId, setLayoutId] = useKept<string | null>('collage.layout', null);
   const [selectedId, setSelectedId] = useKept<string | null>('collage.selected', null);
-  const [gap, setGap] = useKept('collage.gap', 12);
-  const [margin, setMargin] = useKept('collage.margin', 12);
-  const [radius, setRadius] = useKept('collage.radius', 16);
-  const [photoShape, setPhotoShape] = useKept<PhotoShapeId>('collage.photoShape', 'rectangle');
-  const [background, setBackground] = useKept<string>('collage.background', BACKGROUNDS[0]);
-  const [backdrop, setBackdrop] = useKept<BackdropSettings & { kind: BackgroundKind }>('collage.backdrop', { kind: 'color' });
-  const [shapeId, setShapeId] = useKept<string>('collage.shape', SHAPES[0].id);
   const [moreSizes, setMoreSizes] = useState(false);
-  const [format, setFormat] = useKept<ExportFormat>('collage.format', 'jpg');
-  const [quality, setQuality] = useKept<number>('collage.quality', DEFAULT_QUALITY);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const alive = useRef(true);
   const exportingRef = useRef(false);
   const slotsRef = useRef<Slot[]>([]);
+  // Everything Undo covers. A photo is let go of only when no step can bring it back.
+  const history = useKeptHistory<CollageEdits, string | SkImage>('collage.history', START_EDITS, heldBy, (held) =>
+    typeof held === 'string' ? releaseUri(held) : disposeLater([held], exportingRef),
+  );
+  const { slots, layoutId, gap, margin, radius, photoShape, background, backdrop, shapeId, format, quality } = history.value;
+  const set = <K extends keyof CollageEdits>(key: K, value: CollageEdits[K]) =>
+    history.change(() => ({ [key]: value }) as Partial<CollageEdits>, key);
+  const setLayoutId = (v: string) => set('layoutId', v);
+  const setGap = (v: number) => set('gap', v);
+  const setMargin = (v: number) => set('margin', v);
+  const setRadius = (v: number) => set('radius', v);
+  const setPhotoShape = (v: PhotoShapeId) => set('photoShape', v);
+  const setShapeId = (v: string) => set('shapeId', v);
+  const setFormat = (v: ExportFormat) => set('format', v);
+  const setQuality = (v: number) => set('quality', v);
+  const setSlots = (next: (cur: Slot[]) => Slot[], step: string) => history.change((d) => ({ slots: next(d.slots) }), step);
   useEffect(() => {
     slotsRef.current = slots;
   }, [slots]);
@@ -339,7 +375,11 @@ export default function Collage() {
   };
 
   const onView = (id: string, patch: Partial<CellView>) =>
-    setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    history.change((d) => {
+      const at = d.slots.find((s) => s.id === id);
+      if (!at || (Object.keys(patch) as (keyof CellView)[]).every((k) => at[k] === patch[k])) return {};
+      return { slots: d.slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) };
+    }, `view-${id}`);
 
   const slotFrom = (p: PickedPhoto, image: SkImage | null): Slot => ({
     id: `cell${ids.next++}`,
@@ -381,7 +421,11 @@ export default function Collage() {
         setStatus('Choose at least 2 photos to make a collage.');
         return;
       }
-      setSlots((cur) => [...cur, ...made.map((m) => slotFrom(m.photo, m.image))].slice(0, MAX_PHOTOS));
+      const added = made.map((m) => slotFrom(m.photo, m.image));
+      const join = (d: CollageEdits) => ({ slots: [...d.slots, ...added].slice(0, MAX_PHOTOS) });
+      // The first photos are where editing starts, not an edit to undo.
+      if (!count && !history.canUndo) history.amend(join);
+      else history.change(join, `add-${added[0].id}`);
       const failed = made.filter((m) => m.error);
       const notes = [
         failed.length === 1 ? failed[0].error : failed.length > 1 ? `${failed.length} photos couldn’t be opened. Use Add photo on the empty cells to try others.` : null,
@@ -415,9 +459,7 @@ export default function Collage() {
         if (m.error) setStatus(m.error);
         return;
       }
-      setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, uri: m.photo.uri, name: m.photo.name, image: m.image, zoom: 1, panX: 0, panY: 0 } : s)));
-      releaseUri(old.uri);
-      disposeLater([old.image], exportingRef);
+      setSlots((cur) => cur.map((s) => (s.id === id ? { ...s, uri: m.photo.uri, name: m.photo.name, image: m.image, zoom: 1, panX: 0, panY: 0 } : s)), `replace-${m.photo.uri}`);
       setStatus(null);
     } catch (err) {
       reportError(err, 'storage', { step: 'collage-pick' });
@@ -429,10 +471,8 @@ export default function Collage() {
 
   /** Lets go of every photo, with `message` as the status afterwards. */
   const clear = (message: string | null) => {
-    slots.forEach((s) => releaseUri(s.uri));
-    disposeLater(slots.map((s) => s.image), exportingRef);
     setSelectedId(null);
-    setSlots([]);
+    setSlots(() => [], 'clear');
     setStatus(message);
   };
 
@@ -442,9 +482,7 @@ export default function Collage() {
     if (count - 1 < MIN_PHOTOS) return clear('A collage needs at least 2 photos. Choose photos to start again.');
     setSelectedId(null);
     // The layout follows the new count by itself: `pickLayout` falls back to the first one that fits.
-    setSlots(slots.filter((s) => s.id !== id));
-    releaseUri(gone.uri);
-    disposeLater([gone.image], exportingRef);
+    setSlots((cur) => cur.filter((s) => s.id !== id), `remove-${id}`);
     setStatus(null);
   };
 
@@ -549,7 +587,7 @@ export default function Collage() {
                       sublabel={target.image ? 'Swap' : 'Empty'}
                       selected={false}
                       action
-                      onPress={() => setSlots((cur) => moveCell(cur, selected.id, target.id))}
+                      onPress={() => setSlots((cur) => moveCell(cur, selected.id, target.id), `move-${selected.id}-${target.id}-${Date.now()}`)}
                     />
                   ),
                 )}
@@ -583,10 +621,15 @@ export default function Collage() {
       <BackgroundControls
         value={{ ...backdrop, color: background }}
         swatches={BACKGROUNDS}
-        onChange={({ color, ...patch }) => {
-          if (color) setBackground(color);
-          if (Object.keys(patch).length) setBackdrop((cur) => ({ ...cur, ...patch }));
-        }}
+        onChange={({ color, ...patch }, key) =>
+          history.change(
+            (d) => ({
+              ...(color ? { background: color } : null),
+              ...(Object.keys(patch).length ? { backdrop: { ...d.backdrop, ...patch } } : null),
+            }),
+            key,
+          )
+        }
       />
 
       <Label style={styles.section}>Canvas size</Label>
@@ -627,6 +670,15 @@ export default function Collage() {
         title="Collage"
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         headerRight={null}
+        onUndo={
+          history.canUndo
+            ? () => {
+                setStatus(null);
+                history.undo();
+              }
+            : null
+        }
+        undoDisabled={busy || exporting}
         active="collage"
         renderCanvas={(box) =>
           hasCollage ? (

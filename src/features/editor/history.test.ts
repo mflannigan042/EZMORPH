@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LIMIT, applyPatch, redoStep, undoStep, type History } from './history.ts';
+import { LIMIT, applyPatch, droppedRefs, redoStep, undoStep, type History } from './history.ts';
 
 type Doc = { a: number; b: string };
 const start: History<Doc> = { past: [], present: { a: 0, b: 'x' }, future: [] };
@@ -39,4 +39,11 @@ test('history keeps at most LIMIT steps', () => {
   for (let i = 1; i <= LIMIT + 10; i++) h = applyPatch(h, { a: i }, false);
   assert.equal(h.past.length, LIMIT);
   assert.equal(h.past[0].a, 10);
+});
+
+test('droppedRefs names only what no undo step holds any more', () => {
+  const refs = (v: { ids: string[] }) => v.ids;
+  const before = { past: [{ ids: ['a'] }], present: { ids: ['a', 'b'] }, future: [] };
+  assert.deepEqual(droppedRefs(before, { past: [], present: { ids: ['a'] }, future: [] }, refs), ['b']);
+  assert.deepEqual(droppedRefs(before, applyPatch(before, { ids: [] }, false), refs), []);
 });

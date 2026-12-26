@@ -13,6 +13,7 @@ import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useKept } from '@/features/current/useKept';
+import { useKeptHistory } from '@/features/current/useKeptHistory';
 import { LONGEST_SIDES, describeBatch, type BatchOutcome } from '@/features/batch/batchRules';
 import { heldBytesExceeded } from '@/features/batch/heldBytes';
 import { MAX_BATCH, addToQueue, fromPicked, percentOf, removeFromQueue, summary, type BatchItem } from '@/features/batch/queue';
@@ -71,6 +72,10 @@ const photos = (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`;
 const formatOf = (fileName: string): ExportFormat =>
   FORMAT_ORDER.find((f) => fileName.endsWith(`.${EXPORT_FORMATS[f].ext}`)) ?? 'jpg';
 
+type BatchEdits = { items: BatchItem[]; uris: Record<string, string>; settings: BatchSettings };
+
+const START_EDITS: BatchEdits = { items: [], uris: {}, settings: START_SETTINGS };
+
 // A run carries on while another page is open, so Cancel and the photo numbers live outside the screen.
 const cancel = { current: false };
 const seq = { current: 0 };
@@ -78,10 +83,10 @@ const seq = { current: 0 };
 /** Resize or compress many photos with one set of settings, one photo at a time. Nothing is saved to My images. */
 export default function Batch() {
   const router = useRouter();
-  const [items, setItems] = useKept<BatchItem[]>('batch.items', []);
-  const [uris, setUris] = useKept<Record<string, string>>('batch.uris', {});
+  // The photo list and the settings are what Undo covers. An address is let go of when no step holds its photo.
+  const history = useKeptHistory<BatchEdits, string>('batch.history', START_EDITS, (d) => Object.values(d.uris), releaseUri);
+  const { items, uris, settings } = history.value;
   const [outputs, setOutputs] = useKept<Record<string, BatchOutput>>('batch.outputs', {});
-  const [settings, setSettings] = useKept<BatchSettings>('batch.settings', START_SETTINGS);
   const [running, setRunning] = useKept('batch.running', false);
   const [stopping, setStopping] = useKept('batch.stopping', false);
   const [runTotal, setRunTotal] = useKept('batch.runTotal', 0);
@@ -95,7 +100,7 @@ export default function Batch() {
   });
   // Settings are fixed once a run starts, however a change arrives (a press, the keyboard, a typed size).
   const set = (patch: Partial<BatchSettings>) => {
-    if (!running) setSettings((s) => ({ ...s, ...patch }));
+    if (!running) history.change((d) => ({ settings: { ...d.settings, ...patch } }), `settings-${Object.keys(patch).join()}`);
   };
   const sum = summary(items);
   const queued = items.filter((i) => i.status === 'queued').length;
@@ -125,8 +130,10 @@ export default function Batch() {
     picked.filter((p) => !kept.has(p.id)).forEach((p) => releaseUri(p.uri));
     const added = Object.fromEntries(picked.filter((p) => kept.has(p.id) && p.uri).map((p) => [p.id, p.uri]));
     latest.current = { ...now, items: next.items, uris: { ...now.uris, ...added } };
-    setItems(next.items);
-    setUris((u) => ({ ...u, ...added }));
+    const join = (d: BatchEdits) => ({ items: next.items, uris: { ...d.uris, ...added } });
+    // The first photos are where editing starts, not an edit to undo.
+    if (!now.items.length && !history.canUndo) history.amend(join);
+    else history.change(join, `add-${picked[0]?.id}`);
     const left = next.dropped + notOpened;
     setNote(left > 0 ? `Added ${picked.length - next.dropped}. ${left} didn’t fit: a batch holds up to ${MAX_BATCH}.` : null);
   };
@@ -151,9 +158,10 @@ export default function Batch() {
   /** Takes one photo out of the list before a run, and lets go of its address. */
   const remove = (id: string) => {
     if (running) return;
-    releaseUri(uris[id]);
-    setItems((all) => removeFromQueue(all, id));
-    setUris(({ [id]: _gone, ...rest }) => rest);
+    history.change((d) => {
+      const { [id]: _gone, ...rest } = d.uris;
+      return { items: removeFromQueue(d.items, id), uris: rest };
+    }, `remove-${id}`);
     setNote(null);
   };
 
@@ -167,6 +175,8 @@ export default function Batch() {
     setNote(null);
     setConfirmClear(false);
     setOutputs({});
+    // A run can't be undone, so what led up to it is not kept either.
+    history.forget();
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
     setZipName(`EZMorph-batch-${stamp}.zip`);
     let last = items;
@@ -184,7 +194,7 @@ export default function Batch() {
         skipReason: () => (tooMuch ? MEMORY_SKIP : 'Cancelled'),
         onItems: (next) => {
           last = next;
-          setItems(next);
+          history.amend(() => ({ items: next }));
         },
         onOutput: (id, out) => {
           setOutputs((o) => ({ ...o, [id]: out }));
@@ -241,10 +251,9 @@ export default function Batch() {
       setNote('Results aren’t saved anywhere else. Download them first if you want to keep them.');
       return;
     }
-    Object.values(uris).forEach(releaseUri);
     setConfirmClear(false);
-    setItems([]);
-    setUris({});
+    history.amend(() => ({ items: [], uris: {} }));
+    history.forget();
     setOutputs({});
     setRunTotal(0);
     setNote(null);
@@ -296,6 +305,15 @@ export default function Batch() {
         active="batch"
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         headerRight={null}
+        onUndo={
+          history.canUndo && !running
+            ? () => {
+                setNote(null);
+                setConfirmClear(false);
+                history.undo();
+              }
+            : null
+        }
         renderCanvas={(box) => (
           <PhotoList
             box={box}

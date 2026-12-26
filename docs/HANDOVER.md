@@ -1,5 +1,10 @@
 # Handover
 
+## 26 December 2026 (undo)
+
+- Editor, Collage and Batch show Undo at the top left, beside Back, once there is something to undo (`onUndo` on `Workspace`). Redo stays at the top right in the editor only. Collage undoes every setting, photo move, zoom, swap, add, replace, remove and Clear all; Batch undoes settings, added and removed photos until a run starts. The first photos added are not a step. Collage and Batch keep their history in `src/features/current/useKeptHistory.ts`, which releases a photo only when no step holds it. Video has no Undo.
+- Typecheck, lint and 421 tests pass. Checked in the web app with the Auth emulator: editor size change, Collage Clear all, Batch removal, Batch at 375 px. **Not checked:** undo of Collage drag and sliders by hand, Android or iPhone.
+
 ## 26 December 2026 (backgrounds)
 
 - Editor Border panel and Collage share one set of background options (`src/features/background/`): Photo (the current picture by default, or an imported one), Color, Gradient (two chosen colors with an intensity slider) and Transparent, plus Background blur (not for Transparent) and Background zoom (100 to 300%). An imported background is stored in the project as a JPEG of at most 1600 px. In Collage, Transparent exports as white for JPG.
