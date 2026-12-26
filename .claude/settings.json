@@ -1,19 +1,5 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
-  },
-  "env": {
-    "ANTHROPIC_BASE_URL": "http://localhost:20128",
-    "ANTHROPIC_MODEL": "static-coding:free",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "static-coding:free",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "static-coding:free",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "static-coding:free"
-  },
-  "permissions": {
-    "allow": [
-      "Bash(dir *)",
-      "Read(//c/ezmorph/**)",
-      "Bash(npm run *)"
-    ]
   }
 }
