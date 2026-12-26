@@ -8,12 +8,11 @@ import '@/components/focusRing';
 import { IconButton } from '@/components/IconButton';
 import type { IconName } from '@/components/Icon';
 import { HoverPressable } from '@/components/HoverPressable';
-import { AppFrame } from '@/components/layout/AppFrame';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { RecentRow } from '@/components/home/RecentRow';
 import { ToolTile } from '@/components/home/ToolTile';
 import { UploadCard } from '@/components/home/UploadCard';
-import { Wordmark } from '@/components/ui';
+import { Button, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { readCurrentPhoto } from '@/features/current/currentPhoto';
 import { startDocFor } from '@/features/editor/doc';
@@ -35,7 +34,7 @@ const TILES: Tile[] = [
   { icon: 'upscale', label: 'Upscale', hint: 'Enlarge up to 4x', go: { tool: 'upscale' } },
   { icon: 'sparkles', label: 'AI edit', hint: 'Expand or swap a background', go: { tool: 'ai' } },
   { icon: 'collage', label: 'Collage', hint: 'Combine photos in a grid', go: { page: '/collage' } },
-  { icon: 'batch', label: 'Batch', hint: 'Resize many at once', go: { page: '/batch' } },
+  { icon: 'batch', label: 'Batch edit', hint: 'Resize many at once', go: { page: '/batch' } },
   { icon: 'video', label: 'Video', hint: 'Resize and trim a video', go: { page: '/video' } },
   { icon: 'border', label: 'Border', hint: 'Add a frame or round corners', go: { tool: 'border' } },
 ];
@@ -86,6 +85,7 @@ export default function Home() {
     }, [owner]),
   );
   const recents = recent && recent.owner === owner ? recent.list : [];
+  const current = readCurrentPhoto(owner);
 
   const openPhoto = async (uri: string, warning: string | null) => {
     if (!focused.current || saving.current) return;
@@ -190,7 +190,6 @@ export default function Home() {
       return;
     }
     const { tool, sub } = t.go;
-    const current = readCurrentPhoto(owner);
     if (!current || (tool === 'ai' && !isPaid)) void start(tool, sub);
     else router.push({ pathname: '/editor', params: { project: current, tool, ...(sub ? { sub } : {}) } });
   };
@@ -202,23 +201,26 @@ export default function Home() {
   const rows = Array.from({ length: Math.ceil(tiles.length / perRow) }, (_, i) => tiles.slice(i * perRow, (i + 1) * perRow));
 
   return (
-    <AppFrame active="home">
+    // No side rail here: Home is the way in, and the current photo waits until the person goes back to it.
+    <View role="main" style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={[styles.column, desktop && styles.columnDesktop]}>
+            <View style={styles.bar}>
+              <Wordmark size={22} />
+              <View style={styles.barButtons}>
+                <IconButton icon="images" label="My images" onPress={() => router.push('/projects')} />
+                <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+              </View>
+            </View>
             {desktop ? (
               <Text style={styles.heading} accessibilityRole="header">
                 Start with a photo
               </Text>
-            ) : (
-              <View style={styles.bar}>
-                <Wordmark size={22} />
-                <View style={styles.barButtons}>
-                  <IconButton icon="images" label="My images" onPress={() => router.push('/projects')} />
-                  <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
-                </View>
-              </View>
-            )}
+            ) : null}
+            {current ? (
+              <Button label="Continue editing your photo" onPress={() => router.push({ pathname: '/editor', params: { project: current } })} />
+            ) : null}
 
             <UploadCard
               dragging={picker.dragging}
@@ -282,7 +284,7 @@ export default function Home() {
           </View>
         </ScrollView>
       </SafeAreaView>
-    </AppFrame>
+    </View>
   );
 }
 

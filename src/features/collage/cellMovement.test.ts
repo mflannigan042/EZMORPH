@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { moveCell } from './cellMovement.ts';
+import { clampOffset, drawOrder, moveCell, moveLayer, placeRect, topCellAt } from './cellMovement.ts';
 
 const cells = [
   { id: 'photo-a', image: 'A' },
@@ -25,4 +25,26 @@ test('moving to an empty cell leaves the source cell empty', () => {
 test('unknown or unchanged cell ids are no-ops', () => {
   assert.equal(moveCell(cells, 'photo-a', 'photo-a'), cells);
   assert.equal(moveCell(cells, 'missing', 'photo-a'), cells);
+});
+
+test('a picture steps through the stack and stops at both ends', () => {
+  const stack: { id: string; layer?: number }[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(drawOrder(stack), [0, 1, 2]);
+  const up = moveLayer(stack, 'a', 1);
+  assert.deepEqual(drawOrder(up), [1, 0, 2]);
+  assert.deepEqual(drawOrder(moveLayer(up, 'a', 1)), [1, 2, 0]);
+  assert.equal(moveLayer(stack, 'a', -1), stack);
+  assert.equal(moveLayer(stack, 'c', 1), stack);
+  // A picture added later lands on top of the stacked ones.
+  assert.deepEqual(drawOrder([...up, { id: 'd' }]), [1, 0, 2, 3]);
+});
+
+test('a moved picture is found where it is now, topmost first, and stays on the canvas', () => {
+  const cell = { x: 0, y: 0, w: 50, h: 100 };
+  const rects = [placeRect(cell, { x: 0.25 }, 100, 100), { x: 50, y: 0, w: 50, h: 100 }];
+  assert.equal(rects[0].x, 25);
+  assert.equal(topCellAt(rects, [0, 1], 60, 50), 1);
+  assert.equal(topCellAt(rects, [1, 0], 60, 50), 0);
+  assert.equal(topCellAt(rects, [0, 1], 10, 50), -1);
+  assert.deepEqual(clampOffset(cell, -5, 5, 100, 100), { x: -0.25, y: 0.5 });
 });

@@ -13,6 +13,9 @@ type WorkspaceProps = {
   title: string;
   onBack: () => void;
   headerRight: ReactNode;
+  /** Undo at the top left of the preview. Left out until there is something to undo. */
+  onUndo?: (() => void) | null;
+  undoDisabled?: boolean;
   renderCanvas: (box: { w: number; h: number }) => ReactNode;
   specBar: ReactNode;
   /** Which side-rail item to highlight on desktop. */
@@ -43,7 +46,10 @@ export function Workspace(p: WorkspaceProps) {
 
   const header = (
     <View style={styles.header}>
-      <IconButton icon="back" label="Back" caption="Back" onPress={p.onBack} />
+      <View style={styles.left}>
+        <IconButton icon="back" label="Back" caption="Back" onPress={p.onBack} />
+        {p.onUndo ? <IconButton icon="undo" label="Undo" caption="Undo" disabled={p.undoDisabled} onPress={p.onUndo} /> : null}
+      </View>
       <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>
         {p.title}
       </Text>
@@ -117,7 +123,9 @@ const styles = StyleSheet.create({
   sideScroll: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },
   title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.cream, fontSize: 18 },
-  right: { minWidth: 40, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
+  // Both sides are as wide as two buttons, so the title stays centred when Undo appears.
+  left: { minWidth: 96, flexDirection: 'row', gap: Spacing.sm },
+  right: { minWidth: 96, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
   canvas: { flex: 1, minHeight: 0 },
   panelPad: { padding: Spacing.lg, gap: Spacing.md },
   actions: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },

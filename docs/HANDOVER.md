@@ -1,5 +1,21 @@
 # Handover
 
+## 26 December 2026 (Collage move and layers)
+
+- Press and hold a collage picture (0.35 s), then drag, to move it on the canvas; a plain drag still pans it inside its frame. Move backward and Move forward sit under the selected picture and step it through the stack. Position and layer are exported and undoable; choosing a layout or "Move photo to cell" puts pictures back in their cells (`src/features/collage/cellMovement.ts`, tested).
+- Two new filters under Creative: Underwater and Neon Red & Blue (`looks.ts`).
+- Checked in the web app: hold and drag (simulated mouse), Move backward, both filters in the drawer. **Not checked:** a real finger hold, export of moved and stacked pictures, Android or iPhone.
+
+## 26 December 2026 (Home and Batch edit)
+
+- Home has no side rail at any width; it has My images and Settings buttons at the top and "Continue editing your photo" when there is a current photo, which keeps its edits.
+- The Batch tool is now called "Batch edit" (the route stays `/batch`).
+
+## 26 December 2026 (undo)
+
+- Editor, Collage and Batch show Undo at the top left, beside Back, once there is something to undo (`onUndo` on `Workspace`). Redo stays at the top right in the editor only. Collage undoes every setting, photo move, zoom, swap, add, replace, remove and Clear all; Batch undoes settings, added and removed photos until a run starts. The first photos added are not a step. Collage and Batch keep their history in `src/features/current/useKeptHistory.ts`, which releases a photo only when no step holds it. Video has no Undo.
+- Typecheck, lint and 421 tests pass. Checked in the web app with the Auth emulator: editor size change, Collage Clear all, Batch removal, Batch at 375 px. **Not checked:** undo of Collage drag and sliders by hand, Android or iPhone.
+
 ## 26 December 2026 (backgrounds)
 
 - Editor Border panel and Collage share one set of background options (`src/features/background/`): Photo (the current picture by default, or an imported one), Color, Gradient (two chosen colors with an intensity slider) and Transparent, plus Background blur (not for Transparent) and Background zoom (100 to 300%). An imported background is stored in the project as a JPEG of at most 1600 px. In Collage, Transparent exports as white for JPG.

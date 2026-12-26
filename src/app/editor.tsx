@@ -1087,12 +1087,8 @@ export default function Editor() {
         <Workspace
           title={title}
           onBack={goBack}
-          headerRight={
-            <>
-              <IconButton icon="undo" label="Undo" caption="Undo" disabled={!history.canUndo} onPress={undo} />
-              <IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />
-            </>
-          }
+          onUndo={history.canUndo ? undo : null}
+          headerRight={<IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />}
           renderCanvas={renderCanvas}
           specBar={specBar}
           active={tool}
