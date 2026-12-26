@@ -54,6 +54,7 @@ import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
 import { FilterPanel } from '@/features/editor/panels/FilterPanel';
+import { PlatformDrawer } from '@/features/editor/panels/PlatformDrawer';
 import { ResizePanel } from '@/features/editor/panels/ResizePanel';
 import { StickersPanel } from '@/features/editor/panels/StickersPanel';
 import { TextPanel } from '@/features/editor/panels/TextPanel';
@@ -330,6 +331,11 @@ export default function Editor() {
   const [sizeCheckResult, setSizeCheckResult] = useState<{ key: string; text: string } | null>(null);
   /** Which tab of the size picker is open, and an optional file-size limit for the export. */
   const [sizeGroup, setSizeGroup] = useKept<SizeGroup>('editor.sizeGroup', 'Popular');
+  const [platformChosen, setPlatformChosen] = useKept('editor.platformChosen', false);
+  const [platformsOpen, setPlatformsOpen] = useState(false);
+  const closePlatforms = useCallback(() => setPlatformsOpen(false), []);
+  // The drawer belongs to the Size panel, so leaving that panel shuts it.
+  if (platformsOpen && (tool !== 'resize' || sub !== 'size')) setPlatformsOpen(false);
   const [maxKB, setMaxKB] = useKept<number | null>('editor.maxKB', null);
   /** Export format, the JPG/WebP quality ceiling (percent), and a typed file-size limit in KB. */
   const [format, setFormat] = useKept<ExportFormat>('editor.format', readDefaultFormat);
@@ -825,6 +831,13 @@ export default function Editor() {
     setAdj,
     sizeGroup,
     setSizeGroup,
+    platformChosen,
+    setPlatformChosen,
+    choosePlatform: (g) => {
+      setSizeGroup(g);
+      setPlatformChosen(true);
+    },
+    openPlatforms: () => setPlatformsOpen(true),
     format,
     setFormat,
     quality,
@@ -1045,6 +1058,7 @@ export default function Editor() {
             </>
           }
           actions={actions}
+          overlay={platformsOpen ? <PlatformDrawer onClosed={closePlatforms} /> : null}
           status={status}
           project={projectId}
         />

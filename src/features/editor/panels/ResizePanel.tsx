@@ -4,7 +4,7 @@ import { FormatCard } from '@/components/FormatCard';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
-import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, SIZE_GROUPS, sizesIn, type SizePreset } from '@/constants/presets';
+import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, MAIN_PLATFORMS, sizesIn, type SizePreset } from '@/constants/presets';
 import { Spacing } from '@/constants/theme';
 import { CROPS, originalSizePatch } from '@/features/editor/doc';
 import { useEditor, type ResizeSub } from '@/features/editor/EditorContext';
@@ -26,17 +26,37 @@ const FITS: { id: 'contain' | 'cover'; label: string }[] = [
 
 /** Resize and crop in one tool: Size picks the output shape, Crop trims the photo itself. */
 export function ResizePanel() {
-  const { sub, setSub } = useEditor();
+  const { sub, setSub, platformChosen } = useEditor();
   return (
     <>
       <SegmentedTabs value={sub} options={SUBS} onChange={setSub} />
-      {sub === 'size' ? <SizeView /> : <CropView />}
+      {sub === 'crop' ? <CropView /> : platformChosen ? <SizeView /> : <PlatformView />}
+    </>
+  );
+}
+
+/** The first Size panel: only which platform the photo is for. */
+function PlatformView() {
+  const { sizeGroup, choosePlatform, openPlatforms, setPlatformChosen } = useEditor();
+  const inMore = sizeGroup !== 'Popular' && !MAIN_PLATFORMS.some((p) => p.group === sizeGroup);
+  return (
+    <>
+      <View>
+        <Label>Fit to</Label>
+        <View style={styles.row}>
+          {MAIN_PLATFORMS.map((p) => (
+            <Chip key={p.group} label={p.label} selected={p.group === sizeGroup} onPress={() => choosePlatform(p.group)} />
+          ))}
+          <Chip label="More" sublabel={inMore ? sizeGroup : undefined} selected={inMore} onPress={openPlatforms} />
+        </View>
+      </View>
+      <Chip label="Original, custom and popular sizes" selected={false} action onPress={() => setPlatformChosen(true)} style={local.selfStart} />
     </>
   );
 }
 
 function SizeView() {
-  const { doc, edit, preset, original, photoUri, sizeGroup, setSizeGroup, maxKB, setMaxKB, customOn } = useEditor();
+  const { doc, edit, preset, original, photoUri, sizeGroup, setPlatformChosen, maxKB, setMaxKB, customOn } = useEditor();
   const slides = doc.slides;
   // A marketplace size that asks for a small file starts Compress at the closest limit, unless the user chose one.
   // A limit that only the previous size set goes away with it, so it never caps an unrelated export.
@@ -55,6 +75,27 @@ function SizeView() {
   const noSlides = preset.id === 'original';
   return (
     <>
+      <Chip label="‹ Platforms" selected={false} action onPress={() => setPlatformChosen(false)} style={local.selfStart} />
+      <View>
+        <Label>{`${MAIN_PLATFORMS.find((p) => p.group === sizeGroup)?.label ?? sizeGroup} sizes`}</Label>
+        <View style={local.grid}>
+          {sizesIn(sizeGroup).map((p) => (
+            <FormatCard
+              key={p.id}
+              preset={p}
+              photoUri={photoUri}
+              fit={doc.fit}
+              selected={p.id === preset.id}
+              onPress={() => choose(p)}
+            />
+          ))}
+        </View>
+        {preset.maxKB ? (
+          <Text style={[styles.hint, local.hintTop]}>
+            {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Compress uses the closest limit unless you already set one.
+          </Text>
+        ) : null}
+      </View>
       <View>
         <Label>Original size</Label>
         <View style={local.grid}>
@@ -80,31 +121,6 @@ function SizeView() {
       <View>
         <Label>Photo in the frame</Label>
         <SegmentedTabs value={doc.fit} options={FITS} onChange={(fit) => edit({ fit }, 'fit')} />
-      </View>
-      <View>
-        <Label>Fit to</Label>
-        <ChipRow>
-          {SIZE_GROUPS.map((g) => (
-            <Chip key={g} label={g} selected={g === sizeGroup} onPress={() => setSizeGroup(g)} />
-          ))}
-        </ChipRow>
-        <View style={[local.grid, local.gridTop]}>
-          {sizesIn(sizeGroup).map((p) => (
-            <FormatCard
-              key={p.id}
-              preset={p}
-              photoUri={photoUri}
-              fit={doc.fit}
-              selected={p.id === preset.id}
-              onPress={() => choose(p)}
-            />
-          ))}
-        </View>
-        {preset.maxKB ? (
-          <Text style={[styles.hint, local.hintTop]}>
-            {preset.name} asks for a file under {formatBytes(kbToBytes(preset.maxKB))}. Compress uses the closest limit unless you already set one.
-          </Text>
-        ) : null}
       </View>
       <Card title="Custom size">
         <Chip
@@ -265,7 +281,6 @@ function CropView() {
 
 const local = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  gridTop: { marginTop: Spacing.md },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
   selfStart: { alignSelf: 'flex-start' },
   off: { opacity: 0.45, pointerEvents: 'none' },

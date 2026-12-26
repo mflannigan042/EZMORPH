@@ -23,6 +23,8 @@ export const Colors = {
   emberStart: '#C4D0DC', // primary action gradient, highlight end
   emberEnd: '#8299B2', // primary action gradient, steel end
   scrim: 'rgba(12,19,24,0.72)', // dim layer behind floating controls
+  veil: 'rgba(17,25,35,0.93)', // a drawer that lets the panel behind it show faintly
+  veilShade: 'rgba(0,0,0,0.2)', // light shade over the panel while that drawer is open
   edge: '#718999', // borders of inputs and other controls that need 3:1 against the panel (WCAG 1.4.11)
   selected: '#202D3B', // background of a selected chip
   planSelected: '#202D3B', // background of the selected plan on the paywall

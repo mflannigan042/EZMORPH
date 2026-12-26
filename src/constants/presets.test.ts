@@ -7,6 +7,8 @@ import {
   CUSTOM_MAX,
   CUSTOM_MIN,
   SIZE_CATEGORIES,
+  MAIN_PLATFORMS,
+  OTHER_PLATFORMS,
   SIZE_GROUPS,
   categoryOf,
   describeCheck,
@@ -156,4 +158,12 @@ test('ratioLabel reduces and falls back to a decimal', () => {
   assert.equal(ratioLabel(1920, 1080), '16:9');
   assert.equal(ratioLabel(1200, 628), '1.91:1');
   assert.equal(ratioLabel(500, 1000), '1:2');
+});
+
+test('Fit to offers the main platforms first and every other destination behind More', () => {
+  const main = MAIN_PLATFORMS.map((p) => p.group);
+  assert.deepEqual(main, ['Facebook', 'Instagram', 'X', 'Snapchat', 'Pinterest', 'TikTok', 'Threads', 'YouTube']);
+  for (const g of main) assert.ok(sizesIn(g).length > 0, g);
+  const rest = OTHER_PLATFORMS.flatMap((c) => c.groups);
+  assert.deepEqual([...main, ...rest, 'Popular'].sort(), [...SIZE_GROUPS].sort());
 });

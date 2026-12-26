@@ -51,6 +51,13 @@ export type EditorApi = {
   // Export settings
   sizeGroup: SizeGroup;
   setSizeGroup: (g: SizeGroup) => void;
+  /** False while the side panel asks which platform; true once it shows the options. */
+  platformChosen: boolean;
+  setPlatformChosen: (on: boolean) => void;
+  /** Sets the size tab to a platform and moves on to the options. */
+  choosePlatform: (g: SizeGroup) => void;
+  /** Slides the other platforms in over the side panel. */
+  openPlatforms: () => void;
   format: ExportFormat;
   setFormat: (f: ExportFormat) => void;
   quality: number;

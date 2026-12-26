@@ -241,6 +241,23 @@ export function sizesIn(group: SizeGroup): SizePreset[] {
   return group === 'Popular' ? SIZE_PRESETS.filter((p) => p.popular) : ALL_SIZES.filter((p) => p.group === group);
 }
 
+/** The platforms offered first under "Fit to". Every other destination is behind "More". */
+export const MAIN_PLATFORMS: { group: SizeGroup; label: string }[] = [
+  { group: 'Facebook', label: 'Facebook' },
+  { group: 'Instagram', label: 'Instagram' },
+  { group: 'X', label: 'X (Twitter)' },
+  { group: 'Snapchat', label: 'Snapchat' },
+  { group: 'Pinterest', label: 'Pinterest' },
+  { group: 'TikTok', label: 'TikTok' },
+  { group: 'Threads', label: 'Threads' },
+  { group: 'YouTube', label: 'YouTube' },
+];
+
+/** The destinations behind "More", by category. Popular is not a platform and is left out. */
+export const OTHER_PLATFORMS: SizeCategory[] = SIZE_CATEGORIES.filter((c) => c.id !== 'popular')
+  .map((c) => ({ ...c, groups: c.groups.filter((g) => !MAIN_PLATFORMS.some((m) => m.group === g)) }))
+  .filter((c) => c.groups.length > 0);
+
 /** The category a destination sits in, or null if none lists it. */
 export function categoryOf(group: SizeGroup): SizeCategory | null {
   return SIZE_CATEGORIES.find((c) => c.groups.includes(group)) ?? null;
