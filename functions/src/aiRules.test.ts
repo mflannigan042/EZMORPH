@@ -166,6 +166,7 @@ test('only trouble that passes by itself is called busy', () => {
     [401, '', 'key'],
     [403, '', 'key'],
     [402, '', 'billing'],
+    [429, 'Rate limit exceeded for model x (limit: 0 requests per day on Free Tier).', 'billing'],
     [404, '', 'model'],
     [400, 'Invalid aspect_ratio', 'request'],
   ] as const;

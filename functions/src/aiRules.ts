@@ -110,7 +110,9 @@ export function geminiFailure(status: number, body: string): { cause: GeminiCaus
   const down = `AI tools aren’t available right now. Please try again later. ${notCharged}`;
   // Google answers a bad key with 400, 401 or 403, depending on the kind of key.
   if (status === 401 || status === 403 || (status === 400 && /API[_ ]key/i.test(body))) return { cause: 'key', retry: false, message: down };
-  if (status === 402 || (status === 400 && /billing/i.test(body))) return { cause: 'billing', retry: false, message: down };
+  // A free project gets 429 with "limit: 0 requests per day on Free Tier": waiting never helps, turning billing on does.
+  const noPaidTier = status === 429 && /limit: 0\b|free tier/i.test(body);
+  if (status === 402 || noPaidTier || (status === 400 && /billing/i.test(body))) return { cause: 'billing', retry: false, message: down };
   if (status === 404) return { cause: 'model', retry: false, message: down };
   if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
     return { cause: 'request', retry: false, message: `The AI couldn’t make that edit. Try a different photo or request. ${notCharged}` };
