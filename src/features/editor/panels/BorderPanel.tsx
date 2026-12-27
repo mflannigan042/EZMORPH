@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow } from '@/components/ui';
 import { BORDER_COLORS } from '@/constants/presets';
-import { BackgroundControls } from '@/features/background/BackgroundControls';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
@@ -21,13 +20,6 @@ export function BorderPanel() {
     <>
       <Card title="Move and zoom">
         <ZoomSlider />
-      </Card>
-      <Card title="Background">
-        <BackgroundControls
-          value={{ ...doc, kind: doc.background }}
-          swatches={BORDER_COLORS}
-          onChange={({ kind, ...patch }, key) => edit({ ...patch, ...(kind ? { background: kind } : null) }, key)}
-        />
       </Card>
       <Card title="Border">
         <SliderRow

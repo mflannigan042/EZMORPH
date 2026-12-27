@@ -1,5 +1,9 @@
 # Handover
 
+## 26 December 2026 (Background tool)
+
+- Background is its own editor tool (`panels/BackgroundPanel.tsx`, `?tool=background`), split out of Border. Same options and saved settings as before.
+
 ## 26 December 2026 (themed borders)
 
 - Border tool > Themed borders: 19 full-color borders (flowers, sunflowers, hearts, trees, grass, autumn leaves, brick, wood, fabric, checkers, stripes, polka dots, dinosaurs, stars, space, universe, ocean waves, snowflakes, confetti). Original art in `src/features/editor/themedFrames.ts`, drawn like the line styles; choosing one widens the border to at least 10%.

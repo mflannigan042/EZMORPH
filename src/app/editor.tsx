@@ -53,6 +53,7 @@ import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
 import { FilterDrawer } from '@/features/editor/panels/FilterDrawer';
 import { AiPanel } from '@/features/editor/panels/AiPanel';
+import { BackgroundPanel } from '@/features/editor/panels/BackgroundPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
 import { FilterPanel } from '@/features/editor/panels/FilterPanel';
@@ -1108,6 +1109,7 @@ export default function Editor() {
               {tool === 'compress' && <CompressPanel />}
               {tool === 'upscale' && <UpscalePanel />}
               {tool === 'ai' && <AiPanel />}
+              {tool === 'background' && <BackgroundPanel />}
               {tool === 'border' && <BorderPanel />}
               {tool === 'filter' && <FilterPanel />}
               {tool === 'text' && <TextPanel />}

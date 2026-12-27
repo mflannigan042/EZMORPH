@@ -8,6 +8,7 @@ export const TOOLS: { id: ToolId; label: string; icon: IconName; group: 'tools' 
   { id: 'compress', label: 'Compress', icon: 'compress', group: 'tools' },
   { id: 'upscale', label: 'Upscale', icon: 'upscale', group: 'tools' },
   { id: 'ai', label: 'AI edits', icon: 'sparkles', group: 'tools' },
+  { id: 'background', label: 'Background', icon: 'background', group: 'style' },
   { id: 'border', label: 'Border', icon: 'border', group: 'style' },
   { id: 'filter', label: 'Filters', icon: 'filter', group: 'style' },
   { id: 'text', label: 'Text', icon: 'text', group: 'style' },
