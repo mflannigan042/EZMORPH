@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   AI_OPS,
   SLOT_TTL_MS,
+  buildEditBody,
   buildPrompt,
   geminiFailure,
   imageFromResponse,
@@ -162,9 +163,9 @@ test('only trouble that passes by itself is called busy', () => {
     assert.match(f.message, /busy/);
   }
   const cases = [
-    [400, '{"error":{"message":"API key not valid."}}', 'key'],
-    [401, '', 'key'],
-    [403, '', 'key'],
+    [401, '', 'access'],
+    [403, 'Vertex AI API has not been used in project', 'access'],
+    [403, 'This API method requires billing to be enabled', 'billing'],
     [402, '', 'billing'],
     [429, 'Rate limit exceeded for model x (limit: 0 requests per day on Free Tier).', 'billing'],
     [404, '', 'model'],
@@ -177,4 +178,12 @@ test('only trouble that passes by itself is called busy', () => {
     assert.doesNotMatch(f.message, /busy/);
     assert.match(f.message, /weren’t charged/);
   }
+});
+
+test('the edit request sends the photo and shape, and tells Google not to store it', () => {
+  const b = buildEditBody('m', 'remove', 'the car', 'AAAA', 'image/jpeg', '4:5');
+  assert.equal(b.store, false);
+  assert.equal(b.model, 'm');
+  assert.deepEqual(b.input[1], { type: 'image', mime_type: 'image/jpeg', data: 'AAAA' });
+  assert.deepEqual(b.response_format, [{ type: 'image', mime_type: 'image/jpeg', aspect_ratio: '4:5' }]);
 });

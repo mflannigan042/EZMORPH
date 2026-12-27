@@ -99,20 +99,33 @@ export function buildPrompt(op: AiOp, text: string): string {
   }
 }
 
-export type GeminiCause = 'key' | 'billing' | 'model' | 'quota' | 'request' | 'google';
+/** The Gemini request for one edit. `store: false` because Google otherwise keeps the photo and result for days. */
+export function buildEditBody(model: string, op: AiOp, text: string, image: string, mimeType: string, aspect: string) {
+  return {
+    model,
+    store: false,
+    input: [
+      { type: 'text', text: buildPrompt(op, text) },
+      { type: 'image', mime_type: mimeType, data: image },
+    ],
+    response_format: [{ type: 'image', mime_type: 'image/jpeg', aspect_ratio: aspect }],
+  };
+}
+
+export type GeminiCause = 'access' | 'billing' | 'model' | 'quota' | 'request' | 'google';
 
 /**
  * Why Google refused an AI edit, for the function logs, and what to tell the person. Only trouble that a
- * later try can fix says "busy"; a bad key, billing or model name needs the owner, so it must not.
+ * later try can fix says "busy"; missing access, billing or a wrong model name needs the owner, so it must not.
  */
 export function geminiFailure(status: number, body: string): { cause: GeminiCause; retry: boolean; message: string } {
   const notCharged = 'You weren’t charged an edit.';
   const down = `AI tools aren’t available right now. Please try again later. ${notCharged}`;
-  // Google answers a bad key with 400, 401 or 403, depending on the kind of key.
-  if (status === 401 || status === 403 || (status === 400 && /API[_ ]key/i.test(body))) return { cause: 'key', retry: false, message: down };
   // A free project gets 429 with "limit: 0 requests per day on Free Tier": waiting never helps, turning billing on does.
   const noPaidTier = status === 429 && /limit: 0\b|free tier/i.test(body);
-  if (status === 402 || noPaidTier || (status === 400 && /billing/i.test(body))) return { cause: 'billing', retry: false, message: down };
+  if (status === 402 || noPaidTier || ((status === 400 || status === 403) && /billing/i.test(body))) return { cause: 'billing', retry: false, message: down };
+  // The Vertex AI API is off, or the function's service account lacks the Vertex AI User role.
+  if (status === 401 || status === 403) return { cause: 'access', retry: false, message: down };
   if (status === 404) return { cause: 'model', retry: false, message: down };
   if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
     return { cause: 'request', retry: false, message: `The AI couldn’t make that edit. Try a different photo or request. ${notCharged}` };

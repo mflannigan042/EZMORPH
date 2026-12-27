@@ -5,12 +5,10 @@ import { TIERS, priceOf } from '@/constants/plans';
  * Text of the Terms of Service, Privacy Policy and Support pages.
  * Plain language, written for EZMorph's actual setup: Firebase sign-in and
  * database, Stripe (Managed Payments) on the web, Apple and Google in-app
- * purchases on phones, and Google's Gemini API (called with an API key from
- * functions/src/ai.ts, not Vertex AI) for AI edits. The "does not use them to
- * improve its products" line holds only while that key's Google Cloud project
- * has Cloud Billing on (Gemini API Additional Terms, paid services). Enlarging photos
- * goes to Vertex AI (functions/src/upscale.ts); the text makes no "not used to improve
- * products" claim for it, because that has not been checked against Vertex AI's terms.
+ * purchases on phones, and Gemini and Vertex AI on Google Cloud for AI edits
+ * (functions/src/ai.ts and upscale.ts, billed to the Firebase project). The "does not
+ * use them to train" line is Google Cloud's Training Restriction (Service Specific
+ * Terms, read 27 December 2026); it would not hold for a free AI Studio key.
  * Keep it in step with the product when any of those change, and have it
  * reviewed by a lawyer before launch.
  */
@@ -142,7 +140,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'Your photos',
     paragraphs: [
-      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit, and we do not store them after the result is returned to you. Google’s Gemini API processes them on our behalf under Google’s paid-services terms, which say Google does not use them to improve its products. Google does keep the photo, your instructions and the result for a limited time, only to detect misuse and meet legal requirements. Enlarging a photo is processed by Google Cloud’s Vertex AI instead, also on our behalf, and Google may likewise keep the photo and the result for a limited time to detect misuse and meet legal requirements. We never sell your photos or use them for advertising.',
+      'Ordinary editing (sizing, borders, filters, text) happens entirely on your device; those photos are not uploaded to us. Projects you keep in the app (your photo and its edit settings) are saved only on that device, in the app or your browser; they are removed when you delete them, delete your account on that device, or remove the app or its browser data. Photos you send for an AI edit are used only to produce that edit, and we do not store them after the result is returned to you. Google Cloud processes them on our behalf, using its Gemini models or, when you enlarge a photo, its Vertex AI service. Google Cloud’s terms say Google does not use them to train its AI models without our permission, and we have not given it. Google may keep the photo, your instructions and the result for a limited time to detect misuse and meet legal requirements. We never sell your photos or use them for advertising.',
     ],
   },
   {

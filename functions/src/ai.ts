@@ -1,5 +1,6 @@
+import { applicationDefault } from 'firebase-admin/app';
 import { FieldValue } from 'firebase-admin/firestore';
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineString } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
@@ -9,7 +10,7 @@ import {
   IMAGE_TYPES,
   MAX_IMAGE_CHARS,
   MAX_PROMPT_CHARS,
-  buildPrompt,
+  buildEditBody,
   geminiFailure,
   imageFromResponse,
   monthKey,
@@ -23,13 +24,22 @@ import {
 import { ENTITLEMENTS, db } from './config.js';
 import { limitsFor, type PlanLimits } from './plans.js';
 
-/** Google AI (Gemini) API key, stored in Cloud Secret Manager. */
-const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 /** Image model used for every AI edit. Change it at deploy time without touching code. */
 const AI_MODEL = defineString('AI_MODEL', { default: 'gemini-nano-banana-3' });
 
 const USAGE = 'aiUsage';
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+/**
+ * Gemini on Google Cloud (formerly Vertex AI), billed to the Firebase project like everything else. An AI Studio
+ * API key would need its own prepaid balance. The image model only runs in the `global` location.
+ */
+const PROJECT = process.env.GCLOUD_PROJECT ?? 'ezmorph-a56a4';
+const GEMINI_URL = `https://aiplatform.googleapis.com/v1beta1/projects/${PROJECT}/locations/global/interactions`;
+
+/** An access token for the function's own service account (it needs the "Vertex AI User" role). */
+export async function accessToken(): Promise<string> {
+  const { access_token } = await applicationDefault().getAccessToken();
+  return access_token;
+}
 
 const usageRef = (uid: string) => db.collection(USAGE).doc(uid);
 
@@ -87,12 +97,12 @@ type Request = { op?: unknown; image?: unknown; mimeType?: unknown; aspect?: unk
 
 /**
  * Runs one AI edit (AI Expand, background removal, background swap or object removal) on a photo
- * and returns the new picture. The photo is sent to Google's Gemini API for
+ * and returns the new picture. The photo is sent to Gemini on Google Cloud for
  * this edit only; nothing is kept here after the answer goes back. A failed
  * edit doesn't count against the monthly allowance.
  */
 export const aiEdit = onCall(
-  { secrets: [GEMINI_API_KEY], timeoutSeconds: 120, memory: '512MiB' },
+  { timeoutSeconds: 120, memory: '512MiB' },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
@@ -117,19 +127,8 @@ export const aiEdit = onCall(
     try {
       const res = await fetch(GEMINI_URL, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY.value(),
-          'api-revision': '2026-05-20',
-        },
-        body: JSON.stringify({
-          model: AI_MODEL.value(),
-          input: [
-            { type: 'text', text: buildPrompt(op as AiOp, text) },
-            { type: 'image', mime_type: mimeType, data: image },
-          ],
-          response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: aspect },
-        }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${await accessToken()}` },
+        body: JSON.stringify(buildEditBody(AI_MODEL.value(), op as AiOp, text, image, mimeType as string, aspect as string)),
         signal: AbortSignal.timeout(100_000),
       });
       if (!res.ok) {

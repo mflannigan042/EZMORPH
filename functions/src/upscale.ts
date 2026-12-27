@@ -1,9 +1,8 @@
-import { applicationDefault } from 'firebase-admin/app';
 import * as logger from 'firebase-functions/logger';
 import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-import { allowanceFor, finishEdit, takeOne } from './ai.js';
+import { accessToken, allowanceFor, finishEdit, takeOne } from './ai.js';
 import { monthKey } from './aiRules.js';
 import { buildUpscaleBody, cleanUpscale, imageFromUpscale } from './upscaleRules.js';
 
@@ -17,12 +16,6 @@ const VERTEX_LOCATION = defineString('VERTEX_LOCATION', { default: 'us-central1'
 const UPSCALE_ENABLED = defineString('UPSCALE_ENABLED', { default: 'true' });
 
 const NOT_NOW = 'Enlarging photos isn’t available right now. Please try again later. You weren’t charged an edit.';
-
-/** An access token for the function's own service account (it needs the "Vertex AI User" role). */
-async function accessToken(): Promise<string> {
-  const { access_token } = await applicationDefault().getAccessToken();
-  return access_token;
-}
 
 /**
  * Enlarges a photo 2x, 3x or 4x with Google's Vertex AI upscaler and returns the bigger picture.

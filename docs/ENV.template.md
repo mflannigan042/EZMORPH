@@ -8,7 +8,6 @@ Names and purposes only. Never put a real value in this file.
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Stripe API calls | Stripe Dashboard, Developers, API keys |
 | `STRIPE_WEBHOOK_SECRET` | Checking webhook signatures | Stripe Dashboard, the webhook endpoint |
-| `GEMINI_API_KEY` | AI edits | aistudio.google.com/apikey, on a project with billing |
 | `REVENUECAT_API_KEY` | Reading a customer's Google Play purchases (REST API v1 secret key) | RevenueCat, Project settings, API keys |
 | `REVENUECAT_WEBHOOK_AUTH` | Checking the RevenueCat webhook is really RevenueCat | A long random string you choose; paste the same value into the webhook's Authorization header in RevenueCat |
 

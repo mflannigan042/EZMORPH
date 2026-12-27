@@ -64,7 +64,6 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    npx firebase-tools login --no-localhost
    npx firebase-tools functions:secrets:set STRIPE_SECRET_KEY --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET --project ezmorph-a56a4
-   npx firebase-tools functions:secrets:set GEMINI_API_KEY --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_API_KEY --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_WEBHOOK_AUTH --project ezmorph-a56a4
    cat > functions/.env <<'E'
@@ -80,14 +79,14 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    Lessons from the first deploy (19 December 2026):
    - Run every command from inside the `EZMORPH` folder. From the home folder the CLI says "No currently active project", and `firebase init` is the wrong command.
    - `login --no-localhost` says "Already logged in" in Cloud Shell and shows no link; that is fine.
-   - **All five secrets must exist before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
+   - **All four secrets must exist before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
    - **Put the non-secret settings in `functions/.env` (the block above) before deploying.** Without them the CLI asks for each one (`WEB_ORIGINS`, `AI_MODEL`, and so on), and in Cloud Shell those prompts ended in "An unexpected error has occurred". The file stays in Cloud Shell and holds no secrets; there is nothing to commit.
    - The first deploy enables several APIs by itself ("missing required API… Enabling now") and sets a container-image cleanup policy; answer `1` day when asked.
    - On a first deploy one function can fail with HTTP 409 "Could not create bucket gcf-v2-sources-…" (several functions create the same build bucket at once). On 19 December `upscaleImage` was the one; deploying it alone (`--only functions:upscaleImage`) worked.
 
    - `STRIPE_SECRET_KEY`: paste the **test** secret key (Stripe Dashboard → Developers → API keys, starts with `sk_test_`).
    - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`).
-   - `GEMINI_API_KEY`: a Google AI Studio key (aistudio.google.com/apikey) from a project with **billing turned on** (paid tier). The AI edit function reads it; without it AI edits fail and aren't counted. The image model is `AI_MODEL` (default `gemini-nano-banana-3`); change it at deploy time if Google renames it.
+   - AI edits need no key. `aiEdit` calls Gemini on Google Cloud (`aiplatform.googleapis.com`, location `global`) as the function's own service account, billed to the Firebase project. Do steps 1 and 2 of "Enlarge photos (Vertex AI)" below once; they cover both. The image model is `AI_MODEL` (default `gemini-nano-banana-3`).
    - Each prompt hides what you paste. Keys never go in the repo or in chat.
 4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: the web app's domains must be listed. Add `ezmorph.app` and `www.ezmorph.app` (the defaults already cover `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`).
 
