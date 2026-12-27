@@ -18,10 +18,10 @@ test('routeFor maps the other destinations', () => {
   assert.equal(routeFor('video').pathname, '/video');
 });
 
-test('TOOLS lists the eight tools once each', () => {
+test('TOOLS lists the nine tools once each', () => {
   assert.deepEqual(
     TOOLS.map((t) => t.id).sort(),
-    ['ai', 'border', 'compress', 'filter', 'resize', 'stickers', 'text', 'upscale'],
+    ['ai', 'background', 'border', 'compress', 'filter', 'resize', 'stickers', 'text', 'upscale'],
   );
   assert.equal(TOOLS.filter((t) => t.group === 'tools').length, 4);
 });
