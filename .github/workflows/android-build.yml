@@ -2,13 +2,14 @@ name: Android preview build
 
 # Manual only. Builds a standalone Android APK on GitHub's free runners
 # (public repo) and keeps it as a downloadable artifact for 7 days.
-# This is a signed debug APK: it installs on any Android phone like a normal
-# app, with no PC or Metro needed while testing. It is signed with the stable
+# This is a release APK with the app's code inside: it installs on any Android
+# phone like a normal app, with no PC or Metro needed while testing. (A debug
+# APK opens the Expo development launcher instead.) It is signed with the stable
 # debug key so its SHA-1/SHA-256 are always the same; register those
 # fingerprints in Firebase (Google Sign-In checks SHA-1, Android App Links
 # checks SHA-256) or those features reject the build.
 #
-# Signing: a debug APK needs a keystore. If a repository secret ANDROID_KEYSTORE
+# Signing: an APK needs a keystore. If a repository secret ANDROID_KEYSTORE
 # (base64 of your .keystore/.jks file) is set, that keystore signs the build
 # and its fingerprints match your Play/EAS signing. Without it, a generated
 # debug keystore is used and the fingerprints DIFFER from the EAS ones you
@@ -97,9 +98,12 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - name: Build the APK (debug-signed, standalone)
+      - name: Build the APK (release, standalone)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon -Dkotlin.incremental=false
+        run: ./gradlew assembleRelease --no-daemon -Dkotlin.incremental=false
+        env:
+          # Source maps need SENTRY_AUTH_TOKEN; a test build does not upload them.
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
       - name: Show signing fingerprints
         run: |
@@ -112,6 +116,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ezmorph-android-${{ inputs.profile }}
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/*.apk
           retention-days: 7
           if-no-files-found: error
