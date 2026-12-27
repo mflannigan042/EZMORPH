@@ -21,7 +21,7 @@ What the Instasize-style feature list asks for, and where each item is in EZMorp
 | **Video resizing** | `/video` (Video in the top bar, and on Projects; web and Android): destination size or keep shape, trim, MP4 (or WebM on the web), quality or a file-size limit (10, 25, 50, 100 MB), keep or drop sound | Web built, driven in Chrome; **Android built and compiled, never run on a phone** (see below) |
 | Crop and aspect-ratio controls | Crop tab: Original, Match size, 1:1, 4:5, 5:4, 3:4, 4:3, 2:3, 3:2, 16:9, 9:16, 21:9, 2:1, 1:2, 1.91:1, plus zoom, move, rotate, flip | Built |
 | Colour editing | Filter tab: exposure, brightness, contrast, saturation, warmth, tint, clarity, fade, grain, vignette, sharpen | Built; clarity and grain shaders looked at in Chrome |
-| Filters and presets (130+) | 99 filters in 14 families (near-duplicates removed 27 December), filter strength, 12 one-tap styles | Built |
+| Filters and presets (130+) | 97 filters in 14 families (near-duplicates removed 27 December), filter strength, 12 one-tap styles | Built |
 | Photo collages | `/collage` (Collage in the top bar, and on Projects): 26 layouts for 2 to 9 photos, spacing, edge space, rounded corners, background, any destination size, Edit further | Built, driven in Chrome |
 | Magic Fill / expansion | AI Expand | Built (see above) |
 | Object removal | AI tab, Remove object | Built, not run with a real key |

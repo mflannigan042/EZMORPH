@@ -28,7 +28,7 @@ type Recipe = {
   sun: number;
   /** How far down the surface reaches, in short sides (0 = out of view). */
   surface: number;
-  /** How many small bubbles, and how many big ones (0..1). */
+  /** How many small bubbles, and how many big ones. Above 1 fills most of the picture outside the middle. */
   bubbles: number;
   big: number;
   /** How much skin and other warm colors near the middle keep their red (0..1). */
@@ -38,9 +38,7 @@ type Recipe = {
 const WATER: Record<string, Recipe> = {
   'deep-dive': { shallow: [0.012, 0.21, 0.3], deep: [0.001, 0.03, 0.075], depth: 1.25, murk: 1.25, light: 0.92, ripples: 0.45, scale: 4.2, shafts: 1.25, sun: 0.6, surface: 0, bubbles: 0.55, big: 0.15, warm: 0.45 },
   'reef-light': { shallow: [0.02, 0.36, 0.34], deep: [0.003, 0.085, 0.11], depth: 0.95, murk: 0.9, light: 1, ripples: 1, scale: 4.6, shafts: 0.8, sun: 0.56, surface: 0.085, bubbles: 0.7, big: 0.6, warm: 0.5 },
-  'aqua-pool': { shallow: [0.05, 0.5, 0.58], deep: [0.012, 0.25, 0.36], depth: 0.6, murk: 0.8, light: 1.22, ripples: 0.55, scale: 3.4, shafts: 0.35, sun: 0.45, surface: 0.1, bubbles: 0.12, big: 0, warm: 0.7 },
-  'sunlit-pool': { shallow: [0.04, 0.46, 0.68], deep: [0.012, 0.23, 0.45], depth: 0.62, murk: 0.7, light: 1.15, ripples: 1.25, scale: 3.8, shafts: 0.25, sun: 0.5, surface: 0.06, bubbles: 0.08, big: 0, warm: 0.7 },
-  'bubble-burst': { shallow: [0.035, 0.42, 0.62], deep: [0.008, 0.18, 0.36], depth: 0.65, murk: 0.75, light: 1.15, ripples: 0.45, scale: 4, shafts: 0.5, sun: 0.45, surface: 0.07, bubbles: 2.4, big: 3.4, warm: 0.7 },
+  'bubble-burst': { shallow: [0.035, 0.42, 0.62], deep: [0.008, 0.18, 0.36], depth: 0.65, murk: 0.75, light: 1.15, ripples: 0.45, scale: 4, shafts: 0.5, sun: 0.45, surface: 0.07, bubbles: 5, big: 6, warm: 0.7 },
 };
 
 /** The ids of the filters that draw water. */
@@ -206,6 +204,15 @@ half4 main(float2 p) {
   if (big > 0.0) {
     float4 n = bubble(q, 0.19, 5.6, 0.26 * big, 71.0, 0.16, 0.36, 0.035);
     if (n.w > 0.0) b = n;
+    if (big > 1.0) {
+      // A crowd: more middle-sized ones, and a few close to the camera.
+      n = bubble(q, 0.53, 21.0, 0.09 * big, 101.0, 0.16, 0.44, 0.10);
+      if (n.w > 0.0) b = n;
+      n = bubble(q, 0.83, 9.0, 0.09 * big, 131.0, 0.14, 0.42, 0.05);
+      if (n.w > 0.0) b = n;
+      n = bubble(q, 0.41, 3.7, 0.08 * big, 163.0, 0.18, 0.34, 0.03);
+      if (n.w > 0.0) b = n;
+    }
   }
   float2 at = uv + (bend + b.xy * b.w * 2.4) / wide * strength;
 
