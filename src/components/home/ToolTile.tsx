@@ -22,7 +22,7 @@ export function ToolTile({
   hint?: string;
   onPress: () => void;
   disabled?: boolean;
-  /** Needs a paid plan: shows a star. `locked` adds a padlock and stops presses. */
+  /** Needs a paid plan: shows a star. `locked` adds a padlock; its press should explain, not open the tool. */
   premium?: boolean;
   locked?: boolean;
 }) {
@@ -30,7 +30,7 @@ export function ToolTile({
     <HoverPressable
       accessibilityRole="button"
       accessibilityLabel={premiumLabel(hint ? `${label}. ${hint}` : label, premium, locked)}
-      disabled={disabled || locked}
+      disabled={disabled}
       hoverGlowRadius={Radius.tile}
       onPress={onPress}
       style={[styles.tile, hint ? styles.tileWide : null, disabled && { opacity: 0.5 }]}>

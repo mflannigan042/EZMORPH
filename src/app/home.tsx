@@ -8,6 +8,7 @@ import '@/components/focusRing';
 import { IconButton } from '@/components/IconButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { HoverPressable } from '@/components/HoverPressable';
+import { usePremiumPrompt } from '@/components/PremiumPrompt';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { RecentRow } from '@/components/home/RecentRow';
 import { ToolTile } from '@/components/home/ToolTile';
@@ -50,6 +51,7 @@ export default function Home() {
   const desktop = useLayoutMode() === 'desktop';
   const { width } = useWindowDimensions();
   const { user, isPaid } = useSession();
+  const askForPlan = usePremiumPrompt();
   const owner = user?.id ?? null;
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -190,7 +192,11 @@ export default function Home() {
       return;
     }
     const { tool, sub } = t.go;
-    if (!current || isLocked(tool, isPaid)) void start(tool, sub);
+    if (isLocked(tool, isPaid)) {
+      askForPlan(tool);
+      return;
+    }
+    if (!current) void start(tool, sub);
     else router.push({ pathname: '/editor', params: { project: current, tool, ...(sub ? { sub } : {}) } });
   };
 

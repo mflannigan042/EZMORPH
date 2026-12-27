@@ -12,6 +12,7 @@ import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
 import { GlowOverlay } from '../GlowOverlay';
 import { HoverPressable } from '../HoverPressable';
+import { usePremiumPrompt } from '../PremiumPrompt';
 import { PremiumMark, premiumLabel } from '../PremiumMark';
 import { Wordmark } from '../ui';
 import '../focusRing';
@@ -42,6 +43,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const current = useGlobalSearchParams<{ project?: string }>().project;
   const { width } = useWindowDimensions();
   const { user, isPaid } = useSession();
+  const askForPlan = usePremiumPrompt();
   const owner = user?.id ?? null;
   const railWidth = railWidthFor(width);
   const wide = railWidth === 232;
@@ -55,10 +57,10 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         key={id}
         accessibilityRole="button"
         accessibilityLabel={premiumLabel(label, premium, locked)}
-        disabled={locked}
         hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
+          if (locked) return askForPlan(id);
           // Away from the editor, a tool opens on the current photo instead of asking for a new one.
           const photo = project ?? readCurrentPhoto(owner);
           const action = railAction(pathname, current, id, photo);

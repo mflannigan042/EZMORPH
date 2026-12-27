@@ -11,6 +11,7 @@ import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
 import { GlowOverlay } from '../GlowOverlay';
 import { HoverPressable } from '../HoverPressable';
+import { usePremiumPrompt } from '../PremiumPrompt';
 import { PremiumMark, premiumLabel } from '../PremiumMark';
 import '../focusRing';
 import { TOOLS } from './nav';
@@ -18,6 +19,7 @@ import { TOOLS } from './nav';
 /** Phone tool strip: icon over label, scrolls sideways. The arrows show there are more tools and turn to them. */
 export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: ToolId) => void }) {
   const { isPaid } = useSession();
+  const askForPlan = usePremiumPrompt();
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [x, setX] = useState(0);
   const [view, setView] = useState(0);
@@ -51,10 +53,9 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
               key={t.id}
               accessibilityRole="button"
               accessibilityLabel={premiumLabel(t.label, premium, locked)}
-              disabled={locked}
               hoverGlowRadius={!on ? Radius.md : undefined}
               {...pressedProps(on)}
-              onPress={() => onChange(t.id)}
+              onPress={() => (locked ? askForPlan(t.id) : onChange(t.id))}
               onLayout={(e) => {
                 // Opened on a tool further along: bring it into sight, once.
                 if (!on || shown.current) return;
