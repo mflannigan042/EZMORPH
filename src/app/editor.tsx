@@ -125,7 +125,7 @@ async function makeThumb(
  * The preview: the Skia canvas sized to fit the space it is given, with the photo and layer touch handling on top.
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
-function Stage({ box }: { box: { w: number; h: number } }) {
+function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
   const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
   const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength) } : state;
@@ -184,12 +184,17 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   }, [edit, zoomable]);
 
   // The photo is narrower than a phone, so a pinch often starts just off its edge. Anywhere on the preview counts.
+  // If the preview goes away mid-touch, the panel must not stay locked.
+  useEffect(() => () => onTouching(false), [onTouching]);
   const edgePinch = useRef<{ dist: number; zoom: number } | null>(null);
   const spread = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
 
   return (
     <View
       style={[styles.stage, ownsTouch]}
+      onTouchStart={() => onTouching(true)}
+      onTouchEnd={(e) => onTouching(e.nativeEvent.touches.length > 0)}
+      onTouchCancel={() => onTouching(false)}
       onStartShouldSetResponder={() => zoomable && image !== null}
       onResponderTerminationRequest={() => false}
       onResponderMove={(e) => {
@@ -418,6 +423,8 @@ export default function Editor() {
   const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
   const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
+  /** Fingers are on the preview, so the panel below it must not scroll under a second finger. */
+  const [touchingPhoto, setTouchingPhoto] = useState(false);
   /** The photo the last AI edit opened, so the loader stays up until that picture is on screen. */
   const [aiResult, setAiResult] = useState<string | null>(null);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
@@ -1098,7 +1105,7 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={box} />
+          <Stage box={box} onTouching={setTouchingPhoto} />
         </View>
         {tool === 'filter' && <FilterDrawer />}
       </View>
@@ -1120,6 +1127,7 @@ export default function Editor() {
             ) : null
           }
           specBar={specBar}
+          panelLocked={touchingPhoto}
           active={tool}
           dock={<ToolDock value={tool} onChange={setTool} />}
           panel={

@@ -25,6 +25,8 @@ type WorkspaceProps = {
   /** Phone-only strip under the panel, such as the tool dock. */
   dock?: ReactNode;
   panel: ReactNode;
+  /** Holds the panel still while fingers are on the preview: on Android a pinch reaching onto it would scroll it. */
+  panelLocked?: boolean;
   actions: ReactNode;
   /** Drawn over the side panel on desktop, over the whole page on a phone. */
   overlay?: ReactNode;
@@ -91,7 +93,10 @@ export function Workspace(p: WorkspaceProps) {
           {header}
           {canvas}
           {p.specBar}
-          <ScrollView style={{ maxHeight: panelMaxHeightFor(height), flexGrow: 0 }} contentContainerStyle={styles.panelPad}>
+          <ScrollView
+            scrollEnabled={!p.panelLocked}
+            style={{ maxHeight: panelMaxHeightFor(height), flexGrow: 0 }}
+            contentContainerStyle={styles.panelPad}>
             {p.panel}
           </ScrollView>
           {actions}
@@ -130,9 +135,9 @@ const styles = StyleSheet.create({
   sideScroll: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },
   title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.cream, fontSize: 18 },
-  // Both sides are as wide as two buttons, so the title stays centred when Undo appears.
-  left: { minWidth: 96, flexDirection: 'row', gap: Spacing.sm },
-  right: { minWidth: 96, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
+  // Both sides are as wide as two captioned buttons and the gap (48 + 8 + 48), so the title stays centred when Undo appears.
+  left: { minWidth: 104, flexDirection: 'row', gap: Spacing.sm },
+  right: { minWidth: 104, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
   canvas: { flex: 1, minHeight: 0 },
   panelPad: { padding: Spacing.lg, gap: Spacing.md },
   actions: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
