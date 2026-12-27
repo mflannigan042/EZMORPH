@@ -13,6 +13,7 @@ import { parseColor, rgbaToHex } from '@/features/color/colorMath';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
 import { useEditor } from '@/features/editor/EditorContext';
 
+/** Zooms the photo. Only Resize & crop offers zoom (owner's choice). */
 export function ZoomSlider() {
   const { doc, edit } = useEditor();
   return (

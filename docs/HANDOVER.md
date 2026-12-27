@@ -1,5 +1,9 @@
 # Handover
 
+## 27 December 2026 (zoom only in Resize & crop)
+
+- Owner's choice: the photo zooms only in Resize & crop. The slider, pinch, scroll wheel and zoom badge are gone from Compress, Border, Filter, Text and Stickers (Enlarge and AI never had them). A zoom set in Resize & crop still applies everywhere and in the export; dragging the photo still works in every tool. Collage keeps its own zoom, and Background zoom in Border stays. This replaces the 26 December notes below.
+
 ## 27 December 2026 (AI loader)
 
 - A full-screen loader (`src/features/ai/AiLoader.tsx`) covers the editor while any AI tool works and until its picture is on screen: "Generating", or "Enlarging" for Enlarge. The owner supplied the design as a Tailwind/shadcn web component; it is rebuilt with React Native so it also works on Android, with no new packages. Colors are `LoaderColors` in `src/constants/theme.ts`.

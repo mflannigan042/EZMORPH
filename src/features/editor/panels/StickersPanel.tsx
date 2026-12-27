@@ -9,7 +9,7 @@ import { useEditor } from '@/features/editor/EditorContext';
 import { TEXT_COLORS } from '@/features/editor/fonts';
 import { EMOJI, SHAPES, type Layer, newEmoji, newShape } from '@/features/editor/layers';
 
-import { Card, styles, ZoomSlider } from './shared';
+import { Card, styles } from './shared';
 
 export function StickersPanel() {
   const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
@@ -46,9 +46,6 @@ export function StickersPanel() {
             </HoverPressable>
           ))}
         </View>
-      </Card>
-      <Card title="Move and zoom">
-        <ZoomSlider />
       </Card>
       {selectedLayer ? (
         <Card>

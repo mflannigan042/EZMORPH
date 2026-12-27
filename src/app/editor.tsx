@@ -146,7 +146,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   const selectedBox = placed.find((p) => p.layer.id === selected?.id)?.box ?? null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
-  // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
+  // Moving the photo: one finger pans. In Resize & crop, two fingers pinch-zoom and the wheel zooms on the web.
   const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
   const room = shapeRoom(shapeOf(doc.bgShape, doc.background), pw, ph);
   const fitted = cropped
@@ -169,8 +169,8 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   useEffect(() => {
     zoomNow.current = doc.zoom;
   }, [doc.zoom]);
-  // Enlarge and AI work on the whole photo, so they don't zoom.
-  const zoomable = tool !== 'upscale' && tool !== 'ai';
+  // Only Resize & crop zooms the photo (owner's choice). The zoom set there still shows in every other tool.
+  const zoomable = tool === 'resize';
   useEffect(() => {
     const el = overlayRef.current as unknown as HTMLElement | null;
     if (!zoomable || Platform.OS !== 'web' || !el?.addEventListener) return;
@@ -191,7 +191,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
         ))}
         {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
         {image && zoomable ? <ZoomBadge zoom={doc.zoom} /> : null}
-        {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
+        {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo. */}
         <View
           ref={overlayRef}
           style={StyleSheet.absoluteFill}
