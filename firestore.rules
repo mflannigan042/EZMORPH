@@ -22,6 +22,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // AI use: each person's count, and the day's total for everybody. Server only.
+    match /aiUsage/{uid} {
+      allow read, write: if false;
+    }
+    match /aiDaily/{day} {
+      allow read, write: if false;
+    }
+
     // Everything else is closed until a feature needs it.
     match /{document=**} {
       allow read, write: if false;

@@ -181,3 +181,18 @@ test('RevenueCat delete answers: 2xx deleted, 404 absent, everything else fails'
   assert.equal(revenueCatDeleteOutcome(404), 'absent');
   for (const status of [400, 401, 403, 429, 500, 503]) assert.equal(revenueCatDeleteOutcome(status), 'failed');
 });
+
+test('a store test purchase is marked as not live', () => {
+  const buy = (is_sandbox?: boolean) =>
+    entitlementFromSubscriber(subscriber('p', { expires_date: FUTURE }, { store: 'play_store', is_sandbox }), NOW);
+  assert.equal(buy(false).live, true);
+  assert.equal(buy(true).live, false);
+  assert.equal(buy(true).pro, true);
+  // The entitlement names a product that isn't in the purchase list: any test purchase makes it a test.
+  const odd: RcSubscriber = {
+    entitlements: { pro: { product_identifier: 'p:base', expires_date: FUTURE } },
+    subscriptions: { p: { expires_date: FUTURE, is_sandbox: true } },
+  };
+  assert.equal(entitlementFromSubscriber(odd, NOW).live, false);
+  assert.equal(entitlementFromSubscriber(null, NOW).live, false);
+});

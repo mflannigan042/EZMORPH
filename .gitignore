@@ -50,6 +50,8 @@ public/canvaskit.wasm
 firebase-debug.log
 firestore-debug.log
 functions/.env.local
+# Settings for one project: approved test accounts (this repository is public)
+functions/.env.ezmorph-a56a4
 functions/.secret.local
 
 /app-debug.apk

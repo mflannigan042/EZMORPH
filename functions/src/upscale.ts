@@ -33,21 +33,27 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
 
   const { limits } = await allowanceFor(uid);
   const month = monthKey(new Date());
-  const { used, slot } = await takeOne(uid, limits, month);
+  const taken = await takeOne(uid, limits, month);
+  const { used } = taken;
   const limit = limits.aiEditsPerMonth;
   let failed = true;
+  let billed = false;
 
   try {
     const project = process.env.GCLOUD_PROJECT ?? 'ezmorph-a56a4';
     const location = VERTEX_LOCATION.value();
     const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/publishers/google/models/${UPSCALE_MODEL.value()}:predict`;
+    const token = await accessToken();
+    // From here Google may charge, even if the answer never arrives; a refusal is free.
+    billed = true;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${await accessToken()}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(buildUpscaleBody(image, factor)),
       signal: AbortSignal.timeout(100_000),
     });
     if (!res.ok) {
+      billed = false;
       // 404 here usually means Google retired or renamed the model: change UPSCALE_MODEL.
       logger.error('Vertex AI upscale failed', { uid, status: res.status, model: UPSCALE_MODEL.value(), body: (await res.text()).slice(0, 500) });
       if (res.status === 400) {
@@ -68,6 +74,6 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
     logger.error('Vertex AI upscale did not finish', { uid, model: UPSCALE_MODEL.value(), err: String(err) });
     throw new HttpsError('unavailable', NOT_NOW);
   } finally {
-    await finishEdit(uid, month, slot, failed);
+    await finishEdit(uid, month, taken, { failed, billed });
   }
 });

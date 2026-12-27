@@ -32,6 +32,7 @@ export type RcSubscriber = {
       expires_date: string | null;
       period_type?: string;
       store?: string;
+      is_sandbox?: boolean;
       unsubscribe_detected_at?: string | null;
       billing_issues_detected_at?: string | null;
     }
@@ -47,6 +48,8 @@ export type PlayEntitlement = {
   renewsAt: number | null;
   endsAt: number | null;
   subscriptionId: string | null;
+  /** Bought with real money. False for a store's test purchase, which gets no AI (see aiGuard.ts). */
+  live: boolean;
 };
 
 function time(value: string | null | undefined): number | null {
@@ -63,6 +66,7 @@ const NO_PLAN = (source: EntitlementSource): PlayEntitlement => ({
   renewsAt: null,
   endsAt: null,
   subscriptionId: null,
+  live: false,
 });
 
 type RcEntitlement = NonNullable<RcSubscriber['entitlements']>[string];
@@ -95,8 +99,10 @@ export function entitlementFromSubscriber(subscriber: RcSubscriber | null | unde
   const { plan, ent } = current;
   const sub = subscriber?.subscriptions?.[ent.product_identifier];
   const source = sourceOf(ent);
+  // Without a matching purchase, one test purchase anywhere on the account is enough to call it a test.
+  const live = !(sub ? [sub] : Object.values(subscriber?.subscriptions ?? {})).some((s) => s.is_sandbox === true);
   if (ent.expires_date === null) {
-    return { pro: true, plan, status: 'active', source, renewsAt: null, endsAt: null, subscriptionId: ent.product_identifier };
+    return { pro: true, plan, status: 'active', source, renewsAt: null, endsAt: null, subscriptionId: ent.product_identifier, live };
   }
 
   const expires = time(ent.expires_date);
@@ -110,6 +116,7 @@ export function entitlementFromSubscriber(subscriber: RcSubscriber | null | unde
     renewsAt: stopped ? null : expires,
     endsAt: stopped ? expires : null,
     subscriptionId: ent.product_identifier,
+    live,
   };
 }
 

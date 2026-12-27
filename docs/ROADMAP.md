@@ -37,7 +37,9 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Test in-app plan changes on Android against Google Play (built, never run; see android-billing.md)
 - [ ] Owner: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then deploy functions and rules
 - [x] AI edits no longer need a `GEMINI_API_KEY`: they run on Google Cloud and are billed to the Firebase project
-- [ ] Test one of each AI edit with the real key
+- [ ] Test one of each AI edit on the live site
+- [ ] Firebase App Check on the callable functions (web and Android), so only the real app can call them
+- [ ] Owner: Firebase Authentication, SMS region policy: allow the United States only
 - [x] In-app "Report an AI result" in the AI tab (text only, no photo; reasons plus a note; `reportAiResult` function, `aiReports` collection, 10 a day per user, deleted with the account)
 - [ ] Owner: deploy the `reportAiResult` function and the new Firestore rules, then check one report appears in the `aiReports` collection in the Firebase console
 - [ ] Owner: the AI-generated content declaration in Play Console (the in-app reporting it asks for now exists)

@@ -1,5 +1,12 @@
 # Handover
 
+## 27 December 2026 (test-mode lock and daily AI cap)
+
+- Checkout is in Stripe test mode and the plans screen shows the public test card, so anyone could get Max for nothing and spend our Google money. `functions/src/aiGuard.ts` (pure, tested) adds two checks to `aiEdit` and `upscaleImage`: a plan bought in a store's test mode gets no AI unless its Firebase user ID is in `AI_TEST_USERS`, and all accounts together get `AI_DAILY_LIMIT` AI edits a UTC day (150; 0 turns AI off).
+- Entitlements now carry `live` (Stripe `livemode`, RevenueCat `is_sandbox`). Older documents have no `live` and count as test ones until the store next syncs them. The daily total is in Firestore `aiDaily/{day}`; an edit Google refused is given back, one that timed out is not.
+- Run against a local Firestore with a stand-in Google: Free, test, approved and paid accounts, refusal, timeout, and six edits at once with two left. NOT deployed. The app still shows the AI tools to a test buyer; the server's message explains the refusal.
+- Still to do: Firebase App Check before launch, and the SMS region policy (US only) in the Firebase console.
+
 ## 27 December 2026 (zoom only in Resize & crop)
 
 - Owner's choice: the photo zooms only in Resize & crop. The slider, pinch, scroll wheel and zoom badge are gone from Compress, Border, Filter, Text and Stickers (Enlarge and AI never had them). A zoom set in Resize & crop still applies everywhere and in the export; dragging the photo still works in every tool. Collage keeps its own zoom, and Background zoom in Border stays. This replaces the 26 December notes below.

@@ -92,6 +92,12 @@ Still to do in Firebase (project `ezmorph-a56a4`):
 
 Checkout only sends people back to these web addresses: `https://ezmorph.app`, `https://www.ezmorph.app`, `https://ezmorph-a56a4.web.app`, `https://ezmorph-a56a4.firebaseapp.com` and `http://localhost:8081`. To add another, change `WEB_ORIGINS` (set it in `functions/.env` and redeploy).
 
+## Keeping AI costs under control
+
+- **Test purchases get no AI.** While Stripe is in test mode anyone can "buy" a plan with the public test card. Only the accounts in `AI_TEST_USERS` can then use AI. It is a comma-separated list of Firebase user IDs (Firebase console, Authentication, Users, "User UID"), not emails: an email on a password account may not belong to the person. Keep it out of git (this repository is public) in `functions/.env.ezmorph-a56a4`, which is git-ignored and overrides `functions/.env`.
+- **A daily total for everybody.** `AI_DAILY_LIMIT` in `functions/.env` (150, about $5 of pictures a day). Raise it as real customers arrive, or everybody's AI stops when it is reached. `0` turns AI off. It starts again at midnight UTC.
+- After changing either one, deploy `functions:aiEdit,functions:upscaleImage`.
+
 ## Enlarge photos (Vertex AI)
 
 The Enlarge tool in the AI tab calls Google's Imagen upscale model on Vertex AI from the `upscaleImage` function. It uses the function's own Google account, so there is no key to paste.
