@@ -1,5 +1,9 @@
 # Handover
 
+## 27 December 2026 (standalone Android APK)
+
+- The **Android preview build** workflow (`.github/workflows/android-build.yml`) now runs `assembleRelease`. It ran `assembleDebug`, and with `expo-dev-client` installed a debug APK opens the Expo development launcher instead of the app. Sentry source-map upload is off for this build. The new APK has not been run on a phone yet.
+
 ## 26 December 2026 (themed borders)
 
 - Border tool > Themed borders: 19 full-color borders (flowers, sunflowers, hearts, trees, grass, autumn leaves, brick, wood, fabric, checkers, stripes, polka dots, dinosaurs, stars, space, universe, ocean waves, snowflakes, confetti). Original art in `src/features/editor/themedFrames.ts`, drawn like the line styles; choosing one widens the border to at least 10%.
