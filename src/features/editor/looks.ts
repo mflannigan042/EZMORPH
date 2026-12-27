@@ -380,12 +380,51 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-export const LOOKS: Look[] = [
+/**
+ * Filters taken out of the picker on 27 December 2026 because they looked almost the same as one that stayed.
+ * Their recipes stay above and `buildMatrix` still draws them, so saved projects that use one open the same.
+ */
+const RETIRED = new Set([
+  // Warm
+  'amber', 'terracotta', 'sunbaked', 'copper', 'marmalade', 'cider', 'biscuit', 'saffron', 'toasted', 'low-embers',
+  'warm-glow',
+  // Cool
+  'glacier', 'harbor', 'arctic', 'mist', 'deep-water', 'seafoam',
+  // Black & white
+  'silver', 'graphite', 'pearl', 'newsprint', 'coal', 'platinum', 'studio-mono', 'soft-mono', 'silent-reel',
+  // Duotone
+  'rose-ash', 'sepia-ink', 'brass', 'ocean-ink', 'forest-ink', 'steel-blue', 'clay', 'sandstone', 'pine',
+  'copper-duo', 'frost-duo', 'redwood',
+  // Film
+  'matinee', 'drive-in', 'cellar-door', 'candid', 'contact-sheet', 'slow-shutter', 'pocket-camera', 'disposable',
+  'expired', 'roll-400', 'cross-street', 'silver-halide',
+  // Cinematic
+  'overcast-drama', 'blockbuster', 'heist', 'last-light', 'iron-sky', 'trailer',
+  // Bright & soft
+  'cloud', 'daylight', 'linen', 'milk', 'blush', 'petal', 'cotton', 'bright-studio', 'whisper',
+  // Vivid
+  'pop', 'punch', 'tropic', 'electric', 'fresh', 'summer', 'full-colour', 'jewel', 'bloom',
+  // Vintage
+  'family-album', 'yearbook', 'snapshot-78', 'nineties', 'amber-print', 'old-paper', 'dime-store', 'lost-slide',
+  // Creative
+  'cross-process',
+  // Time of day
+  'high-sun', 'overcast', 'twilight', 'candlelight',
+  // Everyday
+  'skin-soft', 'profile-pro', 'fresh-plate', 'cafe-table', 'alpine', 'desert-road', 'coastline', 'catalog',
+  'matte-product',
+]);
+
+/** Every look ever offered, retired ones included. Only for drawing a saved project. */
+const ALL_LOOKS: Look[] = [
   ...CLASSIC_LOOKS.map((l) => ({ ...l, category: 'Classic' })),
   ...(Object.entries(FAMILIES) as [Exclude<LookCategory, 'Classic'>, [string, Recipe][]][]).flatMap(([category, list]) =>
     list.map(([name, recipe]) => ({ id: slug(name), name, matrix: fromRecipe(recipe), category })),
   ),
 ];
+
+/** The looks a person can choose from. */
+export const LOOKS: Look[] = ALL_LOOKS.filter((l) => !RETIRED.has(l.id));
 
 /** The looks in one family, in the order they are listed. */
 export function looksIn(category: string): Look[] {
@@ -394,7 +433,7 @@ export function looksIn(category: string): Look[] {
 
 /** The family a look belongs to ("Classic" for an unknown id). */
 export function categoryOfLook(id: string): string {
-  return LOOKS.find((l) => l.id === id)?.category ?? 'Classic';
+  return ALL_LOOKS.find((l) => l.id === id)?.category ?? 'Classic';
 }
 
 /** Magenta (positive) or green (negative) tint. */
@@ -447,7 +486,7 @@ export function lookAtStrength(matrix: number[], strength: number): number[] {
 
 /** Combine a look (at the chosen strength) with the color sliders. */
 export function buildMatrix(lookId: string, adj: Adjustments, strength = 100): number[] {
-  const look = LOOKS.find((l) => l.id === lookId) ?? LOOKS[0];
+  const look = ALL_LOOKS.find((l) => l.id === lookId) ?? ALL_LOOKS[0];
   return chain(
     lookAtStrength(look.matrix, strength),
     exposure((adj.exposure / 100) * MAX_EXPOSURE_STOPS),

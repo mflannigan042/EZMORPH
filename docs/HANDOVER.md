@@ -1,5 +1,9 @@
 # Handover
 
+## 27 December 2026 (half the filters)
+
+- The Filter tool now offers 95 choices (Original and 94 filters) instead of 191. The ones that went looked nearly the same as one that stayed, measured on 19 sample colors (skin, sky, leaves, sand, grays), then balanced by hand across families. They are listed in `RETIRED` in `src/features/editor/looks.ts`; saved projects that use one still draw the same, but no filter shows as selected.
+
 ## 27 December 2026 (standalone Android APK)
 
 - The **Android preview build** workflow (`.github/workflows/android-build.yml`) now runs `assembleRelease`. It ran `assembleDebug`, and with `expo-dev-client` installed a debug APK opens the Expo development launcher instead of the app. Sentry source-map upload is off for this build. The new APK has not been run on a phone yet.
