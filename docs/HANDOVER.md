@@ -1,5 +1,10 @@
 # Handover
 
+## 27 December 2026 (pinching moves only the photo)
+
+- On a phone's browser, a pinch with a finger just off the photo's edge zoomed the whole page. The preview in the editor and Collage now has `touch-action: none` (`ownsTouch` in `src/components/touch.ts`), and in Resize & crop a pinch anywhere on the preview zooms the photo. The rest of the page keeps the browser's own zoom, on purpose (WCAG 1.4.4).
+- Reproduced and checked in Chrome emulating a Pixel 7 with raw touch events, old build against new. Not tried on a real phone. The Android app has no page to zoom, so this doesn't explain the same report there.
+
 ## 27 December 2026 (AI is live)
 
 - The owner deployed the AI functions and reports that AI works on the live site. This replaces the "NOT deployed" and "NOT yet run against Google" notes in the entries below. Not recorded: which tools were tried, whether Enlarge works, and whether a test-card account other than the approved one is refused.

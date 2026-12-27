@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
+import { ownsTouch } from '@/components/touch';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -182,8 +183,23 @@ function Stage({ box }: { box: { w: number; h: number } }) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [edit, zoomable]);
 
+  // The photo is narrower than a phone, so a pinch often starts just off its edge. Anywhere on the preview counts.
+  const edgePinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const spread = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+
   return (
-    <View style={styles.stage}>
+    <View
+      style={[styles.stage, ownsTouch]}
+      onStartShouldSetResponder={() => zoomable && image !== null}
+      onResponderTerminationRequest={() => false}
+      onResponderMove={(e) => {
+        const { touches } = e.nativeEvent;
+        if (touches.length < 2) edgePinch.current = null;
+        else if (!edgePinch.current) edgePinch.current = { dist: spread(touches), zoom: doc.zoom };
+        else edit({ zoom: pinchZoom(edgePinch.current.zoom, edgePinch.current.dist, spread(touches)) }, 'pinch');
+      }}
+      onResponderRelease={() => (edgePinch.current = null)}
+      onResponderTerminate={() => (edgePinch.current = null)}>
       <View style={[styles.frame, { width: pw, height: ph }]}>
         <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
@@ -220,7 +236,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
             const p = photoDrag.current;
             if (p && photoFit) {
               if (touches.length >= 2) {
-                const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+                const dist = spread(touches);
                 if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
                 else if (zoomable) edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
               } else if (p.dist) {

@@ -14,6 +14,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
 import { SpecBar } from '@/components/SpecBar';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
+import { ownsTouch } from '@/components/touch';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -225,7 +226,7 @@ function CollagePreview({
   if (sel && !selectedPath) throw new Error(`Could not create ${state.photoShape} collage selection outline`);
 
   return (
-    <View style={styles.stage}>
+    <View style={[styles.stage, ownsTouch]}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
           {state.backdrop?.kind === 'transparent' || shapeOf(state.backdrop?.bgShape) !== 'full' ? <Checkerboard width={pw} height={ph} /> : null}
