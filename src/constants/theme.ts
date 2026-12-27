@@ -30,6 +30,21 @@ export const Colors = {
   planSelected: '#202D3B', // background of the selected plan on the paywall
 } as const;
 
+/** The full-screen "AI is working" loader (`src/features/ai/AiLoader.tsx`): a blue glow on a deep blue fade. */
+export const LoaderColors = {
+  top: '#1A3379',
+  middle: '#0F172A',
+  bottom: '#000000',
+  letter: '#FFFFFF',
+  sky: '#38BDF8',
+  skyDeep: '#0284C7',
+  blue: '#005DFF',
+  blueSoft: '#60A5FA',
+  navy: '#1E40AF',
+  haloSky: 'rgba(56,189,248,0.3)',
+  haloBlue: 'rgba(0,93,255,0.2)',
+} as const;
+
 /** Window widths that choose the layout. Desktop shell is web only. */
 export const Layout = {
   desktopMin: 960,

@@ -1,5 +1,11 @@
 # Handover
 
+## 27 December 2026 (AI loader)
+
+- A full-screen loader (`src/features/ai/AiLoader.tsx`) covers the editor while any AI tool works and until its picture is on screen: "Generating", or "Enlarging" for Enlarge. The owner supplied the design as a Tailwind/shadcn web component; it is rebuilt with React Native so it also works on Android, with no new packages. Colors are `LoaderColors` in `src/constants/theme.ts`.
+- Added to the owner's design: a "This can take a minute." line, and a Hide button (also Escape and Android's Back) that leaves the edit running. With reduced motion it stands still.
+- Driven in Chrome with a stand-in AI answer (AI Expand: success, failure, Escape, reduced motion; phone and desktop widths). Not checked: Enlarge's loader on screen, Android, iPhone. Android older than 10 can't draw the ring's inner glow.
+
 ## 27 December 2026 (AI tools said "busy" for every failure)
 
 - The owner reported that every AI tool answers "AI is busy". `aiEdit` gave that answer for any failure, so a bad key, missing billing or a wrong model name looked like a busy service. `geminiFailure` in `functions/src/aiRules.ts` now separates them: "busy" only for trouble that passes by itself (408, 429, 5xx, timeouts). The function log names the cause (`access`, `billing`, `model`, `quota`, `request`, `google`), and timeouts are logged too.

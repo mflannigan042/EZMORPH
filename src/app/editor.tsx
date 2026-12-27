@@ -66,6 +66,7 @@ import { makeExportFiles } from '@/features/export/makeFiles';
 import { renderEdit } from '@/features/export/render';
 import { clearCurrentPhoto, currentEdits, readCurrentPhoto, setCurrentPhoto } from '@/features/current/currentPhoto';
 import { useKept } from '@/features/current/useKept';
+import { AiLoader } from '@/features/ai/AiLoader';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { greenScreenToPng } from '@/features/ai/cutout';
 import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
@@ -401,6 +402,8 @@ export default function Editor() {
   const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
   const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
+  /** The photo the last AI edit opened, so the loader stays up until that picture is on screen. */
+  const [aiResult, setAiResult] = useState<string | null>(null);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
   const [hoverLookId, setHoverLookId] = useState<string | null>(null);
@@ -779,6 +782,7 @@ export default function Editor() {
       });
       setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
       const afterSource = await openPhoto(await aiResultUri(result.image, result.mimeType));
+      setAiResult(afterSource);
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
         { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 },
@@ -829,10 +833,10 @@ export default function Editor() {
         // The AI draws the subject on flat green; the green is made transparent here, on the device.
         const png = greenScreenToPng(result.image);
         if (!png) throw new CutoutError();
-        await openPhoto(await aiResultUri(png, 'image/png'));
+        setAiResult(await openPhoto(await aiResultUri(png, 'image/png')));
         setFormat('png');
       } else {
-        await openPhoto(await aiResultUri(result.image, result.mimeType));
+        setAiResult(await openPhoto(await aiResultUri(result.image, result.mimeType)));
       }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
       edit(
@@ -1119,6 +1123,9 @@ export default function Editor() {
           status={status}
           project={projectId}
         />
+        {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? (
+          <AiLoader text={tool === 'upscale' ? 'Enlarging' : 'Generating'} />
+        ) : null}
         {picker.dragging ? (
           <View pointerEvents="none" style={styles.dropZone}>
             <Text style={styles.dropText}>Drop a photo to edit</Text>
