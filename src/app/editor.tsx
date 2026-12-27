@@ -129,7 +129,7 @@ async function makeThumb(
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
   const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
-  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), water: waterFor(hoverLookId, doc.lookStrength) } : state;
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), water: waterFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 

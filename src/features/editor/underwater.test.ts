@@ -27,6 +27,16 @@ test('the shader inputs are listed in the order the shader declares them', () =>
   assert.ok(waterUniformList(water, BOX).every(Number.isFinite));
 });
 
+test('the water carries the adjustments but not the flat tint', () => {
+  const warm = { ...NO_ADJUSTMENTS, exposure: 40, warmth: 30 };
+  assert.deepEqual(waterFor('deep-dive', 100, warm)?.matrix, buildMatrix('original', warm));
+  assert.deepEqual(waterFor('deep-dive')?.matrix, buildMatrix('original', NO_ADJUSTMENTS));
+  const { toRed, toBlue } = waterUniforms(waterFor('deep-dive', 100, warm)!, BOX);
+  const m = buildMatrix('original', warm);
+  assert.deepEqual(toRed, [m[0], m[1], m[2], m[4]]);
+  assert.deepEqual(toBlue, [m[10], m[11], m[12], m[14]]);
+});
+
 test('gray turns to water while skin stays warm', () => {
   const apply = (m: number[], [r, g, b]: number[]) => [0, 1, 2].map((i) => m[i * 5] * r + m[i * 5 + 1] * g + m[i * 5 + 2] * b + m[i * 5 + 4]);
   for (const id of WATER_IDS) {

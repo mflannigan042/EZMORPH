@@ -382,7 +382,7 @@ const FAMILIES: Record<Exclude<LookCategory, 'Classic'>, [string, Recipe][]> = {
     ['Matte Product', { l: 0.05, c: 0.98, s: 0.9, e: 0.1 }],
     ['Street Gritty', { s: 0.7, c: 1.35, e: -0.05 }],
   ],
-  // The tint only. Ripples, bubbles and darker edges are drawn over the photo by underwater.ts, by the same ids.
+  // Only a stand-in tint, for a photo background and while thumbnails load. The filter itself is the water in underwater.ts, by the same ids.
   Underwater: [
     ['Deep Dive', { k: 0.7, s: 0.9, c: 1.12, g: [0.74, 0.95, 0.98], o: [-0.03, 0.02, 0.05] }],
     ['Reef Light', { k: 0.8, s: 0.9, c: 1.12, g: [0.7, 1, 0.95], o: [0.01, 0.03, 0.06] }],

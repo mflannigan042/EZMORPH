@@ -2,8 +2,9 @@
 
 ## 27 December 2026 (Underwater filters)
 
-- Five filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Aqua Pool, Sunlit Pool, Bubble Burst. Each is a tint (`looks.ts`, with a new `k` that keeps skin warm) plus water drawn over the photo: ripples of light, a bright surface, darker edges and bubbles that keep off the middle (`underwater.ts`, a generated shader, no picture files). The older Underwater filter in Creative is unchanged.
-- Driven in Chrome: thumbnails, preview and JPG export match. All five drawn on test pictures, not on a real photo of a person. Not checked: Android (speed of the shader on an older phone especially). Batch offers only the Classic filters, so not these.
+- Five filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Aqua Pool, Sunlit Pool, Bubble Burst. The older Underwater filter in Creative is unchanged.
+- The owner approved a realistic version, which replaced the first one the same day. One generated shader (`underwater.ts`, no picture files) now draws the photo itself: it bends it, blurs what is far from the middle, folds sunlight onto it, takes red out with distance, and adds light shafts, the surface from below and bubbles that act as lenses. Each filter is a row of settings in `WATER`. The person's adjustments go in as `Water.matrix`; the tints in `looks.ts` are only a stand-in for a photo background and while thumbnails load. The five thumbnails share one graphics drawing (`WaterStrip`), because one takes about 0.8 s on the CPU.
+- Checked in Chrome: thumbnails, preview and JPG export match (export about 1.7 s on a test machine without a graphics card); turned and flipped, sharpened, see-through, rounded and half-strength photos on a phone-size screen. Drawn on animal and object photos and a drawn face, not on a real photo of a person. NOT checked: Android. The shader is much heavier than the first version, so try it on an older phone before launch. Batch offers only the Classic filters, so not these.
 
 ## 27 December 2026 (pinching moves only the photo)
 

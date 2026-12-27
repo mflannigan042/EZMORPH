@@ -144,7 +144,7 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     frame: doc.frame,
     frameColor: doc.frameColor,
     matrix,
-    water: waterFor(doc.look, doc.lookStrength),
+    water: waterFor(doc.look, doc.lookStrength, doc.adj),
     vignette: doc.adj.vignette,
     sharpen: doc.adj.sharpen,
     clarity: doc.adj.clarity,

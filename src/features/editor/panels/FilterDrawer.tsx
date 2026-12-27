@@ -1,4 +1,4 @@
-import { ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
+import { ImageFormat, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Platform, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
@@ -8,9 +8,9 @@ import { IconButton } from '@/components/IconButton';
 import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
-import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
-import { waterEffect } from '@/features/editor/EditorCanvas';
-import { waterFor, waterUniformList, type Water } from '@/features/editor/underwater';
+import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments, type Look } from '@/features/editor/looks';
+import { WaterStrip } from '@/features/editor/EditorCanvas';
+import { WATER_IDS, waterFor } from '@/features/editor/underwater';
 import { renderEdit } from '@/features/export/render';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
@@ -22,45 +22,39 @@ const COPIES = 3;
 const LOOPED = Array.from({ length: COUNT * COPIES }, (_, i) => LOOKS[i % COUNT]);
 const IDENTITY = buildMatrix('original', NO_ADJUSTMENTS, 100);
 
-/** Water is slow to draw on the CPU, so each kind is drawn once, small, and stretched over every thumbnail after that. */
-const WATER_PX = 64;
-const waterThumbs = new Map<string, SkImage | null>();
-function waterThumb(water: Water): SkImage | null {
-  let made = waterThumbs.get(water.id);
-  if (made === undefined) {
-    const surface = Skia.Surface.Make(WATER_PX, WATER_PX);
-    if (surface) {
-      const paint = Skia.Paint();
-      paint.setShader(waterEffect().makeShader(waterUniformList({ ...water, strength: 1 }, { x: 0, y: 0, w: WATER_PX, h: WATER_PX })));
-      surface.getCanvas().drawPaint(paint);
-      surface.flush();
-      made = surface.makeImageSnapshot();
-    } else made = null;
-    waterThumbs.set(water.id, made);
-  }
-  return made;
-}
-
 /** The photo with one filter, drawn on the CPU so that many thumbnails never use up the browser's graphics contexts. */
-function filtered(base: SkImage, matrix: number[], water: Water | null): string | null {
+function filtered(base: SkImage, matrix: number[]): string | null {
   const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
   if (!surface) return null;
   const paint = Skia.Paint();
   paint.setColorFilter(Skia.ColorFilter.MakeMatrix(matrix));
   surface.getCanvas().drawImage(base, 0, 0, paint);
-  const wet = water ? waterThumb(water) : null;
-  if (water && wet) {
-    const over = Skia.Paint();
-    over.setAlphaf(water.strength);
-    const full = Skia.XYWHRect(0, 0, WATER_PX, WATER_PX);
-    surface.getCanvas().drawImageRect(wet, full, Skia.XYWHRect(0, 0, THUMB_PX, THUMB_PX), over);
-  }
   surface.flush();
   const shot = surface.makeImageSnapshot();
   const data = shot.encodeToBase64(ImageFormat.JPEG, 80);
   shot.dispose();
   surface.dispose();
   return `data:image/jpeg;base64,${data}`;
+}
+
+/** The Underwater thumbnails, by filter id. Water is slow on the CPU, so all of them share one drawing on the graphics chip. */
+async function waterThumbs(base: SkImage, adj: Adjustments, strength: number): Promise<Map<string, string>> {
+  const made = new Map<string, string>();
+  const waters = WATER_IDS.map((id) => waterFor(id, strength, adj)).filter((w) => w !== null);
+  if (!waters.length) return made;
+  const strip = await drawAsImage(<WaterStrip image={base} waters={waters} cell={THUMB_PX} />, { width: THUMB_PX * waters.length, height: THUMB_PX });
+  const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
+  if (!strip || !surface) return made;
+  waters.forEach((w, i) => {
+    surface.getCanvas().clear(Skia.Color('black'));
+    surface.getCanvas().drawImage(strip, -i * THUMB_PX, 0);
+    surface.flush();
+    const shot = surface.makeImageSnapshot();
+    made.set(w.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
+    shot.dispose();
+  });
+  surface.dispose();
+  return made;
 }
 
 /**
@@ -126,9 +120,24 @@ export function FilterDrawer() {
       cache.set(thumbKey, (made = new Map()));
     }
     let uri = made.get(look.id);
-    if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength), waterFor(look.id, doc.lookStrength))));
-    return uri;
+    // An Underwater filter shows its tint until the water is drawn.
+    if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength))));
+    return (wet?.key === thumbKey && wet.uris.get(look.id)) || uri;
   };
+
+  const [wet, setWet] = useState<{ key: string; uris: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (!base || !open) return;
+    let live = true;
+    waterThumbs(base.image, doc.adj, doc.lookStrength)
+      .then((uris) => live && setWet({ key: thumbKey, uris }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // `thumbKey` holds the adjustments and the strength.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, open, thumbKey]);
 
   // Never leave a tried-on filter on the preview after the drawer goes.
   useEffect(() => () => setHoverLookId(null), [setHoverLookId]);
@@ -183,7 +192,7 @@ export function FilterDrawer() {
             horizontal
             data={LOOPED}
             keyExtractor={(_, i) => String(i)}
-            extraData={`${thumbKey}|${doc.look}`}
+            extraData={`${thumbKey}|${doc.look}|${wet?.key}`}
             style={styles.list}
             showsHorizontalScrollIndicator={false}
             getItemLayout={(_, index) => ({ length: ITEM_W, offset: ITEM_W * index, index })}
