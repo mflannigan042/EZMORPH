@@ -59,7 +59,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 | As a user I can split a picture into a 2–10 slide carousel | Built, tried on web | Device test |
 | As a user I can come back to a saved project | Built, tried on web | Device test |
 | As a user I can export or share a full-size JPG | Built | Device test |
-| As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | `GEMINI_API_KEY`, deploy, live test |
+| As a user I can use AI Expand, background removal, background swap and object removal | Built, not tested with a live key (background removal was driven in Chrome with a stubbed reply) | Vertex AI API and role, deploy, live test |
 | As a user I can resize or convert up to 50 photos at once, and make a collage | Built 19 December, driven in Chrome | Device test |
 | As a user I can resize a video | Built 19 December (`/video`): web driven in Chrome; Android written and compiled but not run on a phone | Run on a real Android phone (new development build), Safari and Firefox check |
 | As a web user I can buy a plan and manage it | Built, tested in Stripe test mode | Deploy, then live mode |
@@ -75,7 +75,7 @@ Status on 17 December 2026. "Built" means the code exists; it doesn't mean it ha
 - FR-4: Android purchases must write the same `entitlements/{uid}` fields (`pro`, `plan`, `status`), because the AI function reads them.
 - FR-5: AI allowances are counted on the server in `aiUsage/{uid}`.
 - FR-6: An AI result opens as a new project so the original stays.
-- FR-7: A photo sent for an AI edit is not stored by us after the result returns. Google's Gemini API keeps it for a limited time for misuse checks, and does not use it to improve its products only while the key's Google Cloud project has Cloud Billing on.
+- FR-7: A photo sent for an AI edit is not stored by us after the result returns. Google Cloud may keep it for a limited time for misuse checks, and does not train on it (Google Cloud Service Specific Terms).
 - FR-8: Release 1 sign-in is Google, email and phone. Release 2 adds Apple.
 - FR-9: A user can report an offensive or harmful AI result inside the app (Google Play requires this). The report is text only (tool, reason, short note), never the photo, and is deleted with the account.
 - FR-10: A "KB" is 1,024 bytes, so "under 100 KB" means at most 102,400 bytes.
@@ -422,7 +422,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 - Editing, import and export run on the device. Only AI edits (including Enlarge) send a photo, and the app says so first. Test: the network log during a non-AI edit shows no request carrying image data.
 - Strip location (GPS) metadata on export by default.
 - Sign-in uses Firebase Auth (Google, email or phone). We never handle card numbers; Stripe and the stores do. Account deletion removes the account and its data (Part A, `/delete-account`).
-- Any AI call that uploads says so with a plain hint under the AI button before it happens (decided 19 December 2026: a hint is enough, there is no sheet or extra confirm step). We do not store the photo after the result returns; the privacy policy also states Google's own retention for the Gemini API (Part A FR-7).
+- Any AI call that uploads says so with a plain hint under the AI button before it happens (decided 19 December 2026: a hint is enough, there is no sheet or extra confirm step). We do not store the photo after the result returns; the privacy policy also states Google's own retention (Part A FR-7).
 - Secrets: only public SDK keys in the client. The Gemini key and Stripe secrets live in Cloud Functions secrets; no private keys in the repo; `.env.example` lists names only.
 - Play Data safety form completed truthfully (section 14).
 - Children: product is for everyone; no ads, no tracking of children; policy states this.

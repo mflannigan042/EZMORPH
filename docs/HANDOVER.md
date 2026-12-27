@@ -1,5 +1,44 @@
 # Handover
 
+## 27 December 2026 (Underwater filters)
+
+- Three filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Bubble Burst. Aqua Pool and Sunlit Pool were made too and removed the same day at the owner's request, before any release, so no saved project uses them; Bubble Burst got many more bubbles, small and big. The older Underwater filter in Creative is unchanged.
+- The owner approved a realistic version, which replaced the first one the same day. One generated shader (`underwater.ts`, no picture files) now draws the photo itself: it bends it, blurs what is far from the middle, folds sunlight onto it, takes red out with distance, and adds light shafts, the surface from below and bubbles that act as lenses. Each filter is a row of settings in `WATER`. The person's adjustments go in as `Water.matrix`; the tints in `looks.ts` are only a stand-in for a photo background and while thumbnails load. The three thumbnails share one graphics drawing (`WaterStrip`), because one takes about 0.8 s on the CPU.
+- Checked in Chrome: thumbnails, preview and JPG export match (export 2 to 2.5 s on a test machine without a graphics card); turned and flipped, sharpened, see-through, rounded and half-strength photos on a phone-size screen. Drawn on animal and object photos and a drawn face, not on a real photo of a person. NOT checked: Android. The shader is much heavier than the first version, so try it on an older phone before launch. Batch offers only the Classic filters, so not these.
+
+## 27 December 2026 (pinching moves only the photo)
+
+- On a phone's browser, a pinch with a finger just off the photo's edge zoomed the whole page. The preview in the editor and Collage now has `touch-action: none` (`ownsTouch` in `src/components/touch.ts`), and in Resize & crop a pinch anywhere on the preview zooms the photo. The rest of the page keeps the browser's own zoom, on purpose (WCAG 1.4.4).
+- Reproduced and checked in Chrome emulating a Pixel 7 with raw touch events, old build against new. Not tried on a real phone. The Android app has no page to zoom, so this doesn't explain the same report there.
+- The owner sees the screen move in the installed Android app (the GitHub APK). NOT reproduced: no Android device or emulator here. Two real causes of movement were removed: the panel under the photo no longer scrolls while fingers are on the preview (`panelLocked` on `Workspace`), and the title no longer shifts when Undo appears. Needs a new APK and a try on the phone; if it still moves, ask for a screen recording.
+
+## 27 December 2026 (AI is live)
+
+- The owner deployed the AI functions and reports that AI works on the live site. This replaces the "NOT deployed" and "NOT yet run against Google" notes in the entries below. Not recorded: which tools were tried, whether Enlarge works, and whether a test-card account other than the approved one is refused.
+- The web app changes on this branch (AI loader, zoom only in Resize & crop, Privacy Policy wording) are not live yet.
+
+## 27 December 2026 (test-mode lock and daily AI cap)
+
+- Checkout is in Stripe test mode and the plans screen shows the public test card, so anyone could get Max for nothing and spend our Google money. `functions/src/aiGuard.ts` (pure, tested) adds two checks to `aiEdit` and `upscaleImage`: a plan bought in a store's test mode gets no AI unless its Firebase user ID is in `AI_TEST_USERS`, and all accounts together get `AI_DAILY_LIMIT` AI edits a UTC day (150; 0 turns AI off).
+- Entitlements now carry `live` (Stripe `livemode`, RevenueCat `is_sandbox`). Older documents have no `live` and count as test ones until the store next syncs them. The daily total is in Firestore `aiDaily/{day}`; an edit Google refused is given back, one that timed out is not.
+- Run against a local Firestore with a stand-in Google: Free, test, approved and paid accounts, refusal, timeout, and six edits at once with two left. NOT deployed. The app still shows the AI tools to a test buyer; the server's message explains the refusal.
+- Still to do: Firebase App Check before launch. The SMS region policy (US only) and a $10-a-month budget alert were set on 27 December.
+
+## 27 December 2026 (zoom only in Resize & crop)
+
+- Owner's choice: the photo zooms only in Resize & crop. The slider, pinch, scroll wheel and zoom badge are gone from Compress, Border, Filter, Text and Stickers (Enlarge and AI never had them). A zoom set in Resize & crop still applies everywhere and in the export; dragging the photo still works in every tool. Collage keeps its own zoom, and Background zoom in Border stays. This replaces the 26 December notes below.
+
+## 27 December 2026 (AI loader)
+
+- A full-screen loader (`src/features/ai/AiLoader.tsx`) covers the editor while any AI tool works and until its picture is on screen: "Generating", or "Enlarging" for Enlarge. The owner supplied the design as a Tailwind/shadcn web component; it is rebuilt with React Native so it also works on Android, with no new packages. Colors are `LoaderColors` in `src/constants/theme.ts`.
+- Added to the owner's design: a "This can take a minute." line, and a Hide button (also Escape and Android's Back) that leaves the edit running. With reduced motion it stands still.
+- Driven in Chrome with a stand-in AI answer (AI Expand: success, failure, Escape, reduced motion; phone and desktop widths). Not checked: Enlarge's loader on screen, Android, iPhone. Android older than 10 can't draw the ring's inner glow.
+
+## 27 December 2026 (AI tools said "busy" for every failure)
+
+- The owner reported that every AI tool answers "AI is busy". `aiEdit` gave that answer for any failure, so a bad key, missing billing or a wrong model name looked like a busy service. `geminiFailure` in `functions/src/aiRules.ts` now separates them: "busy" only for trouble that passes by itself (408, 429, 5xx, timeouts). The function log names the cause (`access`, `billing`, `model`, `quota`, `request`, `google`), and timeouts are logged too.
+- Cause confirmed from the `aiEdit` log (27 December): Google answers 401 "API key not valid", so the live `GEMINI_API_KEY` secret is wrong. The owner replaced it the same day; Google then answered 429 "limit: 0 requests per day on Free Tier". AI Studio wanted a separate $30 prepayment, so `aiEdit` now calls the same model on Google Cloud (`aiplatform.googleapis.com`, location `global`, `store: false`) as the function's own service account, billed to the Firebase project; `GEMINI_API_KEY` is no longer used. Privacy Policy wording updated to match (`LEGAL_UPDATED` 27 December), so deploy the web app with the functions. NOT yet run against Google. Owner: turn on the Vertex AI API, give the service account the Vertex AI User role, deploy `aiEdit` and `upscaleImage`, then test each tool. `gemini-nano-banana-3` is a real model name and the request matches Google's docs (read 27 December). Not deployed yet.
+
 ## 27 December 2026 (half the filters)
 
 - The Filter tool now offers 95 choices (Original and 94 filters) instead of 191. The ones that went looked nearly the same as one that stayed, measured on 19 sample colors (skin, sky, leaves, sand, grays), then balanced by hand across families. They are listed in `RETIRED` in `src/features/editor/looks.ts`; saved projects that use one still draw the same, but no filter shows as selected.

@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
+import { ownsTouch } from '@/components/touch';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -42,6 +43,7 @@ import {
 import { FONT_SOURCES } from '@/features/editor/fonts';
 import { clamp01, hitTest, moveLayer, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
+import { waterFor } from '@/features/editor/underwater';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
 import { ExportCanceled, ExportError, describeExportError } from '@/features/editor/exportErrors';
@@ -66,6 +68,7 @@ import { makeExportFiles } from '@/features/export/makeFiles';
 import { renderEdit } from '@/features/export/render';
 import { clearCurrentPhoto, currentEdits, readCurrentPhoto, setCurrentPhoto } from '@/features/current/currentPhoto';
 import { useKept } from '@/features/current/useKept';
+import { AiLoader } from '@/features/ai/AiLoader';
 import { closestAspect, getAiUsage, runAiEdit, upscalePhoto, type AiOp, type AiUsage } from '@/features/ai';
 import { greenScreenToPng } from '@/features/ai/cutout';
 import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
@@ -123,10 +126,10 @@ async function makeThumb(
  * The preview: the Skia canvas sized to fit the space it is given, with the photo and layer touch handling on top.
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
-function Stage({ box }: { box: { w: number; h: number } }) {
+function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
   const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
-  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength) } : state;
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), water: waterFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 
@@ -145,7 +148,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   const selectedBox = placed.find((p) => p.layer.id === selected?.id)?.box ?? null;
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
-  // Moving the photo: one finger pans, two fingers pinch-zoom, and the wheel zooms on the web.
+  // Moving the photo: one finger pans. In Resize & crop, two fingers pinch-zoom and the wheel zooms on the web.
   const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
   const room = shapeRoom(shapeOf(doc.bgShape, doc.background), pw, ph);
   const fitted = cropped
@@ -168,8 +171,8 @@ function Stage({ box }: { box: { w: number; h: number } }) {
   useEffect(() => {
     zoomNow.current = doc.zoom;
   }, [doc.zoom]);
-  // Enlarge and AI work on the whole photo, so they don't zoom.
-  const zoomable = tool !== 'upscale' && tool !== 'ai';
+  // Only Resize & crop zooms the photo (owner's choice). The zoom set there still shows in every other tool.
+  const zoomable = tool === 'resize';
   useEffect(() => {
     const el = overlayRef.current as unknown as HTMLElement | null;
     if (!zoomable || Platform.OS !== 'web' || !el?.addEventListener) return;
@@ -181,8 +184,28 @@ function Stage({ box }: { box: { w: number; h: number } }) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [edit, zoomable]);
 
+  // The photo is narrower than a phone, so a pinch often starts just off its edge. Anywhere on the preview counts.
+  // If the preview goes away mid-touch, the panel must not stay locked.
+  useEffect(() => () => onTouching(false), [onTouching]);
+  const edgePinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const spread = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+
   return (
-    <View style={styles.stage}>
+    <View
+      style={[styles.stage, ownsTouch]}
+      onTouchStart={() => onTouching(true)}
+      onTouchEnd={(e) => onTouching(e.nativeEvent.touches.length > 0)}
+      onTouchCancel={() => onTouching(false)}
+      onStartShouldSetResponder={() => zoomable && image !== null}
+      onResponderTerminationRequest={() => false}
+      onResponderMove={(e) => {
+        const { touches } = e.nativeEvent;
+        if (touches.length < 2) edgePinch.current = null;
+        else if (!edgePinch.current) edgePinch.current = { dist: spread(touches), zoom: doc.zoom };
+        else edit({ zoom: pinchZoom(edgePinch.current.zoom, edgePinch.current.dist, spread(touches)) }, 'pinch');
+      }}
+      onResponderRelease={() => (edgePinch.current = null)}
+      onResponderTerminate={() => (edgePinch.current = null)}>
       <View style={[styles.frame, { width: pw, height: ph }]}>
         <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
@@ -190,7 +213,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
         ))}
         {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
         {image && zoomable ? <ZoomBadge zoom={doc.zoom} /> : null}
-        {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo and two fingers zoom it. */}
+        {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo. */}
         <View
           ref={overlayRef}
           style={StyleSheet.absoluteFill}
@@ -219,7 +242,7 @@ function Stage({ box }: { box: { w: number; h: number } }) {
             const p = photoDrag.current;
             if (p && photoFit) {
               if (touches.length >= 2) {
-                const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+                const dist = spread(touches);
                 if (!p.dist) Object.assign(p, { dist, zoom: doc.zoom });
                 else if (zoomable) edit({ zoom: pinchZoom(p.zoom, p.dist, dist) }, 'pinch');
               } else if (p.dist) {
@@ -401,6 +424,10 @@ export default function Editor() {
   const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
   const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
+  /** Fingers are on the preview, so the panel below it must not scroll under a second finger. */
+  const [touchingPhoto, setTouchingPhoto] = useState(false);
+  /** The photo the last AI edit opened, so the loader stays up until that picture is on screen. */
+  const [aiResult, setAiResult] = useState<string | null>(null);
   const [upscaleFactor, setUpscaleFactor] = useState<UpscaleFactor>('x2');
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
   const [hoverLookId, setHoverLookId] = useState<string | null>(null);
@@ -779,6 +806,7 @@ export default function Editor() {
       });
       setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
       const afterSource = await openPhoto(await aiResultUri(result.image, result.mimeType));
+      setAiResult(afterSource);
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
         { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 },
@@ -829,10 +857,10 @@ export default function Editor() {
         // The AI draws the subject on flat green; the green is made transparent here, on the device.
         const png = greenScreenToPng(result.image);
         if (!png) throw new CutoutError();
-        await openPhoto(await aiResultUri(png, 'image/png'));
+        setAiResult(await openPhoto(await aiResultUri(png, 'image/png')));
         setFormat('png');
       } else {
-        await openPhoto(await aiResultUri(result.image, result.mimeType));
+        setAiResult(await openPhoto(await aiResultUri(result.image, result.mimeType)));
       }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
       edit(
@@ -1078,7 +1106,7 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={box} />
+          <Stage box={box} onTouching={setTouchingPhoto} />
         </View>
         {tool === 'filter' && <FilterDrawer />}
       </View>
@@ -1100,6 +1128,7 @@ export default function Editor() {
             ) : null
           }
           specBar={specBar}
+          panelLocked={touchingPhoto}
           active={tool}
           dock={<ToolDock value={tool} onChange={setTool} />}
           panel={
@@ -1119,6 +1148,9 @@ export default function Editor() {
           status={status}
           project={projectId}
         />
+        {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? (
+          <AiLoader text={tool === 'upscale' ? 'Enlarging' : 'Generating'} />
+        ) : null}
         {picker.dragging ? (
           <View pointerEvents="none" style={styles.dropZone}>
             <Text style={styles.dropText}>Drop a photo to edit</Text>

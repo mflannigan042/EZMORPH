@@ -1,9 +1,8 @@
-import { applicationDefault } from 'firebase-admin/app';
 import * as logger from 'firebase-functions/logger';
 import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-import { allowanceFor, finishEdit, takeOne } from './ai.js';
+import { accessToken, allowanceFor, finishEdit, takeOne } from './ai.js';
 import { monthKey } from './aiRules.js';
 import { buildUpscaleBody, cleanUpscale, imageFromUpscale } from './upscaleRules.js';
 
@@ -17,12 +16,6 @@ const VERTEX_LOCATION = defineString('VERTEX_LOCATION', { default: 'us-central1'
 const UPSCALE_ENABLED = defineString('UPSCALE_ENABLED', { default: 'true' });
 
 const NOT_NOW = 'Enlarging photos isn’t available right now. Please try again later. You weren’t charged an edit.';
-
-/** An access token for the function's own service account (it needs the "Vertex AI User" role). */
-async function accessToken(): Promise<string> {
-  const { access_token } = await applicationDefault().getAccessToken();
-  return access_token;
-}
 
 /**
  * Enlarges a photo 2x, 3x or 4x with Google's Vertex AI upscaler and returns the bigger picture.
@@ -40,27 +33,33 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
 
   const { limits } = await allowanceFor(uid);
   const month = monthKey(new Date());
-  const { used, slot } = await takeOne(uid, limits, month);
+  const taken = await takeOne(uid, limits, month);
+  const { used } = taken;
   const limit = limits.aiEditsPerMonth;
   let failed = true;
+  let billed = false;
 
   try {
     const project = process.env.GCLOUD_PROJECT ?? 'ezmorph-a56a4';
     const location = VERTEX_LOCATION.value();
     const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/publishers/google/models/${UPSCALE_MODEL.value()}:predict`;
+    const token = await accessToken();
+    // From here Google may charge, even if the answer never arrives; a refusal is free.
+    billed = true;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${await accessToken()}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(buildUpscaleBody(image, factor)),
       signal: AbortSignal.timeout(100_000),
     });
     if (!res.ok) {
+      billed = false;
       // 404 here usually means Google retired or renamed the model: change UPSCALE_MODEL.
       logger.error('Vertex AI upscale failed', { uid, status: res.status, model: UPSCALE_MODEL.value(), body: (await res.text()).slice(0, 500) });
       if (res.status === 400) {
         throw new HttpsError('failed-precondition', 'Google couldn’t enlarge that photo. Try a different photo. You weren’t charged an edit.');
       }
-      throw new Error(`Vertex AI ${res.status}`);
+      throw new HttpsError('unavailable', NOT_NOW);
     }
     const out = imageFromUpscale(await res.json());
     if (!out) {
@@ -72,8 +71,9 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
     return { image: out.data, mimeType: out.mime, used, limit };
   } catch (err) {
     if (err instanceof HttpsError) throw err;
+    logger.error('Vertex AI upscale did not finish', { uid, model: UPSCALE_MODEL.value(), err: String(err) });
     throw new HttpsError('unavailable', NOT_NOW);
   } finally {
-    await finishEdit(uid, month, slot, failed);
+    await finishEdit(uid, month, taken, { failed, billed });
   }
 });

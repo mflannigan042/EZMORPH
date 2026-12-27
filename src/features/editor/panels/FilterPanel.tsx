@@ -5,16 +5,13 @@ import { Chip } from '@/components/ui';
 import { useEditor } from '@/features/editor/EditorContext';
 import { NO_ADJUSTMENTS } from '@/features/editor/looks';
 
-import { Card, styles, ZoomSlider } from './shared';
+import { Card, styles } from './shared';
 
 export function FilterPanel() {
   const { doc, edit, setAdj } = useEditor();
   const adj = doc.adj;
   return (
     <>
-      <Card title="View">
-        <ZoomSlider />
-      </Card>
       <Card title="Adjust">
         <SliderRow label="Brightness" value={adj.brightness} min={-100} max={100} onChange={(v) => setAdj({ brightness: v }, 'adj-brightness')} />
         <SliderRow label="Contrast" value={adj.contrast} min={-100} max={100} onChange={(v) => setAdj({ contrast: v }, 'adj-contrast')} />

@@ -13,10 +13,12 @@ function sub(over: {
   periodEnd?: number;
   cancelAt?: number | null;
   cancelAtPeriodEnd?: boolean;
+  livemode?: boolean;
 }): Stripe.Subscription {
   return {
     id: over.id ?? 'sub_1',
     status: over.status,
+    livemode: over.livemode ?? true,
     created: over.created ?? 1,
     cancel_at: over.cancelAt ?? null,
     cancel_at_period_end: over.cancelAtPeriodEnd ?? false,
@@ -77,4 +79,12 @@ test('an old or unknown price still gives access but no plan name (the AI limits
     assert.equal(e.pro, true);
     assert.equal(e.plan, null);
   }
+});
+
+test('a subscription bought in Stripe test mode is marked as not live', () => {
+  assert.equal(entitlementFrom([sub({ status: 'active' })]).live, true);
+  const test = entitlementFrom([sub({ status: 'active', livemode: false })]);
+  assert.equal(test.pro, true);
+  assert.equal(test.live, false);
+  assert.equal(entitlementFrom([]).live, false);
 });

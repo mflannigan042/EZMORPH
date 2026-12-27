@@ -9,7 +9,7 @@ Target: WCAG 2.2 AA (PRD section 14), 44 px touch targets (PRD FR list). Audit r
 - **Contrast:** `src/constants/contrast.test.ts` computes WCAG ratios from the brand tokens in `src/constants/theme.ts`. It fails the build if a text color drops under 4.5:1 or a control border or selection mark under 3:1 on a background it is used on.
 - **Keyboard:** Tab order and focus ring on settings and terms; arrow keys on a slider.
 - **Reduced motion:** browser emulation of `prefers-reduced-motion: reduce`.
-- **Zoom:** the exported page's viewport meta is read by `pageHtml` (`src/content/seoHtml.ts`), which refuses to build if it contains `maximum-scale` or `user-scalable=no`. It does not today.
+- **Zoom:** the exported page's viewport meta is read by `pageHtml` (`src/content/seoHtml.ts`), which refuses to build if it contains `maximum-scale` or `user-scalable=no`. It does not today. The photo preview itself takes pinches (`ownsTouch`), so page zoom has to start outside it.
 
 ## Found and fixed
 

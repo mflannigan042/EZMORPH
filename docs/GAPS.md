@@ -53,7 +53,7 @@ FR numbers below are Part B's (the Instasize research section of the PRD), not P
 - Spanish and Portuguese at launch, or English only?
 - Ship a Plus tool before launch?
 - Which slogan wins, the brand board's or the app's?
-- Is `gemini-nano-banana-3` a real model name? No AI edit has run with a real key.
+- `gemini-nano-banana-3` is a real model name (Google's models page, 27 December 2026), but no AI edit has been seen to work with the live key.
 - `mflannigan042/EZMORPH` is public, and the Firebase client config files are committed. Confirm that is intended.
 
 ## The docs contradict themselves

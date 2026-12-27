@@ -21,6 +21,8 @@ export type Entitlement = {
   renewsAt: number | null;
   endsAt: number | null;
   subscriptionId: string | null;
+  /** Bought with real money. False for Stripe test mode, whose plans get no AI (see aiGuard.ts). */
+  live: boolean;
 };
 
 export function planOf(sub: Stripe.Subscription): PlanId | null {
@@ -54,5 +56,6 @@ export function entitlementFrom(subs: Stripe.Subscription[]): Entitlement {
     renewsAt: current && !endsAt ? ms(periodEnd) : null,
     endsAt: ms(endsAt),
     subscriptionId: current?.id ?? null,
+    live: current?.livemode === true,
   };
 }

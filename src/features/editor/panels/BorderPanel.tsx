@@ -9,7 +9,7 @@ import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
 import { THEMED_FRAMES } from '@/features/editor/themedFrames';
 
-import { Card, styles, ZoomSlider } from './shared';
+import { Card, styles } from './shared';
 
 /** A themed border is pictures, which need a wider band than lines do to be made out. */
 const THEMED_MIN_WIDTH = 10;
@@ -19,9 +19,6 @@ export function BorderPanel() {
   const themed = THEMED_FRAMES.some((s) => s.id === doc.frame);
   return (
     <>
-      <Card title="Move and zoom">
-        <ZoomSlider />
-      </Card>
       <Card title="Background">
         <BackgroundControls
           value={{ ...doc, kind: doc.background }}

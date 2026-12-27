@@ -1,5 +1,6 @@
+import { applicationDefault } from 'firebase-admin/app';
 import { FieldValue } from 'firebase-admin/firestore';
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineInt, defineString } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
@@ -9,7 +10,8 @@ import {
   IMAGE_TYPES,
   MAX_IMAGE_CHARS,
   MAX_PROMPT_CHARS,
-  buildPrompt,
+  buildEditBody,
+  geminiFailure,
   imageFromResponse,
   monthKey,
   refusalMessage,
@@ -19,27 +21,48 @@ import {
   type AiOp,
   type UsageDoc,
 } from './aiRules.js';
+import { dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
 import { ENTITLEMENTS, db } from './config.js';
 import { limitsFor, type PlanLimits } from './plans.js';
 
-/** Google AI (Gemini) API key, stored in Cloud Secret Manager. */
-const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 /** Image model used for every AI edit. Change it at deploy time without touching code. */
 const AI_MODEL = defineString('AI_MODEL', { default: 'gemini-nano-banana-3' });
+/** Firebase user IDs that may use AI on a plan bought in test mode, comma-separated. Set outside git: see docs/web-payments.md. */
+const AI_TEST_USERS = defineString('AI_TEST_USERS', { default: '' });
+/** AI edits a day for everybody together, so a bug or abuse can't run up the Google bill. 0 turns AI off. */
+const AI_DAILY_LIMIT = defineInt('AI_DAILY_LIMIT', { default: 150 });
 
 const USAGE = 'aiUsage';
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const DAILY = 'aiDaily';
+/**
+ * Gemini on Google Cloud (formerly Vertex AI), billed to the Firebase project like everything else. An AI Studio
+ * API key would need its own prepaid balance. The image model only runs in the `global` location.
+ */
+const PROJECT = process.env.GCLOUD_PROJECT ?? 'ezmorph-a56a4';
+const GEMINI_URL = `https://aiplatform.googleapis.com/v1beta1/projects/${PROJECT}/locations/global/interactions`;
+
+/** An access token for the function's own service account (it needs the "Vertex AI User" role). */
+export async function accessToken(): Promise<string> {
+  const { access_token } = await applicationDefault().getAccessToken();
+  return access_token;
+}
 
 const usageRef = (uid: string) => db.collection(USAGE).doc(uid);
+const dailyRef = (day: string) => db.collection(DAILY).doc(day);
 
 /**
  * A paid plan's limits for a signed-in user, and this month's use. Free accounts have no AI edits: they
- * get a "needs a paid plan" answer, which the app turns into the upgrade screen.
+ * get a "needs a paid plan" answer, which the app turns into the upgrade screen. A plan bought in test mode gets none
+ * either, unless the account is on the approved list.
  */
 export async function allowanceFor(uid: string): Promise<{ limits: PlanLimits; used: number }> {
   const ent = await db.collection(ENTITLEMENTS).doc(uid).get();
   if (ent.get('pro') !== true) {
     throw new HttpsError('permission-denied', 'AI tools need a paid EZMorph plan (Pro, Ultimate or Max).');
+  }
+  if (!mayUseAi(ent.get('live'), uid, parseUsers(AI_TEST_USERS.value()))) {
+    logger.warn('AI refused: this plan was bought in test mode', { uid, source: ent.get('source') });
+    throw new HttpsError('permission-denied', 'This plan was a test purchase, so it doesn’t include AI tools.');
   }
   const stored = (await usageRef(uid).get()).data() as UsageDoc | undefined;
   return { limits: limitsFor(ent.get('plan') as string | null), used: usageFor(stored, monthKey(new Date())).used };
@@ -47,25 +70,43 @@ export async function allowanceFor(uid: string): Promise<{ limits: PlanLimits; u
 
 /**
  * Starts one AI edit inside a transaction: takes a place among the edits running at once and one edit from this
- * month's allowance, so two requests can't share the last one. Pair every call with `finishEdit`.
+ * month's allowance, so two requests can't share the last one, and counts it in the day's total for everybody.
+ * Pair every call with `finishEdit`.
  */
-export async function takeOne(uid: string, limits: PlanLimits, month: string): Promise<{ used: number; slot: number }> {
+export async function takeOne(uid: string, limits: PlanLimits, month: string): Promise<{ used: number; slot: number; day: string }> {
+  const day = dayKey(new Date());
+  const max = AI_DAILY_LIMIT.value();
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(usageRef(uid));
+    const [snap, daily] = await tx.getAll(usageRef(uid), dailyRef(day));
     const r = takeEdit(snap.data() as UsageDoc | undefined, month, Date.now(), limits);
     if (!r.ok) throw new HttpsError('resource-exhausted', refusalMessage(r.reason, limits));
+    const total = takeDaily(daily.get('used'), max);
+    if (total === null) {
+      logger.error('AI stopped: the daily limit for all accounts is used up', { uid, day, max });
+      throw new HttpsError('resource-exhausted', 'AI tools are resting for today. Please try again tomorrow. You weren’t charged an edit.');
+    }
+    tx.set(dailyRef(day), { used: total, updatedAt: FieldValue.serverTimestamp() });
     tx.set(usageRef(uid), { ...r.usage, running: r.running, updatedAt: FieldValue.serverTimestamp() });
-    return { used: r.usage.used, slot: r.slot };
+    return { used: r.usage.used, slot: r.slot, day };
   });
 }
 
-/** Ends an edit started with `takeOne`: frees its place, and gives the edit back when it failed. */
-export async function finishEdit(uid: string, month: string, slot: number, failed: boolean): Promise<void> {
+/**
+ * Ends an edit started with `takeOne`: frees its place, and gives the edit back when it failed. The day's total gets it
+ * back only when Google didn't do the work (`billed` false), because the total is there to limit what Google charges.
+ */
+export async function finishEdit(
+  uid: string,
+  month: string,
+  taken: { slot: number; day: string },
+  { failed, billed }: { failed: boolean; billed: boolean },
+): Promise<void> {
   await db
     .runTransaction(async (tx) => {
-      const snap = await tx.get(usageRef(uid));
-      const r = settleEdit(snap.data() as UsageDoc | undefined, month, Date.now(), slot, failed);
+      const [snap, daily] = await tx.getAll(usageRef(uid), dailyRef(taken.day));
+      const r = settleEdit(snap.data() as UsageDoc | undefined, month, Date.now(), taken.slot, failed);
       tx.set(usageRef(uid), { ...r.usage, running: r.running, updatedAt: FieldValue.serverTimestamp() });
+      if (!billed) tx.set(dailyRef(taken.day), { used: giveBackDaily(daily.get('used')), updatedAt: FieldValue.serverTimestamp() });
     })
     .catch((err) => logger.error('Could not finish an AI edit', { uid, failed, err: String(err) }));
 }
@@ -86,12 +127,12 @@ type Request = { op?: unknown; image?: unknown; mimeType?: unknown; aspect?: unk
 
 /**
  * Runs one AI edit (AI Expand, background removal, background swap or object removal) on a photo
- * and returns the new picture. The photo is sent to Google's Gemini API for
+ * and returns the new picture. The photo is sent to Gemini on Google Cloud for
  * this edit only; nothing is kept here after the answer goes back. A failed
  * edit doesn't count against the monthly allowance.
  */
 export const aiEdit = onCall(
-  { secrets: [GEMINI_API_KEY], timeoutSeconds: 120, memory: '512MiB' },
+  { timeoutSeconds: 120, memory: '512MiB' },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
@@ -109,31 +150,28 @@ export const aiEdit = onCall(
 
     const { limits } = await allowanceFor(uid);
     const month = monthKey(new Date());
-    const { used, slot } = await takeOne(uid, limits, month);
+    const taken = await takeOne(uid, limits, month);
+    const { used } = taken;
     const limit = limits.aiEditsPerMonth;
     let failed = true;
+    let billed = false;
 
     try {
+      const token = await accessToken();
+      // From here Google may charge, even if the answer never arrives; a refusal is free.
+      billed = true;
       const res = await fetch(GEMINI_URL, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY.value(),
-          'api-revision': '2026-05-20',
-        },
-        body: JSON.stringify({
-          model: AI_MODEL.value(),
-          input: [
-            { type: 'text', text: buildPrompt(op as AiOp, text) },
-            { type: 'image', mime_type: mimeType, data: image },
-          ],
-          response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: aspect },
-        }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify(buildEditBody(AI_MODEL.value(), op as AiOp, text, image, mimeType as string, aspect as string)),
         signal: AbortSignal.timeout(100_000),
       });
       if (!res.ok) {
-        logger.error('Gemini request failed', { uid, op, status: res.status, body: (await res.text()).slice(0, 500) });
-        throw new Error(`Gemini ${res.status}`);
+        billed = false;
+        const body = await res.text();
+        const { cause, retry, message } = geminiFailure(res.status, body);
+        logger.error(`Gemini request failed (${cause})`, { uid, op, cause, status: res.status, model: AI_MODEL.value(), body: body.slice(0, 500) });
+        throw new HttpsError(retry ? 'unavailable' : 'failed-precondition', message);
       }
       const out = imageFromResponse(await res.json());
       if (!out) {
@@ -145,9 +183,11 @@ export const aiEdit = onCall(
       return { image: out.data, mimeType: out.mime, used, limit };
     } catch (err) {
       if (err instanceof HttpsError) throw err;
+      // A timeout, a dropped connection or an answer that isn't JSON.
+      logger.error('Gemini request did not finish', { uid, op, model: AI_MODEL.value(), err: String(err) });
       throw new HttpsError('unavailable', 'AI is busy right now. Please try again in a moment. You weren’t charged an edit.');
     } finally {
-      await finishEdit(uid, month, slot, failed);
+      await finishEdit(uid, month, taken, { failed, billed });
     }
   },
 );
