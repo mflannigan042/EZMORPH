@@ -3,7 +3,7 @@
 ## 27 December 2026 (AI tools said "busy" for every failure)
 
 - The owner reported that every AI tool answers "AI is busy". `aiEdit` gave that answer for any failure, so a bad key, missing billing or a wrong model name looked like a busy service. `geminiFailure` in `functions/src/aiRules.ts` now separates them: "busy" only for trouble that passes by itself (408, 429, 5xx, timeouts). The function log names the cause (`key`, `billing`, `model`, `quota`, `request`, `google`), and timeouts are logged too.
-- The cause of the live failure is NOT confirmed: it needs the `aiEdit` log or a key check. `gemini-nano-banana-3` is a real model name and the request matches Google's docs (read 27 December). Not deployed yet.
+- Cause confirmed from the `aiEdit` log (27 December): Google answers 401 "API key not valid", so the live `GEMINI_API_KEY` secret is wrong. Owner: save a new Google AI Studio key and redeploy `aiEdit`; then test each tool. `gemini-nano-banana-3` is a real model name and the request matches Google's docs (read 27 December). Not deployed yet.
 
 ## 27 December 2026 (half the filters)
 
