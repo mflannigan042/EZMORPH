@@ -44,8 +44,8 @@ test('vignette, sharpen, clarity and grain do not change the color matrix', () =
   );
 });
 
-test('there are more than 130 filters, each with a unique id and a valid matrix', () => {
-  assert.ok(LOOKS.length > 130, `only ${LOOKS.length} looks`);
+test('there are 95 filters to choose from, each with a unique id and a valid matrix', () => {
+  assert.equal(LOOKS.length, 95);
   assert.equal(new Set(LOOKS.map((l) => l.id)).size, LOOKS.length);
   assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length, 'two filters share a name');
   for (const l of LOOKS) {
@@ -57,7 +57,7 @@ test('there are more than 130 filters, each with a unique id and a valid matrix'
 });
 
 test('every filter family has looks, and every look sits in a listed family', () => {
-  for (const c of LOOK_CATEGORIES) assert.ok(looksIn(c).length >= 10, `${c} has ${looksIn(c).length}`);
+  for (const c of LOOK_CATEGORIES) assert.ok(looksIn(c).length >= 3, `${c} has ${looksIn(c).length}`);
   for (const l of LOOKS) assert.ok((LOOK_CATEGORIES as readonly string[]).includes(l.category), l.id);
   assert.equal(categoryOfLook('ember'), 'Classic');
   assert.equal(categoryOfLook('nope'), 'Classic');
@@ -68,14 +68,22 @@ test('the classic looks keep their ids so saved projects open the same', () => {
   assert.deepEqual(looksIn('Classic').map((l) => l.id), classic);
 });
 
+test('retired filters leave the picker but still draw in saved projects', () => {
+  const original = buildMatrix('original', NO_ADJUSTMENTS);
+  for (const id of ['silver', 'harbor', 'electric', 'redwood', 'mist']) {
+    assert.ok(!LOOKS.some((l) => l.id === id), `${id} is still offered`);
+    assert.notDeepEqual(buildMatrix(id, NO_ADJUSTMENTS), original, `${id} no longer draws`);
+  }
+});
+
 test('filters actually change the picture, and mono filters drain the colour', () => {
   const sample = [0.7, 0.4, 0.2];
   for (const l of LOOKS.filter((x) => x.id !== 'original')) {
     const out = apply(l.matrix, sample);
     assert.ok(out.some((v, i) => Math.abs(v - sample[i]) > 0.005), `${l.id} does nothing`);
   }
-  const [r, g, b] = apply(buildMatrix('silver', NO_ADJUSTMENTS), sample);
-  assert.ok(Math.abs(r - g) < 0.05 && Math.abs(g - b) < 0.05, 'Silver is not grey');
+  const [r, g, b] = apply(buildMatrix('ink', NO_ADJUSTMENTS), sample);
+  assert.ok(Math.abs(r - g) < 0.05 && Math.abs(g - b) < 0.05, 'Ink is not grey');
 });
 
 test('a duotone maps black and white onto its two colours', () => {
