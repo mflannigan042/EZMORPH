@@ -1,5 +1,10 @@
 # Handover
 
+## 27 December 2026 (AI is live)
+
+- The owner deployed the AI functions and reports that AI works on the live site. This replaces the "NOT deployed" and "NOT yet run against Google" notes in the entries below. Not recorded: which tools were tried, whether Enlarge works, and whether a test-card account other than the approved one is refused.
+- The web app changes on this branch (AI loader, zoom only in Resize & crop, Privacy Policy wording) are not live yet.
+
 ## 27 December 2026 (test-mode lock and daily AI cap)
 
 - Checkout is in Stripe test mode and the plans screen shows the public test card, so anyone could get Max for nothing and spend our Google money. `functions/src/aiGuard.ts` (pure, tested) adds two checks to `aiEdit` and `upscaleImage`: a plan bought in a store's test mode gets no AI unless its Firebase user ID is in `AI_TEST_USERS`, and all accounts together get `AI_DAILY_LIMIT` AI edits a UTC day (150; 0 turns AI off).
