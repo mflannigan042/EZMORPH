@@ -26,7 +26,7 @@
 
 ## 27 December 2026 (zoom only in Resize & crop)
 
-- Owner's choice: the photo zooms only in Resize & crop. The slider, pinch, scroll wheel and zoom badge are gone from Compress, Border, Filter, Text and Stickers (Enlarge and AI never had them). A zoom set in Resize & crop still applies everywhere and in the export; dragging the photo still works in every tool. Collage keeps its own zoom, and Background zoom in Border stays. This replaces the 26 December notes below.
+- Owner's choice: the photo zooms only in Resize & crop. The slider, pinch, scroll wheel and zoom badge are gone from Compress, Border, Filter, Text and Stickers (Enlarge and AI never had them). A zoom set in Resize & crop still applies everywhere and in the export; dragging the photo still works in every tool. Collage keeps its own zoom, and Background zoom stays (in the Background tool). This replaces the 26 December notes below.
 
 ## 27 December 2026 (AI loader)
 
@@ -46,6 +46,10 @@
 ## 27 December 2026 (standalone Android APK)
 
 - The **Android preview build** workflow (`.github/workflows/android-build.yml`) now runs `assembleRelease`. It ran `assembleDebug`, and with `expo-dev-client` installed a debug APK opens the Expo development launcher instead of the app. Sentry source-map upload is off for this build. The new APK has not been run on a phone yet.
+
+## 26 December 2026 (Background tool)
+
+- Background is its own editor tool (`panels/BackgroundPanel.tsx`, `?tool=background`), split out of Border. Same options and saved settings as before. Merged on 27 December from the owner's computer without its photo zoom slider, because the photo now zooms only in Resize & crop; Background zoom stays.
 
 ## 26 December 2026 (themed borders)
 

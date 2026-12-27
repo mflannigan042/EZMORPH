@@ -23,6 +23,8 @@ export const ICON_ART = {
     `<rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M3 10V4.5A1.5 1.5 0 014.5 3h15A1.5 1.5 0 0121 4.5v15a1.5 1.5 0 01-1.5 1.5H14"/><path d="M11 13l6-6M12 6.5h5.5V12" stroke="${a}" stroke-width="2.2"/>`,
   sparkles: (c, a) =>
     `<path d="M4 20l9-9M11.5 9.5l3 3"/>${spark(17, 7, 5, a)}${spark(6.5, 6.5, 3, c)}${spark(18.5, 17.5, 3, c)}`,
+  background: (c, a) =>
+    `<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3.500 9L9 3.500M3.500 15L15 3.500M4 20.500L20.500 4M9 20.500L20.500 9M15 20.500l5.500-5.500" stroke="${a}"/>`,
   border: (c, a) =>
     `<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke="${a}" stroke-dasharray="3 2"/>`,
   filter: (c, a) =>
