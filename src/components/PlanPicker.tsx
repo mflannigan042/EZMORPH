@@ -1,0 +1,69 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { PLAN_IDS, TIERS, priceOf, type PlanId } from '@/constants/plans';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+
+import { selectionGlow } from './gradient';
+import { HoverPressable } from './HoverPressable';
+import { Icon } from './Icon';
+
+/** The three paid plans as one choice, with their monthly prices. Used by the plans screen and onboarding. */
+export function PlanPicker({ value, onChange, disabled }: { value: PlanId; onChange: (id: PlanId) => void; disabled?: boolean }) {
+  return (
+    <View style={styles.plans} accessibilityRole="radiogroup" aria-label="Paid plans">
+      {PLAN_IDS.map((id) => {
+        const t = TIERS[id];
+        const on = id === value;
+        return (
+          <HoverPressable
+            key={id}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            aria-checked={on}
+            disabled={disabled}
+            hoverGlowRadius={!on ? Radius.tile : undefined}
+            onPress={() => onChange(id)}
+            style={[styles.plan, on && styles.planOn]}>
+            <View style={[styles.radio, on && styles.radioOn]}>
+              {on ? <Icon name="check" size={16} color={Colors.onChipOn} /> : null}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.name}>{t.name}</Text>
+              <Text style={[styles.note, on && { color: Colors.cream }]}>{t.tagline}</Text>
+            </View>
+            <Text style={styles.price}>{priceOf(id)} / month</Text>
+          </HoverPressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  plans: { gap: Spacing.md, marginTop: Spacing.sm, alignSelf: 'stretch' },
+  plan: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    minHeight: 72,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.raised,
+  },
+  planOn: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
+  name: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
+  note: { color: Colors.muted, fontSize: 13 },
+  price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+});

@@ -2,12 +2,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Icon } from '@/components/Icon';
 import { LegalLinks } from '@/components/legal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
-import { HoverPressable } from '@/components/HoverPressable';
-import { PLAN_IDS, TIERS, formatPrice, priceOf } from '@/constants/plans';
+import { PlanPicker } from '@/components/PlanPicker';
+import { PLAN_IDS, TIERS, priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
 import { track } from '@/lib/analytics';
@@ -21,6 +20,7 @@ import {
   termsFor,
   type PaywallPlatform,
 } from '@/lib/billing/copy';
+import { clearWantedPlan, readWantedPlan } from '@/lib/billing/wantedPlan';
 import { reportError } from '@/lib/monitoring';
 import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -39,7 +39,7 @@ const PLATFORM: PaywallPlatform = IS_WEB ? 'web' : Platform.OS === 'ios' ? 'ios'
  * The route is still /paywall because Stripe Checkout returns people to it.
  */
 export default function Paywall() {
-  const [plan, setPlan] = useState<PlanId>('pro');
+  const [plan, setPlan] = useState<PlanId>(() => readWantedPlan() ?? 'pro');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
@@ -52,6 +52,9 @@ export default function Paywall() {
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
   const confirming = checkout === 'success';
   const slow = useSlowFlag(confirming, 20_000);
+
+  // The plan picked in onboarding is only a starting choice, so it is used once.
+  useEffect(clearWantedPlan, []);
 
   // Counts the plans screen being shown, not the "confirming your purchase" screen after checkout.
   useEffect(() => {
@@ -262,32 +265,7 @@ export default function Paywall() {
         You’re on Free: every editing tool, plus batch resize and convert. A paid plan adds the AI tools.
       </Text>
 
-      <View style={styles.plans} accessibilityRole="radiogroup">
-        {PLAN_IDS.map((id) => {
-          const t = TIERS[id];
-          const on = id === plan;
-          return (
-            <HoverPressable
-              key={id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              aria-checked={on}
-              disabled={busy}
-              hoverGlowRadius={!on ? Radius.tile : undefined}
-              onPress={() => setPlan(id)}
-              style={[styles.plan, on && styles.planOn]}>
-              <View style={[styles.radio, on && styles.radioOn]}>
-                {on ? <Icon name="check" size={16} color={Colors.onChipOn} /> : null}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.planName, on && styles.onSelected]}>{t.name}</Text>
-                <Text style={[styles.planNote, on && styles.onSelected]}>{t.tagline}</Text>
-              </View>
-              <Text style={[styles.price, on && styles.onSelected]}>{formatPrice(t.priceCents)} / month</Text>
-            </HoverPressable>
-          );
-        })}
-      </View>
+      <PlanPicker value={plan} onChange={setPlan} disabled={busy} />
 
       <View style={styles.perks}>
         {chosen.perks.map((p) => (
@@ -371,16 +349,6 @@ const styles = StyleSheet.create({
   planStack: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.xs },
   planOn: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
   onSelected: { color: Colors.cream },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: Colors.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
   planName: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
   planNote: { color: Colors.muted, fontSize: 13 },
   price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },

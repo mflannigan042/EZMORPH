@@ -18,6 +18,7 @@ export const Colors = {
   muted: '#6EA6E6', // brighter blue secondary text
   onEmber: '#080C12', // text on steel-primary buttons
   danger: '#EC7A70',
+  premium: '#F4C454', // the star on tools that need a paid plan
   chipOn: '#58C97A', // green selection accent
   onChipOn: '#080C12', // text on a selected pill or tile
   emberStart: '#C4D0DC', // primary action gradient, highlight end

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import '@/components/focusRing';
 import { IconButton } from '@/components/IconButton';
-import type { IconName } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { HoverPressable } from '@/components/HoverPressable';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { RecentRow } from '@/components/home/RecentRow';
@@ -16,7 +16,7 @@ import { Button, Wordmark } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { readCurrentPhoto } from '@/features/current/currentPhoto';
 import { startDocFor } from '@/features/editor/doc';
-import { isToolId, type ToolId } from '@/features/editor/tools';
+import { isLocked, isPremiumTool, isToolId, type ToolId } from '@/features/editor/tools';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
 import { recentExports, type ExportedProject } from '@/features/projects/recents';
 import { createProject, listProjects } from '@/features/projects/store';
@@ -128,8 +128,8 @@ export default function Home() {
   const picker = usePhotoPicker(openPhoto, fail);
 
   const start = async (tool?: ToolId, sub?: string, camera = false) => {
-    // The AI tools need a paid plan. Show the plans first instead of taking a photo that can't use them.
-    if (tool === 'ai' && !isPaid) {
+    // The paid tools' buttons are locked on Free. An address that asks for one shows the plans instead.
+    if (tool && isLocked(tool, isPaid)) {
       router.push('/paywall');
       return;
     }
@@ -190,7 +190,7 @@ export default function Home() {
       return;
     }
     const { tool, sub } = t.go;
-    if (!current || (tool === 'ai' && !isPaid)) void start(tool, sub);
+    if (!current || isLocked(tool, isPaid)) void start(tool, sub);
     else router.push({ pathname: '/editor', params: { project: current, tool, ...(sub ? { sub } : {}) } });
   };
 
@@ -258,6 +258,8 @@ export default function Home() {
                       label={t.label}
                       hint={desktop ? t.hint : undefined}
                       disabled={busy}
+                      premium={'tool' in t.go && isPremiumTool(t.go.tool)}
+                      locked={'tool' in t.go && isLocked(t.go.tool, isPaid)}
                       onPress={() => go(t)}
                     />
                   ))}
@@ -268,6 +270,14 @@ export default function Home() {
                 </View>
               ))}
             </View>
+
+            {!isPaid ? (
+              <View style={styles.premiumNote}>
+                <Icon name="star" size={16} color={Colors.premium} />
+                <Text style={styles.premiumText}>Paid plans only</Text>
+                <Button label="See plans" variant="ghost" small onPress={() => router.push('/paywall')} />
+              </View>
+            ) : null}
 
             {recents.length > 0 ? (
               <>
@@ -303,5 +313,7 @@ const styles = StyleSheet.create({
   grid: { gap: Spacing.sm },
   gridRow: { flexDirection: 'row', gap: Spacing.sm },
   filler: { flex: 1 },
+  premiumNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
+  premiumText: { ...Type.small, color: Colors.muted },
   privacy: { ...Type.small, fontWeight: '400', color: Colors.muted, textAlign: 'center', marginTop: Spacing.md },
 });

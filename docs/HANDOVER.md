@@ -1,5 +1,13 @@
 # Handover
 
+## 27 December 2026 (plans in onboarding, stars and locks)
+
+- Onboarding has a fourth step, Choose your plan: the three paid plans, a note naming the paid-only tools, a small Continue for free at the lower left and Choose (plan). Buying needs an account, so a paid choice is kept on the device (`src/lib/billing/wantedPlan.ts`) and the plans screen opens with it chosen right after sign-in, once.
+- Upscale and AI edits carry a gold star on Home, the side rail and the phone dock, for everyone. On Free they also show a padlock and can't be pressed; a typed `?tool=ai` opens Resize instead (`isPremiumTool`, `isLocked` in `src/features/editor/tools.ts`; `PremiumMark`). Home shows "Paid plans only, See plans" under the tools, because a locked button no longer opens the plans.
+- "Everything in Free" is gone from Pro's list. "Everything in Pro" and "Everything in Ultimate" stay: they are what says the AI tools are included.
+- Driven in Chrome with a stand-in account, Free and Pro, phone, narrow and wide. Not checked: Android, a real checkout after onboarding.
+- Open: Pro's list promises background removal, but the AI tab has no button for it (`cutout` works in code; `AiPanel.tsx` lists only Expand, Swap background and Remove object).
+
 ## 27 December 2026 (Underwater filters)
 
 - Three filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Bubble Burst. Aqua Pool and Sunlit Pool were made too and removed the same day at the owner's request, before any release, so no saved project uses them; Bubble Burst got many more bubbles, small and big. The older Underwater filter in Creative is unchanged.

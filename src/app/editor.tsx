@@ -50,7 +50,7 @@ import { ExportCanceled, ExportError, describeExportError } from '@/features/edi
 import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, describeEstimate, describeExport, formatBytes } from '@/features/sizes/targetSize';
 import { fitLayout, croppedSize, panFromDrag, pinchZoom } from '@/features/editor/fit';
 import { useHistory } from '@/features/editor/useHistory';
-import { isToolId, type ToolId } from '@/features/editor/tools';
+import { isLocked, isToolId, type ToolId } from '@/features/editor/tools';
 import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
 import { FilterDrawer } from '@/features/editor/panels/FilterDrawer';
@@ -369,9 +369,11 @@ export default function Editor() {
 
   // Which tool is open, and Size or Crop inside Resize. They follow the address (the rail changes it) and
   // the dock changes both, so a reload or a shared link opens the same tool.
-  const paramTool = isToolId(params.tool) ? params.tool : null;
+  // On Free a paid tool never opens, even from a typed address.
+  const paramTool = isToolId(params.tool) && !isLocked(params.tool, isPaid) ? params.tool : null;
   const paramSub = isResizeSub(params.sub) ? params.sub : null;
-  const [tool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
+  const [openTool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
+  const tool = isLocked(openTool, isPaid) ? 'resize' : openTool;
   const [sub, setSub] = useState<ResizeSub>(paramSub ?? 'size');
   const [seen, setSeen] = useState({ tool: paramTool, sub: paramSub });
   if (seen.tool !== paramTool || seen.sub !== paramSub) {
@@ -767,7 +769,7 @@ export default function Editor() {
 
   const openPlans = () => router.push('/paywall');
 
-  // The AI tools are paid. Free sees "See paid plans" instead, so there is no allowance to read.
+  // The AI tools are paid and locked on Free, so there is no allowance to read there.
   useEffect(() => {
     if ((tool !== 'ai' && tool !== 'upscale') || !isPaid) return;
     getAiUsage()

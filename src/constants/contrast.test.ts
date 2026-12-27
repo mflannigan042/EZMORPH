@@ -43,6 +43,8 @@ const PAIRS: [string, string, number][] = [
   ['ember', 'raised', 4.5],
   ['glow', 'ink', 4.5],
   ['glow', 'panel', 4.5],
+  ['premium', 'panel', 4.5],
+  ['premium', 'raised', 4.5],
   ['danger', 'ink', 4.5],
   ['danger', 'panel', 4.5],
   ['danger', 'raised', 4.5],
