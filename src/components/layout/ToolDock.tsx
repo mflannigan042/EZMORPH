@@ -1,3 +1,4 @@
+import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -7,18 +8,40 @@ import { useSession } from '@/lib/session';
 import { selectionGlow } from '../gradient';
 import { pressedProps } from '../a11y';
 import { Icon } from '../Icon';
+import { IconButton } from '../IconButton';
 import { GlowOverlay } from '../GlowOverlay';
 import { HoverPressable } from '../HoverPressable';
 import { PremiumMark, premiumLabel } from '../PremiumMark';
 import '../focusRing';
 import { TOOLS } from './nav';
 
-/** Phone tool strip: icon over label, scrolls sideways. */
+/** Phone tool strip: icon over label, scrolls sideways. The arrows show there are more tools and turn to them. */
 export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: ToolId) => void }) {
   const { isPaid } = useSession();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [x, setX] = useState(0);
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const shown = useRef<ToolId | null>(null);
+  const end = Math.max(0, content - view);
+  const more = { left: x > 2, right: x < end - 2 };
+  // One tool of the last page stays in sight, so people keep their place.
+  const turn = (direction: 1 | -1) => list.current?.scrollTo({ x: Math.min(end, Math.max(0, x + direction * (view - 72))), animated: true });
   return (
     <View style={styles.dock}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <View style={styles.previous}>
+        <IconButton icon="next" label="Previous tools" disabled={!more.left} onPress={() => turn(-1)} />
+      </View>
+      <ScrollView
+        ref={list}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.list}
+        contentContainerStyle={styles.row}
+        scrollEventThrottle={16}
+        onLayout={(e) => setView(e.nativeEvent.layout.width)}
+        onContentSizeChange={(w) => setContent(w)}
+        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
         {TOOLS.map((t) => {
           const on = t.id === value;
           const premium = isPremiumTool(t.id);
@@ -32,6 +55,12 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
               hoverGlowRadius={!on ? Radius.md : undefined}
               {...pressedProps(on)}
               onPress={() => onChange(t.id)}
+              onLayout={(e) => {
+                // Opened on a tool further along: bring it into sight, once.
+                if (!on || shown.current) return;
+                shown.current = t.id;
+                list.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 72), animated: false });
+              }}
               style={[styles.item, on && styles.itemOn]}>
               {({ pressed }) => (
                 <>
@@ -50,12 +79,15 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
           );
         })}
       </ScrollView>
+      <IconButton icon="next" label="More tools" disabled={!more.right} onPress={() => turn(1)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: { backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },
+  dock: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },
+  list: { flex: 1 },
+  previous: { transform: [{ rotate: '180deg' }] },
   row: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, gap: Spacing.xs },
   item: {
     minWidth: 72,

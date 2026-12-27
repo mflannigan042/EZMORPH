@@ -80,7 +80,7 @@ export function Workspace(p: WorkspaceProps) {
     </View>
   );
   const actions = (
-    <View style={styles.actions}>
+    <View style={[styles.actions, mode === 'phone' && styles.actionsPhone]}>
       {status}
       <View style={styles.actionsInner}>{p.actions}</View>
     </View>
@@ -96,7 +96,7 @@ export function Workspace(p: WorkspaceProps) {
           <ScrollView
             scrollEnabled={!p.panelLocked}
             style={{ maxHeight: panelMaxHeightFor(height), flexGrow: 0 }}
-            contentContainerStyle={styles.panelPad}>
+            contentContainerStyle={styles.panelPhone}>
             {p.panel}
           </ScrollView>
           {actions}
@@ -139,6 +139,8 @@ const styles = StyleSheet.create({
   left: { minWidth: 104, flexDirection: 'row', gap: Spacing.sm },
   right: { minWidth: 104, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
   canvas: { flex: 1, minHeight: 0 },
+  actionsPhone: { paddingVertical: Spacing.xs },
+  panelPhone: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, paddingBottom: Spacing.md, gap: Spacing.md },
   panelPad: { padding: Spacing.lg, gap: Spacing.md },
   actions: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
   actionsInner: { gap: Spacing.sm },

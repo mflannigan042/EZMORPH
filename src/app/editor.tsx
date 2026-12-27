@@ -96,8 +96,8 @@ const AI_SEND_PX = 2048;
 const SAVE_DELAY_MS = 600;
 /** Longest side of a project's preview thumbnail, in pixels. */
 const THUMB_PX = 360;
-/** Space kept clear around the preview inside the canvas area. */
-const STAGE_MARGIN = 16;
+/** Space kept clear around the preview inside the canvas area. A phone has none to spare: the photo is what matters. */
+const STAGE_MARGIN = { phone: 4, desktop: 16 };
 
 /** The current time, read only inside event handlers (not while rendering). */
 const nowMs = () => Date.now();
@@ -136,8 +136,9 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
 
   // Fit the chosen output shape (all slides of a carousel) inside the space available for the preview.
   const ratio = fullW / preset.height;
-  const aw = Math.max(0, Math.floor(box.w - 2 * STAGE_MARGIN));
-  const ah = Math.max(0, Math.floor(box.h - 2 * STAGE_MARGIN));
+  const margin = STAGE_MARGIN[useLayoutMode()];
+  const aw = Math.max(0, Math.floor(box.w - 2 * margin));
+  const ah = Math.max(0, Math.floor(box.h - 2 * margin));
   const pw = aw && ah ? Math.min(aw, ah * ratio) : 0;
   const ph = pw / ratio;
 
@@ -213,7 +214,6 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
         {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
-        {image && zoomable ? <ZoomBadge zoom={doc.zoom} /> : null}
         {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo. */}
         <View
           ref={overlayRef}
@@ -983,6 +983,7 @@ export default function Editor() {
   const specBar = (
     <View>
       <View style={styles.specRow}>
+        {image && tool === 'resize' ? <ZoomBadge zoom={doc.zoom} /> : null}
         <View style={styles.specText}>
           {/* A size is shown only when it was measured for these settings; a carousel's line is per slide, so it has none. */}
           <SpecBar

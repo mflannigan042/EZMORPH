@@ -1,5 +1,12 @@
 # Handover
 
+## 27 December 2026 (bigger photo on phones, arrows on the tool strip)
+
+- Owner's request for Android; the phone web layout shares the code. The photo is the biggest thing on screen: a new edit starts with no border (`START_DOC.padding` 0, was 6; this also changes the export of a new edit, on every platform), the preview margin on phones is 4 px (was 16), and the tool panel is at most 21% of the window (was 30%), so more of it scrolls. On a 390 x 844 screen a landscape photo went from 228 to 353 px wide.
+- The phone tool strip has an arrow at each end that turns to more tools and dims at the end; it opens scrolled to the current tool (`ToolDock.tsx`).
+- The zoom sign (pinch icon and percent) moved off the photo to the line under it, in the editor and Collage. Pinching the photo still zooms it in Resize & crop.
+- Driven in Chrome at phone sizes (390 x 844, 360 x 640, 412 x 915) and desktop. Not checked: a real Android phone; needs a new APK.
+
 ## 27 December 2026 (plans in onboarding, stars and locks)
 
 - Onboarding has a fourth step, Choose your plan: the three paid plans, a note naming the paid-only tools, a small Continue for free at the lower left and Choose (plan). Buying needs an account, so a paid choice is kept on the device (`src/lib/billing/wantedPlan.ts`) and the plans screen opens with it chosen right after sign-in, once.

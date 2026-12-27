@@ -93,7 +93,8 @@ export const START_DOC: Doc = {
   panY: 0,
   background: 'blur',
   color: BORDER_COLORS[0],
-  padding: 6,
+  // No border to start with, so the photo is as big as its frame allows. Border adds one.
+  padding: 0,
   radius: 0,
   shadow: true,
   frame: 'none',

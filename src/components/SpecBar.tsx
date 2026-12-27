@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
     // A long line (carousel, estimating) wraps instead of being cut; the minimum keeps the canvas from jumping.
     minHeight: 34,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xs,
   },
 });
