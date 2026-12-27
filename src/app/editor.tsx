@@ -43,6 +43,7 @@ import {
 import { FONT_SOURCES } from '@/features/editor/fonts';
 import { clamp01, hitTest, moveLayer, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
+import { waterFor } from '@/features/editor/underwater';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
 import { ExportCanceled, ExportError, describeExportError } from '@/features/editor/exportErrors';
@@ -128,7 +129,7 @@ async function makeThumb(
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
   const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
-  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength) } : state;
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), water: waterFor(hoverLookId, doc.lookStrength) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 

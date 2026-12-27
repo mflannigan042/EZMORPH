@@ -86,6 +86,13 @@ function gainOffset(g: readonly [number, number, number], o: readonly [number, n
   return [g[0], 0, 0, 0, o[0], 0, g[1], 0, 0, o[1], 0, 0, g[2], 0, o[2], 0, 0, 0, 1, 0];
 }
 
+/** Pushes warm colors further from cool ones and leaves grays alone, so a blue tint after it doesn't turn skin gray. */
+function keepWarm(k: number): number[] {
+  // How warm a color is: red less the average of green and blue.
+  const row = (i: number, by: number) => [i === 0 ? 1 + by : by, (i === 1 ? 1 : 0) - by / 2, (i === 2 ? 1 : 0) - by / 2, 0, 0];
+  return [...row(0, 1.5 * k), ...row(1, -0.25 * k), ...row(2, -0.55 * k), 0, 0, 0, 1, 0];
+}
+
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
@@ -103,7 +110,7 @@ function duotone(shadow: string, light: string): number[] {
  * One look written as a handful of numbers. Fields left out do nothing.
  * e exposure in stops, c contrast (1 = same), b brightness, s saturation (1 = same, 0 = mono),
  * w warmth (+ warm, - cool), t tint (+ magenta, - green), l lifted blacks, h hue turn in degrees,
- * g channel gains, o channel offsets, d duotone [shadow, light].
+ * k keeps skin and other warm colors warm under a blue tint, g channel gains, o channel offsets, d duotone [shadow, light].
  */
 type Recipe = {
   e?: number;
@@ -114,6 +121,7 @@ type Recipe = {
   t?: number;
   l?: number;
   h?: number;
+  k?: number;
   g?: [number, number, number];
   o?: [number, number, number];
   d?: [string, string];
@@ -128,6 +136,7 @@ function fromRecipe(r: Recipe): number[] {
   if (r.b) steps.push(brightness(r.b));
   if (r.w) steps.push(warmth(r.w));
   if (r.t) steps.push(tint(r.t));
+  if (r.k) steps.push(keepWarm(r.k));
   if (r.g || r.o) steps.push(gainOffset(r.g ?? [1, 1, 1], r.o ?? [0, 0, 0]));
   if (r.l) steps.push(lift(r.l));
   if (r.d) steps.push(duotone(r.d[0], r.d[1]));
@@ -167,6 +176,7 @@ export const LOOK_CATEGORIES = [
   'Creative',
   'Time of day',
   'Everyday',
+  'Underwater',
 ] as const;
 export type LookCategory = (typeof LOOK_CATEGORIES)[number];
 
@@ -371,6 +381,14 @@ const FAMILIES: Record<Exclude<LookCategory, 'Classic'>, [string, Recipe][]> = {
     ['Catalog', { e: 0.12, c: 1.1, s: 1.05 }],
     ['Matte Product', { l: 0.05, c: 0.98, s: 0.9, e: 0.1 }],
     ['Street Gritty', { s: 0.7, c: 1.35, e: -0.05 }],
+  ],
+  // The tint only. Ripples, bubbles and darker edges are drawn over the photo by underwater.ts, by the same ids.
+  Underwater: [
+    ['Deep Dive', { k: 0.7, s: 0.9, c: 1.12, g: [0.74, 0.95, 0.98], o: [-0.03, 0.02, 0.05] }],
+    ['Reef Light', { k: 0.8, s: 0.9, c: 1.12, g: [0.7, 1, 0.95], o: [0.01, 0.03, 0.06] }],
+    ['Aqua Pool', { k: 1.25, s: 0.85, g: [0.68, 0.96, 1.02], o: [0, 0.05, 0.12] }],
+    ['Sunlit Pool', { k: 1.4, s: 0.9, c: 1.04, g: [0.62, 0.97, 1.05], o: [0, 0.06, 0.16] }],
+    ['Bubble Burst', { k: 1.4, s: 0.9, c: 1.02, e: 0.08, g: [0.62, 0.96, 1.04], o: [0.01, 0.06, 0.16] }],
   ],
 };
 

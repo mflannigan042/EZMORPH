@@ -9,6 +9,8 @@ import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
+import { waterEffect } from '@/features/editor/EditorCanvas';
+import { waterFor, waterUniformList, type Water } from '@/features/editor/underwater';
 import { renderEdit } from '@/features/export/render';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
@@ -20,13 +22,39 @@ const COPIES = 3;
 const LOOPED = Array.from({ length: COUNT * COPIES }, (_, i) => LOOKS[i % COUNT]);
 const IDENTITY = buildMatrix('original', NO_ADJUSTMENTS, 100);
 
+/** Water is slow to draw on the CPU, so each kind is drawn once, small, and stretched over every thumbnail after that. */
+const WATER_PX = 64;
+const waterThumbs = new Map<string, SkImage | null>();
+function waterThumb(water: Water): SkImage | null {
+  let made = waterThumbs.get(water.id);
+  if (made === undefined) {
+    const surface = Skia.Surface.Make(WATER_PX, WATER_PX);
+    if (surface) {
+      const paint = Skia.Paint();
+      paint.setShader(waterEffect().makeShader(waterUniformList({ ...water, strength: 1 }, { x: 0, y: 0, w: WATER_PX, h: WATER_PX })));
+      surface.getCanvas().drawPaint(paint);
+      surface.flush();
+      made = surface.makeImageSnapshot();
+    } else made = null;
+    waterThumbs.set(water.id, made);
+  }
+  return made;
+}
+
 /** The photo with one filter, drawn on the CPU so that many thumbnails never use up the browser's graphics contexts. */
-function filtered(base: SkImage, matrix: number[]): string | null {
+function filtered(base: SkImage, matrix: number[], water: Water | null): string | null {
   const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
   if (!surface) return null;
   const paint = Skia.Paint();
   paint.setColorFilter(Skia.ColorFilter.MakeMatrix(matrix));
   surface.getCanvas().drawImage(base, 0, 0, paint);
+  const wet = water ? waterThumb(water) : null;
+  if (water && wet) {
+    const over = Skia.Paint();
+    over.setAlphaf(water.strength);
+    const full = Skia.XYWHRect(0, 0, WATER_PX, WATER_PX);
+    surface.getCanvas().drawImageRect(wet, full, Skia.XYWHRect(0, 0, THUMB_PX, THUMB_PX), over);
+  }
   surface.flush();
   const shot = surface.makeImageSnapshot();
   const data = shot.encodeToBase64(ImageFormat.JPEG, 80);
@@ -69,6 +97,7 @@ export function FilterDrawer() {
         shadow: false,
         frame: 'none',
         matrix: IDENTITY,
+        water: null,
         vignette: 0,
         sharpen: 0,
         clarity: 0,
@@ -97,7 +126,7 @@ export function FilterDrawer() {
       cache.set(thumbKey, (made = new Map()));
     }
     let uri = made.get(look.id);
-    if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength))));
+    if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength), waterFor(look.id, doc.lookStrength))));
     return uri;
   };
 

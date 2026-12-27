@@ -41,6 +41,7 @@ import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { type Adjustments } from '@/features/editor/looks';
+import { WATER_SKSL, waterUniforms, type Water } from '@/features/editor/underwater';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
 export type Background = BackgroundKind;
@@ -62,6 +63,7 @@ export type EditState = BackdropSettings & {
   frame: string; // border style id from frames.ts, or 'none'
   frameColor: string;
   matrix: number[]; // color matrix from the look + adjustments
+  water: Water | null; // ripples, bubbles and darker edges of an Underwater filter
   vignette: number; // 0..100
   sharpen: number; // 0..100
   clarity: number; // -100..100: local contrast in the mid-tones (negative softens)
@@ -212,6 +214,11 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
               </Image>
             )}
           </Group>
+          {state.water ? (
+            <Rect x={bx} y={by} width={bw} height={bh}>
+              <Shader source={waterEffect()} uniforms={waterUniforms(state.water, { x: bx, y: by, w: bw, h: bh })} />
+            </Rect>
+          ) : null}
           {state.vignette > 0 ? (
             <Rect x={bx} y={by} width={bw} height={bh}>
               <RadialGradient
@@ -335,6 +342,7 @@ half4 main(float2 p) {
 
 let detail: SkRuntimeEffect | null = null;
 let grain: SkRuntimeEffect | null = null;
+let water: SkRuntimeEffect | null = null;
 /** Built on first use: on web, CanvasKit is not loaded when this module is imported. */
 function detailEffect(): SkRuntimeEffect {
   detail ??= Skia.RuntimeEffect.Make(DETAIL_SKSL);
@@ -345,6 +353,12 @@ function grainEffect(): SkRuntimeEffect {
   grain ??= Skia.RuntimeEffect.Make(GRAIN_SKSL);
   if (!grain) throw new Error('Grain shader failed to compile');
   return grain;
+}
+
+export function waterEffect(): SkRuntimeEffect {
+  water ??= Skia.RuntimeEffect.Make(WATER_SKSL);
+  if (!water) throw new Error('Water shader failed to compile');
+  return water;
 }
 
 /** A layer laid out at one output size: where it sits and how big its box is. */

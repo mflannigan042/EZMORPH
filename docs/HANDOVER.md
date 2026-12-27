@@ -1,5 +1,10 @@
 # Handover
 
+## 27 December 2026 (Underwater filters)
+
+- Five filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Aqua Pool, Sunlit Pool, Bubble Burst. Each is a tint (`looks.ts`, with a new `k` that keeps skin warm) plus water drawn over the photo: ripples of light, a bright surface, darker edges and bubbles that keep off the middle (`underwater.ts`, a generated shader, no picture files). The older Underwater filter in Creative is unchanged.
+- Driven in Chrome: thumbnails, preview and JPG export match. All five drawn on test pictures, not on a real photo of a person. Not checked: Android (speed of the shader on an older phone especially). Batch offers only the Classic filters, so not these.
+
 ## 27 December 2026 (pinching moves only the photo)
 
 - On a phone's browser, a pinch with a finger just off the photo's edge zoomed the whole page. The preview in the editor and Collage now has `touch-action: none` (`ownsTouch` in `src/components/touch.ts`), and in Resize & crop a pinch anywhere on the preview zooms the photo. The rest of the page keeps the browser's own zoom, on purpose (WCAG 1.4.4).
