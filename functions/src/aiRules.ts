@@ -99,6 +99,29 @@ export function buildPrompt(op: AiOp, text: string): string {
   }
 }
 
+export type GeminiCause = 'key' | 'billing' | 'model' | 'quota' | 'request' | 'google';
+
+/**
+ * Why Google refused an AI edit, for the function logs, and what to tell the person. Only trouble that a
+ * later try can fix says "busy"; a bad key, billing or model name needs the owner, so it must not.
+ */
+export function geminiFailure(status: number, body: string): { cause: GeminiCause; retry: boolean; message: string } {
+  const notCharged = 'You weren’t charged an edit.';
+  const down = `AI tools aren’t available right now. Please try again later. ${notCharged}`;
+  // Google answers a bad key with 400, 401 or 403, depending on the kind of key.
+  if (status === 401 || status === 403 || (status === 400 && /API[_ ]key/i.test(body))) return { cause: 'key', retry: false, message: down };
+  if (status === 402 || (status === 400 && /billing/i.test(body))) return { cause: 'billing', retry: false, message: down };
+  if (status === 404) return { cause: 'model', retry: false, message: down };
+  if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+    return { cause: 'request', retry: false, message: `The AI couldn’t make that edit. Try a different photo or request. ${notCharged}` };
+  }
+  return {
+    cause: status === 429 ? 'quota' : 'google',
+    retry: true,
+    message: `AI is busy right now. Please try again in a moment. ${notCharged}`,
+  };
+}
+
 /** Pulls the first image out of the model's answer. */
 export function imageFromResponse(body: unknown): { mime: string; data: string } | null {
   const steps = (body as { steps?: unknown } | null)?.steps;

@@ -60,7 +60,7 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
       if (res.status === 400) {
         throw new HttpsError('failed-precondition', 'Google couldn’t enlarge that photo. Try a different photo. You weren’t charged an edit.');
       }
-      throw new Error(`Vertex AI ${res.status}`);
+      throw new HttpsError('unavailable', NOT_NOW);
     }
     const out = imageFromUpscale(await res.json());
     if (!out) {
@@ -72,6 +72,7 @@ export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, as
     return { image: out.data, mimeType: out.mime, used, limit };
   } catch (err) {
     if (err instanceof HttpsError) throw err;
+    logger.error('Vertex AI upscale did not finish', { uid, model: UPSCALE_MODEL.value(), err: String(err) });
     throw new HttpsError('unavailable', NOT_NOW);
   } finally {
     await finishEdit(uid, month, slot, failed);

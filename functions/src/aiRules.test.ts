@@ -5,6 +5,7 @@ import {
   AI_OPS,
   SLOT_TTL_MS,
   buildPrompt,
+  geminiFailure,
   imageFromResponse,
   liveSlots,
   monthKey,
@@ -152,4 +153,27 @@ test('the cut-out prompt asks for one flat pure green background and an untouche
 
 test('every AI tool is known to the server', () => {
   assert.deepEqual([...AI_OPS].sort(), ['background', 'cutout', 'expand', 'remove']);
+});
+
+test('only trouble that passes by itself is called busy', () => {
+  for (const status of [408, 429, 500, 503]) {
+    const f = geminiFailure(status, '');
+    assert.equal(f.retry, true);
+    assert.match(f.message, /busy/);
+  }
+  const cases = [
+    [400, '{"error":{"message":"API key not valid."}}', 'key'],
+    [401, '', 'key'],
+    [403, '', 'key'],
+    [402, '', 'billing'],
+    [404, '', 'model'],
+    [400, 'Invalid aspect_ratio', 'request'],
+  ] as const;
+  for (const [status, body, cause] of cases) {
+    const f = geminiFailure(status, body);
+    assert.equal(f.cause, cause);
+    assert.equal(f.retry, false);
+    assert.doesNotMatch(f.message, /busy/);
+    assert.match(f.message, /weren’t charged/);
+  }
 });

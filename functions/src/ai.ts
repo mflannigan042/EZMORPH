@@ -10,6 +10,7 @@ import {
   MAX_IMAGE_CHARS,
   MAX_PROMPT_CHARS,
   buildPrompt,
+  geminiFailure,
   imageFromResponse,
   monthKey,
   refusalMessage,
@@ -132,8 +133,10 @@ export const aiEdit = onCall(
         signal: AbortSignal.timeout(100_000),
       });
       if (!res.ok) {
-        logger.error('Gemini request failed', { uid, op, status: res.status, body: (await res.text()).slice(0, 500) });
-        throw new Error(`Gemini ${res.status}`);
+        const body = await res.text();
+        const { cause, retry, message } = geminiFailure(res.status, body);
+        logger.error(`Gemini request failed (${cause})`, { uid, op, cause, status: res.status, model: AI_MODEL.value(), body: body.slice(0, 500) });
+        throw new HttpsError(retry ? 'unavailable' : 'failed-precondition', message);
       }
       const out = imageFromResponse(await res.json());
       if (!out) {
@@ -145,6 +148,8 @@ export const aiEdit = onCall(
       return { image: out.data, mimeType: out.mime, used, limit };
     } catch (err) {
       if (err instanceof HttpsError) throw err;
+      // A timeout, a dropped connection or an answer that isn't JSON.
+      logger.error('Gemini request did not finish', { uid, op, model: AI_MODEL.value(), err: String(err) });
       throw new HttpsError('unavailable', 'AI is busy right now. Please try again in a moment. You weren’t charged an edit.');
     } finally {
       await finishEdit(uid, month, slot, failed);

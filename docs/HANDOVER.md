@@ -1,5 +1,10 @@
 # Handover
 
+## 27 December 2026 (AI tools said "busy" for every failure)
+
+- The owner reported that every AI tool answers "AI is busy". `aiEdit` gave that answer for any failure, so a bad key, missing billing or a wrong model name looked like a busy service. `geminiFailure` in `functions/src/aiRules.ts` now separates them: "busy" only for trouble that passes by itself (408, 429, 5xx, timeouts). The function log names the cause (`key`, `billing`, `model`, `quota`, `request`, `google`), and timeouts are logged too.
+- The cause of the live failure is NOT confirmed: it needs the `aiEdit` log or a key check. `gemini-nano-banana-3` is a real model name and the request matches Google's docs (read 27 December). Not deployed yet.
+
 ## 27 December 2026 (half the filters)
 
 - The Filter tool now offers 95 choices (Original and 94 filters) instead of 191. The ones that went looked nearly the same as one that stayed, measured on 19 sample colors (skin, sky, leaves, sand, grays), then balanced by hand across families. They are listed in `RETIRED` in `src/features/editor/looks.ts`; saved projects that use one still draw the same, but no filter shows as selected.
