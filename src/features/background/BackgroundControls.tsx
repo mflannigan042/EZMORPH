@@ -5,6 +5,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Chip } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { ColorPicker } from '@/features/color/ColorPicker';
+import { SLATE_BACKGROUND, isArtBackground } from '@/features/art/artIds';
 
 import { pickBackground } from './photo';
 import { BG_SHAPES, shapeOf } from './shape';
@@ -31,12 +32,13 @@ export function BackgroundControls({
 }) {
   const [error, setError] = useState<string | null>(null);
   const { kind } = value;
+  const ours = isArtBackground(value.bgPhoto);
   const blur = blurOf(kind, value.bgBlur);
   const importPhoto = () => {
     setError(null);
     pickBackground()
       .then((bgPhoto) => {
-        if (bgPhoto) onChange({ bgPhoto, kind: 'blur' }, `bg-photo-${Date.now()}`);
+        if (bgPhoto) onChange({ bgPhoto, kind: 'blur', ...(ours ? { bgBlur: undefined } : null) }, `bg-photo-${Date.now()}`);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'That photo couldn’t be opened.'));
   };
@@ -49,8 +51,10 @@ export function BackgroundControls({
       </View>
       {kind === 'blur' ? (
         <View style={styles.row}>
-          <Chip label="Current photo" selected={!value.bgPhoto} onPress={() => onChange({ bgPhoto: undefined }, 'bg-current')} />
-          <Chip label={value.bgPhoto ? 'Imported photo (change)' : 'Import photo'} selected={!!value.bgPhoto} onPress={importPhoto} />
+          <Chip label="Current photo" selected={!value.bgPhoto} onPress={() => onChange({ bgPhoto: undefined, ...(ours ? { bgBlur: undefined } : null) }, 'bg-current')} />
+          {/* Shown sharp to begin with: its scratches are the point. */}
+          <Chip label="Dark slate" selected={ours} onPress={() => onChange({ bgPhoto: SLATE_BACKGROUND, bgBlur: 0 }, 'bg-slate')} />
+          <Chip label={value.bgPhoto && !ours ? 'Imported photo (change)' : 'Import photo'} selected={!!value.bgPhoto && !ours} onPress={importPhoto} />
         </View>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}

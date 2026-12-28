@@ -2,10 +2,11 @@
  * The filters. Each one is a row of settings for one generated shader: color grading, and effects a color matrix can't do
  * (glow, light leaks, tape, zoom blur, dots, pencil). The styles are the ones popular editors and social apps offer;
  * the names, numbers and code are our own. The Underwater filters have their own shader (underwater.ts) and are
- * reached through `effectFor` too. No Skia import here, so the numbers can be tested.
+ * reached through `effectFor` too, and so is Stained Glass (stainedGlass.ts). No Skia import here, so the numbers can be tested.
  */
 import { NO_ADJUSTMENTS, buildMatrix, type Adjustments } from './looks.ts';
 import { NOISE_SKSL, PHOTO_SKSL, PHOTO_UNIFORMS, photoUniforms, type Area } from './shaderParts.ts';
+import { GLASS_ID, GLASS_SKSL } from './stainedGlass.ts';
 import { WATER_IDS, WATER_SKSL, waterFor, waterUniforms } from './underwater.ts';
 
 type Rgb = readonly [number, number, number];
@@ -79,7 +80,7 @@ export type Effect = { id: string; strength: number; matrix: number[] };
 /** What a filter draws at a strength (0..100), or null when a color matrix is all there is to it (Original, old filters). */
 export function effectFor(lookId: string, strength = 100, adj: Adjustments = NO_ADJUSTMENTS): Effect | null {
   const s = Math.min(100, Math.max(0, strength)) / 100;
-  if (Object.hasOwn(EFFECTS, lookId)) return s > 0 ? { id: lookId, strength: s, matrix: buildMatrix('original', adj) } : null;
+  if (lookId === GLASS_ID || Object.hasOwn(EFFECTS, lookId)) return s > 0 ? { id: lookId, strength: s, matrix: buildMatrix('original', adj) } : null;
   return waterFor(lookId, strength, adj);
 }
 
@@ -88,6 +89,7 @@ export const isWater = (e: Effect): boolean => WATER_IDS.includes(e.id);
 /** The shader's inputs for a photo box, by name. Lengths are relative to the box, so preview and export match. */
 export function effectUniforms(e: Effect, box: Area): Record<string, number | number[]> {
   if (isWater(e)) return waterUniforms(e, box);
+  if (e.id === GLASS_ID) return { ...photoUniforms(e.matrix, box), strength: e.strength };
   const s: Settings = { ...PLAIN, ...EFFECTS[e.id] };
   const plain = Object.fromEntries((Object.keys(PLAIN) as (keyof Settings)[]).map((k) => [k, typeof s[k] === 'number' ? s[k] : [...(s[k] as Rgb)]]));
   return { ...photoUniforms(e.matrix, box), ...plain, strength: e.strength } as Record<string, number | number[]>;
@@ -100,6 +102,7 @@ const sources = new Map<string, string>();
  * chip far longer to prepare (on Windows above all) than the few lines a filter needs.
  */
 export function effectSource(e: Effect): string {
+  if (e.id === GLASS_ID) return GLASS_SKSL;
   let made = sources.get(e.id);
   if (!made) {
     const inputs = effectUniforms(e, { x: 0, y: 0, w: 1, h: 1 });

@@ -4,6 +4,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow } from '@/components/ui';
 import { BORDER_COLORS } from '@/constants/presets';
 import { ColorPicker } from '@/features/color/ColorPicker';
+import { GARLAND, GARLAND_WIDTH } from '@/features/art/artIds';
 import { useEditor } from '@/features/editor/EditorContext';
 import { FRAME_STYLES } from '@/features/editor/frames';
 import { THEMED_FRAMES } from '@/features/editor/themedFrames';
@@ -15,12 +16,15 @@ const THEMED_MIN_WIDTH = 10;
 
 export function BorderPanel() {
   const { doc, edit } = useEditor();
+  const flowers = doc.frame === GARLAND.id;
+  // Flowers use Border width for their size, so taking them off takes the width with them.
+  const none = { frame: 'none', ...(flowers ? { padding: 0 } : null) };
   const themed = THEMED_FRAMES.some((s) => s.id === doc.frame);
   return (
     <>
       <Card title="Border">
         <SliderRow
-          label="Border width"
+          label={flowers ? 'Flower size' : 'Border width'}
           value={doc.padding}
           min={0}
           max={25}
@@ -35,7 +39,12 @@ export function BorderPanel() {
       </Card>
       <Card title="Themed borders">
         <ChipRow>
-          <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit({ frame: 'none' }, 'frame')} />
+          <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit(none, 'frame')} />
+          <Chip
+            label={GARLAND.name}
+            selected={flowers}
+            onPress={() => edit({ frame: GARLAND.id, padding: doc.padding > 0 && doc.frame !== 'none' ? doc.padding : GARLAND_WIDTH }, 'frame')}
+          />
           {THEMED_FRAMES.map((s) => (
             <Chip
               key={s.id}
@@ -48,7 +57,7 @@ export function BorderPanel() {
       </Card>
       <Card title="Border style">
         <ChipRow>
-          <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit({ frame: 'none' }, 'frame')} />
+          <Chip label="None" selected={doc.frame === 'none'} onPress={() => edit(none, 'frame')} />
           {FRAME_STYLES.map((s) => (
             <Chip
               key={s.id}
@@ -59,7 +68,7 @@ export function BorderPanel() {
             />
           ))}
         </ChipRow>
-        {doc.frame !== 'none' && !themed && (
+        {doc.frame !== 'none' && !themed && !flowers && (
           <ColorPicker
             label="Style color"
             value={doc.frameColor}

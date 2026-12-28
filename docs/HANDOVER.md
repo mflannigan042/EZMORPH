@@ -1,5 +1,14 @@
 # Handover
 
+## Stained Glass, Dark slate and Flower garland (28 December 2026)
+
+- **Stained Glass** is the 22nd filter (`stainedGlass.ts`): panes of bright glass between black lead, with enough of the photo showing that faces can be made out (the owner's choice of two versions).
+- **Dark slate** is a ready-made background next to Current photo and Import photo, in the editor and Collage. It is stored as `bgPhoto: 'art:slate'` and starts without blur.
+- **Flower garland** is a themed border that is a picture lying on the left side of the photo, on nothing. It takes no room from the photo; the Border width slider is its size and reads "Flower size" while it is chosen. It follows the background shapes (`placeGarland` in `src/features/art/artIds.ts`).
+- The owner's examples were stock photos. These are our own drawings, made from scratch by `scripts/art/draw.py` (needs Python with numpy, scipy and Pillow; the files in the app are its output saved as WebP). No photo is in them.
+- Speed: the two pictures (about 280 KB together) load only when an edit uses them (`useArt`, `loadArtFor` before every file is drawn). Code that draws them must take `artTick` and say `'use no memo'`, or the compiler keeps the drawing from before they loaded. Compared with the version before in Chrome without a graphics chip: every slider and filter within normal variation, Stained Glass 173 ms a step against 224 to 347 for the other heavy filters, Flower size 84 ms.
+- Not checked on an Android phone.
+
 ## Glass in the phone's tool strip (28 December 2026)
 
 - The owner asked for a "liquid glass" tab effect on the Android tool buttons and supplied a browser-only example for three tabs. `ToolDock` now has our own version in React Native: a piece of glass springs to the chosen tool, stretching a little on the way, and that tool's icon and name rise and glow. All names stay visible, unlike the example, because the strip has ten tools.

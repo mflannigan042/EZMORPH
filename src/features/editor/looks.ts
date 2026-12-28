@@ -212,6 +212,7 @@ const OFFERED: Record<Exclude<LookCategory, 'None'>, [string, Recipe][]> = {
     ['Neon Night', { c: 1.2, d: ['#050f3d', '#f58cc8'] }],
     ['Comic Dots', { c: 1.3, s: 1.8, e: 0.1 }],
     ['Pencil Sketch', { s: 0, c: 1.2, e: 0.5 }],
+    ['Stained Glass', { c: 1.25, s: 1.8, e: 0.1 }],
   ],
   Underwater: [
     ['Deep Dive', { k: 0.7, s: 0.9, c: 1.12, g: [0.74, 0.95, 0.98], o: [-0.03, 0.02, 0.05] }],

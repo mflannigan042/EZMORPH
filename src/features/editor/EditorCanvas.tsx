@@ -31,6 +31,8 @@ import {
 } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
 
+import { artImage } from '@/features/art/art';
+import { GARLAND, placeGarland } from '@/features/art/artIds';
 import { trackFor } from '@/features/background/shapeTrack';
 import { Backdrop } from '@/features/background/Backdrop';
 import { borderPad, photoRoom, photoSlack, shapeOf, type BgShapeId } from '@/features/background/shape';
@@ -163,7 +165,8 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
   const short = Math.min(slideW, height);
 
   const shape = shapeOf(state.bgShape, state.background);
-  const pad = borderPad(shape, short, state.padding);
+  // Flowers lie on the photo and take no room from it.
+  const pad = state.frame === GARLAND.id ? 0 : borderPad(shape, short, state.padding);
   let photo = null;
   let current = null;
   if (image) {
@@ -204,7 +207,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
 
     photo = (
       <Group clip={trim ?? undefined}>
-        {state.shadow && state.padding > 0 ? (
+        {state.shadow && pad > 0 ? (
           <RoundedRect x={bx} y={by} width={bw} height={bh} r={r} color="black">
             <Shadow dx={0} dy={short * 0.012} blur={short * 0.035} color="rgba(0,0,0,0.5)" shadowOnly />
           </RoundedRect>
@@ -277,13 +280,38 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         gradientIntensity={state.gradientIntensity}
         bgBlur={state.bgBlur}
         bgPhoto={state.bgPhoto}
+        artTick={state.artTick}
         bgZoom={state.bgZoom}
         bgShape={state.bgShape}
       />
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
+      {state.frame === GARLAND.id ? <Garland percent={state.padding} width={width} height={height} slides={slides} shape={shape} tick={state.artTick} /> : null}
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shape} />
+    </Group>
+  );
+}
+
+/** The flower border: a picture against the left side of every slide, trimmed by the background's shape. */
+function Garland({ percent, width, height, slides, shape }: { percent: number; width: number; height: number; slides: number; shape: BgShapeId; tick?: number }) {
+  'use no memo'; // the picture is read from a store that fills later; `tick` says when
+  const image = artImage('garland');
+  // A shaped background is one shape across all slides.
+  const count = shape === 'full' ? slides : 1;
+  const at = placeGarland(shape, width / count, height, percent);
+  if (!image || !at) return null;
+  const edge = trackFor(shape, width, height)?.line(0);
+  const trim = edge ? Skia.Path.MakeFromSVGString(edge) : null;
+  return (
+    <Group clip={trim ?? undefined}>
+      {Array.from({ length: count }, (_, i) => (
+        <Group key={i} clip={count > 1 ? rect((i * width) / count, 0, width / count, height) : undefined}>
+          <Group origin={vec(at.x, at.y + at.h / 2)} transform={[{ rotate: (at.lean * Math.PI) / 180 }]}>
+            <Image image={image} x={at.x + (i * width) / count} y={at.y} width={at.w} height={at.h} fit="fill" sampling={SMOOTH} />
+          </Group>
+        </Group>
+      ))}
     </Group>
   );
 }

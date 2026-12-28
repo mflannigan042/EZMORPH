@@ -1,5 +1,6 @@
 import { Group, Image, Path, Rect as SkRect, Skia, type SkImage } from '@shopify/react-native-skia';
 
+import { loadArtFor } from '@/features/art/art';
 import { Backdrop } from '@/features/background/Backdrop';
 import { shapeOf, shapeRoom } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
@@ -102,6 +103,7 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
 
 /** The collage drawn at exactly `width` x `height` pixels. */
 export async function renderCollage({ images, width, height, state }: SceneProps): Promise<SkImage> {
+  await loadArtFor({ bgPhoto: state.backdrop?.bgPhoto });
   const img = await drawImage(<CollageScene images={images} width={width} height={height} state={state} />, { width, height });
   if (!img) throw new Error('Rendering failed');
   return img;
