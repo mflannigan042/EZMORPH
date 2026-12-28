@@ -1,4 +1,7 @@
-import { Blur, ColorMatrix, Fill, Group, Image, LinearGradient, Rect, Skia, rect, vec, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { Blur, ColorMatrix, Fill, FilterMode, Group, Image, LinearGradient, MipmapMode, Rect, Skia, rect, vec, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+
+import { Colors } from '@/constants/theme';
+import { artBackground } from '@/features/art/artIds';
 
 import { backgroundImage } from './photo';
 import { shapeOf, shapeOutline } from './shape';
@@ -15,6 +18,8 @@ type Props = BackdropSettings & {
   height: number;
   /** What blur strength is measured against: the longer side of one slide. */
   span: number;
+  /** On screen only: this backdrop already drawn (it is blurred, so a small picture will do), without its outline. */
+  ready?: SkImage | null;
 };
 
 // Darken a blurred photo slightly so what is in front stands out.
@@ -28,18 +33,27 @@ export function Backdrop(props: Props) {
   if (props.kind === 'transparent') return null;
   const d = shapeOutline(shapeOf(props.bgShape), props.width, props.height);
   const clip = d ? Skia.Path.MakeFromSVGString(d) : null;
-  return clip ? (
-    <Group clip={clip}>
-      <Painted {...props} />
-    </Group>
+  const inside = props.ready ? (
+    <Image image={props.ready} x={0} y={0} width={props.width} height={props.height} fit="fill" sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.None }} />
   ) : (
     <Painted {...props} />
   );
+  return clip ? (
+    <Group clip={clip}>
+      {inside}
+    </Group>
+  ) : (
+    inside
+  );
 }
 
-function Painted({ kind, color, current, width, height, span, ...s }: Props) {
+/** The backdrop before it is cut to its outline. */
+export function Painted({ kind, color, current, width, height, span, ...s }: Props) {
+  'use no memo'; // the picture is read from a store that fills later
   const blur = blurOf(kind, s.bgBlur);
   const custom = s.bgPhoto ? backgroundImage(s.bgPhoto) : null;
+  // Our own background takes a moment to load. Until then a dark fill, not the photo it replaces.
+  if (kind === 'blur' && !custom && artBackground(s.bgPhoto)) return <Fill color={Colors.raised} />;
   const photo: CurrentPhoto | null = custom
     ? { image: custom, w: custom.width(), h: custom.height(), transform: (x, y, k) => [{ translateX: x }, { translateY: y }, { scale: k }] }
     : current;

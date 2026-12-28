@@ -14,7 +14,7 @@ import { GlowOverlay } from '../GlowOverlay';
 import { HoverPressable } from '../HoverPressable';
 import { usePremiumPrompt } from '../PremiumPrompt';
 import { PremiumMark, premiumLabel } from '../PremiumMark';
-import { Wordmark } from '../ui';
+import { GlowLogo } from '../LogoGlow';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
@@ -94,7 +94,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
       <ScrollView contentContainerStyle={styles.scroll}>
         {railWidth > 100 ? (
           <View style={styles.brand}>
-            <Wordmark size={16} />
+            <GlowLogo size={16} flat />
           </View>
         ) : null}
         {TOP.map(item)}
@@ -117,7 +117,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
 const styles = StyleSheet.create({
   rail: { backgroundColor: Colors.panel, borderRightWidth: 1, borderRightColor: Colors.line },
   scroll: { padding: Spacing.md, gap: Spacing.xs },
-  brand: { alignItems: 'center', paddingBottom: Spacing.md, marginBottom: Spacing.xs, borderBottomWidth: 1, borderBottomColor: Colors.line },
+  brand: { alignItems: 'center', marginTop: -Spacing.sm, marginBottom: Spacing.xs, borderBottomWidth: 1, borderBottomColor: Colors.line },
   section: { marginTop: Spacing.lg, gap: Spacing.xs },
   heading: { ...Type.label, color: Colors.muted, paddingHorizontal: Spacing.md, marginBottom: Spacing.xs },
   divider: { height: 1, backgroundColor: Colors.line, marginVertical: Spacing.xs },

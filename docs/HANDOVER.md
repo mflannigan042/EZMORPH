@@ -1,5 +1,36 @@
 # Handover
 
+## Faster filters, borders and shapes; the logo's light on every page (28 December 2026)
+
+- The owner reported that filters, borders and shapes lag. Cause: the preview worked out the whole filter, and blurred the background, again for every redraw, even when only the border or shape changed. Shaders were also prepared separately for thumbnails, the preview and shapes.
+- On screen, the filtered photo and a blurred background are now pictures made once per change (`useQuickPicture.ts`; `useFiltered` and `useBackdrop` in `EditorCanvas.tsx`). While something moves the filter is drawn smaller, by as much as the device needs (`quickSize.ts`, tested), and sharp in bands when it stops. Files are still drawn directly and came out identical.
+- Thumbnails are drawn one at a time while nothing is being moved (`src/lib/busy.ts`) and the same way as the preview, so a filter is ready when picked. `Ambience` is only redrawn when it changes.
+- Chrome without a graphics chip, 12-megapixel photo, before and after, per slider step: Brightness with Drama 693 to 124 ms, Border width with Drama 430 to 122 ms, with Reef Light 261 to 107 ms, without a filter 60 to 35 ms. Picking Reef Light froze for 1029 ms, now 57 ms. Left: opening Filters the first time still has short stops while thumbnails are made (up to 0.9 s for the Underwater ones), and an Underwater filter's first use on a shape can stop once.
+- The moving light is now behind the logo in the side rail and on the plans, legal, support and delete-account pages (`GlowLogo flat`). It rests while something is being moved. The error page keeps the plain logo, and phone pages without a logo have none.
+- Not checked on an Android phone or a Windows graphics chip.
+
+## Rusty tread plate and Metal blocks (28 December 2026)
+
+- Two more ready-made backgrounds in the editor and Collage (`art:tread`, `art:blocks`), after two example pictures from the owner. Drawn from scratch by `scripts/art/metal.py` as height maps with light on them; nothing of the examples is in the app. Each loads only when it is picked. Not checked on an Android phone.
+
+## Picture borders and Rustic planks (28 December 2026)
+
+- Thirteen borders laid from our own pictures: Rustic planks and Cabin wood (the owner's two wood examples), then Ornate gold, Gold flourish, Folk flowers, Painted yellow, Painted red, Paisley, Violet vine, Sun and chains, Taped photo, Rusty mesh and Molten plates (eleven more examples). **Rustic planks** is also a background (`art:planks`), in the editor and Collage; Cabin wood is a border only, as asked.
+- The examples were stock, shop and web pictures. Ours are drawn from scratch in the same styles by `scripts/art/wood.py` and `scripts/art/borders.cjs`; nothing of theirs is in the app.
+- `artFrames.ts` lists what each border is made of; `artFrame.ts` (pure, tested on every shape) bends the pictures along the canvas edge or a shape's outline as strips of triangles, with slanted corners; `PictureBorder` in `EditorCanvas.tsx` draws them. To add one: a picture in `scripts/art/borders.cjs`, its file in `art.ts`, a line in `ART_FRAMES`.
+- Flower patterns fit a whole number of flowers to each side, with one on every corner and in every dent. Detailed borders start wider (12 to 15%) so they can be made out. Gold, vine and chains lie on the background, so they look strongest on a plain color. Taped photo covers a little more of the bottom, like an instant photo.
+- Speed in Chrome without a graphics chip: 69 to 101 ms a step on Border width, the same as the older Brick and Flowers borders (82 to 95). Each border's pictures load only when it is picked.
+- Not checked on an Android phone.
+
+## Stained Glass, Dark slate and Flower garland (28 December 2026)
+
+- **Stained Glass** is the 22nd filter (`stainedGlass.ts`): panes of bright glass between black lead, with enough of the photo showing that faces can be made out (the owner's choice of two versions).
+- **Dark slate** is a ready-made background next to Current photo and Import photo, in the editor and Collage. It is stored as `bgPhoto: 'art:slate'` and starts without blur.
+- **Flower garland** is a themed border that is a picture lying on the left side of the photo, on nothing. It takes no room from the photo; the Border width slider is its size and reads "Flower size" while it is chosen. It follows the background shapes (`placeGarland` in `src/features/art/artIds.ts`).
+- The owner's examples were stock photos. These are our own drawings, made from scratch by `scripts/art/draw.py` (needs Python with numpy, scipy and Pillow; the files in the app are its output saved as WebP). No photo is in them.
+- Speed: the two pictures (about 280 KB together) load only when an edit uses them (`useArt`, `loadArtFor` before every file is drawn). Code that draws them must take `artTick` and say `'use no memo'`, or the compiler keeps the drawing from before they loaded. Compared with the version before in Chrome without a graphics chip: every slider and filter within normal variation, Stained Glass 173 ms a step against 224 to 347 for the other heavy filters, Flower size 84 ms.
+- Not checked on an Android phone.
+
 ## Glass in the phone's tool strip (28 December 2026)
 
 - The owner asked for a "liquid glass" tab effect on the Android tool buttons and supplied a browser-only example for three tabs. `ToolDock` now has our own version in React Native: a piece of glass springs to the chosen tool, stretching a little on the way, and that tool's icon and name rise and glow. All names stay visible, unlike the example, because the strip has ten tools.

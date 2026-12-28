@@ -4,12 +4,13 @@ import { test } from 'node:test';
 
 import { EFFECT_IDS, effectFor, effectSource, effectUniforms, isWater } from './effects.ts';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix } from './looks.ts';
+import { GLASS_ID } from './stainedGlass.ts';
 import { WATER_IDS } from './underwater.ts';
 
 const BOX = { x: 10, y: 20, w: 400, h: 300 };
 
 test('every filter offered has a shader drawing, and nothing is drawn that is not offered', () => {
-  assert.deepEqual(LOOKS.slice(1).map((l) => l.id).sort(), [...EFFECT_IDS, ...WATER_IDS].sort());
+  assert.deepEqual(LOOKS.slice(1).map((l) => l.id).sort(), [...EFFECT_IDS, GLASS_ID, ...WATER_IDS].sort());
   for (const id of ['original', 'ember', 'toString', 'nope']) assert.equal(effectFor(id), null);
 });
 

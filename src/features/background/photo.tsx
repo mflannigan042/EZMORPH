@@ -1,5 +1,7 @@
 import { Image, ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
 
+import { artImage } from '@/features/art/art';
+import { artBackground } from '@/features/art/artIds';
 import { checkSize } from '@/features/import/limits';
 import { pickPhotos } from '@/features/import/pickPhotos';
 import { drawImage } from '@/lib/drawImage';
@@ -9,8 +11,10 @@ const MAX_PX = 1600;
 
 const cache = new Map<string, SkImage | null>();
 
-/** The decoded background photo for a stored `data:` URI. Synchronous, so exports can draw it too. */
+/** The decoded background photo for a stored `data:` URI, or one of our own (null until it has loaded). Synchronous, so exports can draw it too. */
 export function backgroundImage(uri: string): SkImage | null {
+  const ours = artBackground(uri);
+  if (ours) return artImage(ours);
   let image = cache.get(uri);
   if (image === undefined) {
     image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(uri.slice(uri.indexOf(',') + 1)));

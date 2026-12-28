@@ -1,4 +1,4 @@
-import { ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
+import { ImageFormat, type SkImage } from '@shopify/react-native-skia';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Platform, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
@@ -9,9 +9,10 @@ import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
-import { EffectStrip } from '@/features/editor/EditorCanvas';
+import { EffectThumb } from '@/features/editor/EditorCanvas';
 import { effectFor } from '@/features/editor/effects';
 import { renderEdit } from '@/features/export/render';
+import { whenCalm } from '@/lib/busy';
 import { drawImage } from '@/lib/drawImage';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
@@ -24,37 +25,23 @@ const COPIES = 3;
 const LOOPED = Array.from({ length: COUNT * COPIES }, (_, i) => LOOKS[i % COUNT]);
 const IDENTITY = buildMatrix('original', NO_ADJUSTMENTS, 100);
 
-/** How many filters are drawn before the screen gets a turn, so opening the drawer never freezes it. */
-const GROUP = 3;
-
 /** Finished thumbnails of the last photos, so coming back to Filters shows them at once. */
 const kept = new WeakMap<SkImage, { key: string; uris: Map<string, string> }>();
 
-/** Draws the thumbnails a few at a time and hands over each group. The groups share one graphics context (drawImage). */
+/** Draws the thumbnails one at a time, while nothing is being moved, and hands over what there is after each. */
 async function drawThumbs(base: SkImage, onReady: (uris: Map<string, string>) => void, live: () => boolean) {
   const uris = new Map([['original', `data:image/jpeg;base64,${base.encodeToBase64(ImageFormat.JPEG, 80)}`]]);
   onReady(new Map(uris));
   const effects = LOOKS.map((l) => effectFor(l.id)).filter((e) => e !== null);
-  const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
-  if (!surface) return;
-  for (let at = 0; at < effects.length; at += GROUP) {
-    await new Promise((next) => setTimeout(next, 0));
-    if (!live()) break;
-    const group = effects.slice(at, at + GROUP);
-    const strip = await drawImage(<EffectStrip image={base} effects={group} cell={THUMB_PX} />, { width: THUMB_PX * group.length, height: THUMB_PX });
-    if (!strip) break;
-    group.forEach((e, i) => {
-      surface.getCanvas().clear(Skia.Color('black'));
-      surface.getCanvas().drawImage(strip, -i * THUMB_PX, 0);
-      surface.flush();
-      const shot = surface.makeImageSnapshot();
-      uris.set(e.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
-      shot.dispose();
-    });
-    strip.dispose();
+  for (const effect of effects) {
+    await whenCalm();
+    if (!live()) return;
+    const thumb = await drawImage(<EffectThumb image={base} effect={effect} size={THUMB_PX} />, { width: THUMB_PX, height: THUMB_PX });
+    if (!thumb) return;
+    uris.set(effect.id, `data:image/jpeg;base64,${thumb.encodeToBase64(ImageFormat.JPEG, 80)}`);
+    thumb.dispose();
     onReady(new Map(uris));
   }
-  surface.dispose();
 }
 
 /**

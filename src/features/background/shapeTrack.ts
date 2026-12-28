@@ -14,6 +14,9 @@ type Outline = { samples: Sample[]; length: number; corners: number[] };
 /** A place on a border: `turn` is the angle that points an upright drawing at the middle of the shape. */
 export type TrackSpot = Point & { turn: number };
 
+/** A place on the outline: (nx, ny) points inward and `max` is how deep it can go before meeting another side. */
+export type TrackColumn = Point & { u: number; nx: number; ny: number; max: number };
+
 const UNIT = 1000;
 const SAMPLES = 720;
 /** A bend sharper than this (in radians) is a corner. */
@@ -121,6 +124,8 @@ export type Track = {
   piece: (u0: number, u1: number, from: number, to: number) => string;
   /** An open line through depths that change along the way. */
   run: (u0: number, u1: number, depth: (u: number) => number) => string;
+  /** Where the outline bends between `u0` and `u1`, with the way inward there: enough to lay a picture along it. */
+  columns: (u0: number, u1: number, depth: number) => TrackColumn[];
   /** How far from corner `c` the shape is wide enough for `depth`: where lines that deep from both sides meet. */
   room: (c: number, depth: number) => number;
 };
@@ -210,6 +215,29 @@ export function trackFor(shape: BgShapeId, width: number, height: number): Track
     at,
     piece: (u0, u1, from, to) => poly([...walk(u0, u1, () => from), ...walk(u0, u1, () => to).reverse()], true),
     run: (u0, u1, depth) => poly(walk(u0, u1, depth, true), false),
+    columns: (u0, u1, depth) => {
+      const size = length * k;
+      const end = (u: number): TrackColumn => {
+        const [p, foot] = [at(u, depth), at(u, 0)];
+        const a = (foot.turn * Math.PI) / 180;
+        return { x: foot.x, y: foot.y, u, nx: Math.sin(a), ny: -Math.cos(a), max: Math.hypot(p.x - foot.x, p.y - foot.y) };
+      };
+      const made = [end(u0)];
+      for (let lap = Math.floor(u0 / size); lap * size < u1; lap++) {
+        samples.forEach((s, i) => {
+          const u = lap * size + s.u * k;
+          if (u <= u0 + 1e-6 || u >= u1 - 1e-6) return;
+          const last = made[made.length - 1];
+          const next = samples[(i + 1) % samples.length];
+          // A straight stretch needs only its ends. Near a corner every one counts, because the depth changes there.
+          const near = s.max * k < depth || last.max < depth || next.max * k < depth;
+          if (near || last.nx * next.nx + last.ny * next.ny < 0.9992) made.push({ ...out(s), u, nx: s.nx, ny: s.ny, max: s.max * k });
+        });
+      }
+      // Just short of the end, so a corner there keeps this side's way inward.
+      made.push({ ...end(u1 - 1e-3), u: u1 });
+      return made;
+    },
     room: (c, depth) => {
       const step = depth / 12;
       for (let u = 0; u < depth * 8; u += step) {

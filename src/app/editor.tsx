@@ -30,6 +30,8 @@ import { Ambience } from '@/features/background/Ambience';
 import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
+import { useArt } from '@/features/art/art';
+import { GARLAND } from '@/features/art/artIds';
 import { usePreviewCopy } from '@/features/editor/usePreviewCopy';
 import { copyIsSharp } from '@/features/editor/previewPhoto';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
@@ -167,7 +169,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
         oh: cropped.h,
         width: room.w,
         height: room.h,
-        pad: borderPad(bgShape, Math.min(pw / slides, ph), doc.padding),
+        pad: doc.frame === GARLAND.id ? 0 : borderPad(bgShape, Math.min(pw / slides, ph), doc.padding),
         fit: doc.fit,
         zoom: doc.zoom,
         panX: doc.panX,
@@ -403,6 +405,7 @@ export default function Editor() {
 
   const history = useHistory<Doc>(START_DOC);
   const doc = history.value;
+  const artTick = useArt(doc);
   const edit = history.update;
   const { undo, redo, reset } = history;
   const [confirmReset, setConfirmReset] = useState(false);
@@ -476,7 +479,7 @@ export default function Editor() {
   const slides = doc.slides;
   const fullW = preset.width * slides;
   // Match size crops the photo to the shape of the output, all slides together.
-  const state = editStateFromDoc(doc, matrix, doc.presetId === 'original' ? null : fullW / preset.height);
+  const state = { ...editStateFromDoc(doc, matrix, doc.presetId === 'original' ? null : fullW / preset.height), artTick };
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
 
   // ---- File size: measured on the real encode while Compress is open ----

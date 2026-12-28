@@ -13,8 +13,10 @@ export type BackdropSettings = {
   gradientIntensity?: number;
   /** 0..100. Unset means fully blurred for a photo and not blurred for a color or gradient. */
   bgBlur?: number;
-  /** An imported background photo as a `data:` URI; unset uses the current photo. */
+  /** An imported background photo as a `data:` URI, or one of our own (see art/artIds.ts); unset uses the current photo. */
   bgPhoto?: string;
+  /** Changes when one of our own pictures has loaded (see useArt), so the screen is drawn again. Never saved. */
+  artTick?: number;
   /** 1..3, how far into the background photo. */
   bgZoom?: number;
   /** The outline the background is cut to (see shape.ts); unset fills the canvas. */

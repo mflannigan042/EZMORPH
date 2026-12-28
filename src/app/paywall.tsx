@@ -4,7 +4,8 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 
 import { LegalLinks } from '@/components/legal';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
+import { Button, PreviewNote, Screen } from '@/components/ui';
 import { PlanPicker } from '@/components/PlanPicker';
 import { PLAN_IDS, TIERS, priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
@@ -171,7 +172,7 @@ export default function Paywall() {
     // then opens Home.
     return (
       <Screen style={styles.confirm}>
-        <Wordmark />
+        <GlowLogo size={20} flat />
         <ActivityIndicator color={Colors.emberHot} size="large" animating={!reduceMotion} hidesWhenStopped={false} />
         <Text style={styles.title} accessibilityRole="header">
           Confirming your purchase…
@@ -199,7 +200,7 @@ export default function Paywall() {
     const canChange = billing.canChangePlan(entitlement) && !!entitlement.plan;
     return (
       <Screen scroll style={styles.wrap}>
-        <Wordmark />
+        <GlowLogo size={20} flat />
         <Text style={styles.title} accessibilityRole="header">
           Your plan
         </Text>
@@ -257,7 +258,7 @@ export default function Paywall() {
   const chosen = TIERS[plan];
   return (
     <Screen scroll style={styles.wrap}>
-      <Wordmark />
+      <GlowLogo size={20} flat />
       <Text style={styles.title} accessibilityRole="header">
         Choose your plan
       </Text>

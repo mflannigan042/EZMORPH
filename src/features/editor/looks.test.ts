@@ -44,7 +44,7 @@ test('vignette, sharpen, clarity and grain do not change the color matrix', () =
 });
 
 test('there is a short list of filters, each with a unique id and a valid matrix', () => {
-  assert.equal(LOOKS.length, 22, 'Original and 21 filters');
+  assert.equal(LOOKS.length, 23, 'Original and 22 filters');
   assert.equal(LOOKS[0].id, 'original');
   assert.equal(new Set(LOOKS.map((l) => l.id)).size, LOOKS.length);
   assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length, 'two filters share a name');

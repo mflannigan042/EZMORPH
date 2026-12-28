@@ -19,6 +19,7 @@ import { ownsTouch } from '@/components/touch';
 import { ZoomBadge } from '@/components/ZoomBadge';
 import { ALL_SIZES } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { useArt } from '@/features/art/art';
 import { Ambience } from '@/features/background/Ambience';
 import { BackgroundControls } from '@/features/background/BackgroundControls';
 import { shapeOf } from '@/features/background/shape';
@@ -418,6 +419,7 @@ export default function Collage() {
     typeof held === 'string' ? releaseUri(held) : disposeLater([held], exportingRef),
   );
   const { slots, layoutId, gap, margin, radius, photoShape, background, backdrop, shapeId, format, quality } = history.value;
+  const artTick = useArt({ bgPhoto: history.value.backdrop.bgPhoto });
   const set = <K extends keyof CollageEdits>(key: K, value: CollageEdits[K]) =>
     history.change(() => ({ [key]: value }) as Partial<CollageEdits>, key);
   // A new layout puts every picture back in its cell.
@@ -460,7 +462,7 @@ export default function Collage() {
     radius,
     photoShape,
     background,
-    backdrop: { ...backdrop, current: backdropCell },
+    backdrop: { ...backdrop, artTick, current: backdropCell },
     cells: slots.map(({ zoom, panX, panY, x, y, layer }) => ({ zoom, panX, panY, x, y, layer })),
   };
 
@@ -777,6 +779,7 @@ export default function Collage() {
           return hasCollage ? (
             <Ambience
               {...backdrop}
+              artTick={artTick}
               color={background}
               current={
                 behind

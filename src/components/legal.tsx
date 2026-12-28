@@ -3,7 +3,8 @@ import { Fragment } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { IconButton } from '@/components/IconButton';
-import { Screen, Wordmark } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
+import { Screen } from '@/components/ui';
 import { LEGAL_UPDATED, SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { LegalBlock } from '@/content/legal';
@@ -50,7 +51,7 @@ export function LegalPage({
   return (
     <Screen scroll style={styles.wrap}>
       <View style={styles.top}>
-        <Wordmark size={20} />
+        <GlowLogo size={18} flat />
         <IconButton icon="close" label="Close" onPress={close} />
       </View>
       <Text style={styles.title} accessibilityRole="header">
