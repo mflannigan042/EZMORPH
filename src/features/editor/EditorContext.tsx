@@ -88,7 +88,14 @@ export type EditorApi = {
   deleteLayer: (id: string) => void;
   centerLayer: (layer: Layer) => void;
 
-  // Exporting. Export and Copy live in the workspace's action bar; these are for panels that start or report on an export.
+  // Exporting. On a computer Export and Copy live in the workspace's action bar; on a phone they are the Export tool.
+  /** Makes the file or files and saves them. */
+  exportPhoto: () => void;
+  /** Puts the edit on the clipboard, or null where that isn't possible. */
+  copyPhoto: (() => void) | null;
+  /** The words on the Export button, and what it will save, for screen readers. */
+  exportLabel: string;
+  exportHint: string;
   /** True while an export, a copy or a size check runs. */
   exporting: boolean;
   /** Making the file or files (can be canceled), or saving them (can't). Null when idle. */

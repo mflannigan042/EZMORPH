@@ -4,11 +4,11 @@ import { test } from 'node:test';
 
 import { isLocked, isPremiumTool, isToolId, TOOL_IDS } from './tools.ts';
 
-test('a tool id is one of the nine workspace tools', () => {
+test('a tool id is one of the ten workspace tools', () => {
   assert.equal(isToolId('compress'), true);
   assert.equal(isToolId('resize'), true);
   assert.equal(isToolId('background'), true);
-  assert.equal(TOOL_IDS.length, 9);
+  assert.equal(TOOL_IDS.length, 10);
 });
 
 test('anything else is not a tool id', () => {

@@ -61,6 +61,7 @@ import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BackgroundPanel } from '@/features/editor/panels/BackgroundPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
+import { ExportPanel } from '@/features/editor/panels/ExportPanel';
 import { FilterPanel } from '@/features/editor/panels/FilterPanel';
 import { PlatformDrawer } from '@/features/editor/panels/PlatformDrawer';
 import { ResizePanel } from '@/features/editor/panels/ResizePanel';
@@ -382,7 +383,8 @@ export default function Editor() {
   const paramTool = isToolId(params.tool) && !isLocked(params.tool, isPaid) ? params.tool : null;
   const paramSub = isResizeSub(params.sub) ? params.sub : null;
   const [openTool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
-  const tool = isLocked(openTool, isPaid) ? 'resize' : openTool;
+  // Export is a tool on phones only: a computer has its button in view.
+  const tool = isLocked(openTool, isPaid) || (openTool === 'export' && mode !== 'phone') ? 'resize' : openTool;
   const [sub, setSub] = useState<ResizeSub>(paramSub ?? 'size');
   const [seen, setSeen] = useState({ tool: paramTool, sub: paramSub });
   if (seen.tool !== paramTool || seen.sub !== paramSub) {
@@ -478,7 +480,7 @@ export default function Editor() {
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
 
   // ---- File size: measured on the real encode while Compress is open ----
-  const estimate = useSizeEstimate({ image, state, fonts, preset, slides, settings: { format, quality, maxKB }, enabled: tool === 'compress' });
+  const estimate = useSizeEstimate({ image, state, fonts, preset, slides, settings: { format, quality, maxKB }, enabled: tool === 'compress' || tool === 'export' });
   const exportSig = JSON.stringify([source, doc, format, quality, maxKB]);
   const lastExportBytes = lastExport && lastExport.sig === exportSig ? lastExport.bytes : null;
   const sizeCheck = sizeCheckResult && sizeCheckResult.key === exportSig ? sizeCheckResult.text : null;
@@ -918,6 +920,13 @@ export default function Editor() {
     }
   };
 
+  const canCopy = slides === 1 && canCopyImage();
+  const exportLabel = exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export';
+  const exportHint =
+    slides > 1
+      ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
+      : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`;
+
   const api: EditorApi = {
     doc,
     edit,
@@ -961,6 +970,10 @@ export default function Editor() {
     originalBytes,
     compare,
     setCompare,
+    exportPhoto,
+    copyPhoto: canCopy ? copyPhoto : null,
+    exportLabel,
+    exportHint,
     exporting,
     exportStep,
     cancelExport,
@@ -999,8 +1012,6 @@ export default function Editor() {
   };
 
   const title = slides > 1 ? `${preset.name} · ${slides} slides` : preset.name;
-  const canCopy = slides === 1 && canCopyImage();
-  const exportLabel = exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export';
 
   const specBar = (
     <View>
@@ -1013,8 +1024,8 @@ export default function Editor() {
             height={preset.height}
             format={format}
             quality={EXPORT_FORMATS[format].lossy ? quality : null}
-            bytes={slides > 1 ? null : tool === 'compress' ? estimate.bytes : lastExportBytes}
-            estimating={slides === 1 && tool === 'compress' && estimate.estimating}
+            bytes={slides > 1 ? null : tool === 'compress' || tool === 'export' ? estimate.bytes : lastExportBytes}
+            estimating={slides === 1 && (tool === 'compress' || tool === 'export') && estimate.estimating}
             slides={slides}
           />
         </View>
@@ -1052,32 +1063,22 @@ export default function Editor() {
       />
     ) : null;
   const exportButton = (
-    <PrimaryButton
-      label={exportLabel}
-      disabled={!image || exporting}
-      onPress={exportPhoto}
-      style={mode === 'phone' ? { flex: 1 } : undefined}
-      accessibilityHint={
-        slides > 1
-          ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
-          : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`
-      }
-    />
+    <PrimaryButton label={exportLabel} disabled={!image || exporting} onPress={exportPhoto} accessibilityHint={exportHint} />
   );
+  const photoButtons = (
+    <>
+      <Button label="Choose photo" variant="secondary" disabled={aiBusy} onPress={picker.choose} style={styles.secondary} />
+      {picker.canCamera ? <Button label="Camera" variant="secondary" disabled={aiBusy} onPress={picker.camera} style={styles.secondary} /> : null}
+    </>
+  );
+  // On a phone Export is a tool in the strip, not a button that is always there.
   const actions =
     mode === 'phone' ? (
-      <View style={styles.actionRow}>
-        <IconButton icon="upload" label="Choose photo" disabled={aiBusy} onPress={picker.choose} />
-        {picker.canCamera ? <IconButton icon="camera" label="Camera" disabled={aiBusy} onPress={picker.camera} /> : null}
-        {canCopy ? <IconButton icon="copy" label="Copy" disabled={!image || exporting} onPress={copyPhoto} /> : null}
-        {cancelButton}
-        {exportButton}
-      </View>
+      <View style={styles.actionRow}>{photoButtons}</View>
     ) : (
       <>
         <View style={styles.actionRow}>
-          <Button label="Choose photo" variant="secondary" disabled={aiBusy} onPress={picker.choose} style={styles.secondary} />
-          {picker.canCamera ? <Button label="Camera" variant="secondary" disabled={aiBusy} onPress={picker.camera} style={styles.secondary} /> : null}
+          {photoButtons}
           {canCopy ? (
             <Button
               label="Copy"
@@ -1169,6 +1170,7 @@ export default function Editor() {
           panel={
             <>
               {tool === 'resize' && <ResizePanel />}
+              {tool === 'export' && <ExportPanel />}
               {tool === 'compress' && <CompressPanel />}
               {tool === 'upscale' && <UpscalePanel />}
               {tool === 'ai' && <AiPanel />}

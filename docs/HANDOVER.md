@@ -1,5 +1,10 @@
 # Handover
 
+## Export is a tool on phones (28 December 2026)
+
+- Owner's choice: no Export button that is always there on the Android app. Export is now the first tool in the phone's tool strip (`export` in `TOOL_IDS`, group `phone` in `nav.ts`, `ExportPanel.tsx`): Export, Cancel while files are made, Copy where the browser allows it, the format, and the measured size. Choose photo and Camera stay under the panel as labelled buttons.
+- The website in a phone-width window uses the same layout, so it changed too. The desktop layout keeps its Export button and has no Export tool (the address `?tool=export` opens Resize there). Collage and Batch keep their own buttons.
+
 ## Faster sliders and filters (28 December 2026)
 
 - Cause: every step of an Adjust slider redrew and re-encoded all the filter thumbnails, and Skia's `drawAsImage` opens a new WebGL context each time and never closes it. Past about 16 the browser closed the one on screen, so the preview could go blank.
