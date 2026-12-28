@@ -27,7 +27,7 @@ import type { SizeGroup, SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
-import { shapeOf, shapeRoom } from '@/features/background/shape';
+import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
@@ -140,7 +140,11 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
   const margin = STAGE_MARGIN[useLayoutMode()];
   const aw = Math.max(0, Math.floor(box.w - 2 * margin));
   const ah = Math.max(0, Math.floor(box.h - 2 * margin));
-  const pw = aw && ah ? Math.min(aw, ah * ratio) : 0;
+  const fitW = aw && ah ? Math.min(aw, ah * ratio) : 0;
+  // Around a shaped background the canvas is empty, so the preview closes in on the shape. Text and stickers can
+  // sit on that empty part, so with any of them the whole canvas stays in view.
+  const bgShape = shapeOf(doc.bgShape, doc.background);
+  const pw = fitW * (layers.length || slides > 1 ? 1 : shapeCloseUp(bgShape, fitW, fitW / ratio, { w: aw, h: ah }));
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
@@ -153,18 +157,19 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
 
   // Moving the photo: one finger pans. In Resize & crop, two fingers pinch-zoom and the wheel zooms on the web.
   const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
-  const room = shapeRoom(shapeOf(doc.bgShape, doc.background), pw, ph);
+  const room = photoRoom(bgShape, pw, ph);
   const fitted = cropped
     ? fitLayout({
         ow: cropped.w,
         oh: cropped.h,
         width: room.w,
         height: room.h,
-        pad: Math.round((Math.min(pw / slides, ph) * doc.padding) / 100),
+        pad: borderPad(bgShape, Math.min(pw / slides, ph), doc.padding),
         fit: doc.fit,
         zoom: doc.zoom,
         panX: doc.panX,
         panY: doc.panY,
+        slack: photoSlack(bgShape),
       })
     : null;
   const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
@@ -209,7 +214,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }, shapeOf(shown.bgShape, shown.background) !== 'full' && styles.clear]}>
+      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear]}>
         <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
@@ -1199,7 +1204,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
   },
   behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 11, paddingHorizontal: 6, borderRadius: 4 },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // Clipped, because a close-up of a shaped background is larger than the pane.
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
   /** Around a shaped background there is nothing, not even the frame. */

@@ -94,3 +94,10 @@ test('Other fits keep the same scale on both axes', () => {
     assert.equal(l.s, l.sx);
   }
 });
+
+test('slack lets a photo that fits be moved, and leaves an overflowing one alone', () => {
+  const base = { ow: 100, oh: 100, width: 200, height: 200, pad: 0, fit: 'contain', zoom: 1, panX: 1, panY: 0 } as const;
+  assert.equal(fitLayout(base).dx, 0);
+  assert.equal(fitLayout({ ...base, slack: 0.3 }).dx, 60);
+  assert.equal(fitLayout({ ...base, zoom: 2, slack: 0.1 }).overflowX, 100);
+});

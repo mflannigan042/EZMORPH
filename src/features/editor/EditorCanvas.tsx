@@ -31,8 +31,9 @@ import {
 } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
 
+import { trackFor } from '@/features/background/shapeTrack';
 import { Backdrop } from '@/features/background/Backdrop';
-import { shapeOf, shapeRoom, type BgShapeId } from '@/features/background/shape';
+import { borderPad, photoRoom, photoSlack, shapeOf, type BgShapeId } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
@@ -161,15 +162,18 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
   const slideW = width / slides;
   const short = Math.min(slideW, height);
 
-  const pad = Math.round((short * state.padding) / 100);
+  const shape = shapeOf(state.bgShape, state.background);
+  const pad = borderPad(shape, short, state.padding);
   let photo = null;
   let current = null;
   if (image) {
     const iw = image.width();
     const ih = image.height();
     const o = orient(iw, ih, state);
-    // A shaped background keeps the photo inside the shape, so the shape stays visible.
-    const room = shapeRoom(shapeOf(state.bgShape, state.background), width, height);
+    // On a shaped background the photo fits nearly the whole shape, and the shape (less the border) trims it.
+    const room = photoRoom(shape, width, height);
+    const edge = trackFor(shape, width, height)?.line(pad);
+    const trim = edge ? Skia.Path.MakeFromSVGString(edge) : null;
     const fitted = fitLayout({
       ow: o.w,
       oh: o.h,
@@ -180,6 +184,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       zoom: state.zoom,
       panX: state.panX,
       panY: state.panY,
+      slack: photoSlack(shape),
     });
     const { s, sx, sy, dw, dh } = fitted;
     const dx = room.x + fitted.dx;
@@ -198,7 +203,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
     const detailUniforms = { amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s };
 
     photo = (
-      <Group>
+      <Group clip={trim ?? undefined}>
         {state.shadow && state.padding > 0 ? (
           <RoundedRect x={bx} y={by} width={bw} height={bh} r={r} color="black">
             <Shadow dx={0} dy={short * 0.012} blur={short * 0.035} color="rgba(0,0,0,0.5)" shadowOnly />
@@ -278,7 +283,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
-      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shapeOf(state.bgShape, state.background)} />
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shape} />
     </Group>
   );
 }

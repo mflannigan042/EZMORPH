@@ -1,5 +1,11 @@
 # Handover
 
+## Bigger photo on shaped backgrounds (28 December 2026)
+
+- The owner found the photo too small once a background shape was chosen. In the editor the photo now fits nearly the whole shape (`photoRoom`) and the shape's edge, less the border, trims it. Dragging moves it a little further than before (`photoSlack`) to choose what shows. Triangle, star and heart get a thinner border for the same Border width (`borderPad`).
+- The preview closes in on the shape instead of showing the empty canvas around it (`shapeCloseUp`), except with text, stickers or carousel slides, which may sit on that empty part. The export keeps the chosen canvas size.
+- Collage still keeps whole pictures inside the shape (`shapeRoom`), so none is cut.
+
 ## AI loader is a ring on the photo (28 December 2026)
 
 - Owner's choice: no blue screen while the AI works. `AiLoader` is now only the glowing ring, centred on the photo in the preview, with a faint dark disc inside so the word stays readable. The photo and tools stay in view, so the Hide button and the "This can take a minute." line are gone (the Apply button says it). This replaces the full-screen loader in the 27 December notes.
