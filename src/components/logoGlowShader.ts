@@ -1,0 +1,41 @@
+/**
+ * Lines of light that spread out from the logo: circles cut into thin upright slivers, each a little ahead of or behind
+ * its neighbor, in the brand's blue, green and steel. Our own shader, in Skia's language, so phones and the web draw
+ * the same thing. No Skia import here, so it can be tested.
+ */
+export const LOGO_GLOW_SKSL = `
+uniform float size;
+uniform float time;
+uniform float logo;
+
+float pick(float n) { return fract(sin(n * 91.7) * 4375.5); }
+
+half4 main(float2 p) {
+  float2 at = p / size * 2.0 - 1.0;
+  // Slivers: about 3 px wide, whatever the size.
+  float wide = 6.0 / size;
+  float2 cell = float2((floor(at.x / wide) + 0.5) * wide, (floor(at.y / (wide * 0.5)) + 0.5) * wide * 0.5);
+  float far = length(cell);
+  float lead = pick(floor(at.x / wide)) * 0.42;
+
+  float3 light = float3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float run = fract(time * 0.11 + lead + float(k) * 0.5);
+    // Each line starts behind the logo, brightens, and dies away before the edge.
+    float power = sin(run * 3.14159) * 0.012;
+    float3 gap = abs(far - (0.16 + 0.86 * run) - float3(0.0, 0.022, 0.044));
+    float3 line = power / (gap + 0.004);
+    light += float3(0.55, 0.78, 1.00) * line.x + float3(0.35, 0.79, 0.48) * line.y + float3(0.42, 0.55, 1.00) * line.z;
+  }
+  light *= smoothstep(1.0, 0.66, length(at));
+  // Dark behind the logo and its name, so both stay easy to read. The logo input is the size of the letters.
+  light *= 0.06 + 0.94 * smoothstep(0.85, 1.5, length((p - size * 0.5) / (logo * float2(2.7, 1.9))));
+  light = 1.0 - exp(-light * 1.15);
+  float a = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
+  return half4(float4(light, a));
+}`;
+
+/** The moment shown when nothing may move, and where the movement starts. */
+export const STILL_TIME = 3;
+
+export const glowUniforms = (size: number, time: number, logo: number) => ({ size, time, logo });

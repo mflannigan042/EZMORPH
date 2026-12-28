@@ -5,7 +5,8 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { PlanPicker } from '@/components/PlanPicker';
-import { Button, Screen, Wordmark } from '@/components/ui';
+import { Button, Screen } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
 import { TIERS, type PlanId } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { PREMIUM_FEATURES } from '@/features/editor/tools';
@@ -155,7 +156,7 @@ export default function Onboarding() {
   if (choosing) {
     return (
       <Screen scroll style={styles.wrap}>
-        <Wordmark />
+        <GlowLogo most={150} size={22} />
         <View style={styles.choose}>
           <Text style={styles.title} accessibilityRole="header">
             Choose your plan
@@ -181,8 +182,8 @@ export default function Onboarding() {
   }
 
   return (
-    <Screen style={styles.wrap}>
-      <Wordmark />
+    <Screen scroll style={styles.wrap}>
+      <GlowLogo most={210} />
       <View style={styles.hero}>
         {index === 0 ? <BeforeAfter scale={scale} /> : index === 1 ? <PlatformRow scale={scale} /> : <AiTiles />}
         {/* Always mounted, so a screen reader hears the next slide's title and text when Next is pressed. */}
@@ -202,8 +203,9 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'space-between', gap: Spacing.xl },
-  hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.lg },
-  choose: { flex: 1, justifyContent: 'center', gap: Spacing.lg },
+  // Grow, not flex: a short phone scrolls instead of letting the text run into the dots.
+  hero: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.lg },
+  choose: { flexGrow: 1, justifyContent: 'center', gap: Spacing.lg },
   paidOnly: {
     flexDirection: 'row',
     gap: Spacing.sm,

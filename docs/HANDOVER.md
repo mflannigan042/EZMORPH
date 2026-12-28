@@ -1,5 +1,11 @@
 # Handover
 
+## Light around the logo (28 December 2026)
+
+- The owner asked for a moving "shader lines" effect around the logo and supplied a Three.js/Tailwind example, with leave to make our own. `GlowLogo` (`src/components/LogoGlow.tsx`, shader in `logoGlowShader.ts`) is our own Skia version in the brand's colors: no Three.js, nothing loaded from another site, and the same code on Android and web.
+- It is on onboarding, sign-in and Home (whose logo is now centered). It runs only while its screen is in view, at 30 drawings a second, so it takes nothing from the editor; it stands still with reduced motion. The editor's side rail and the other pages keep the plain `Wordmark`.
+- Onboarding's slides now scroll on short phones. Checked in Chrome at phone and desktop sizes; not on an Android phone.
+
 ## Export is a tool on phones (28 December 2026)
 
 - Owner's choice: no Export button that is always there on the Android app. Export is now the first tool in the phone's tool strip (`export` in `TOOL_IDS`, group `phone` in `nav.ts`, `ExportPanel.tsx`): Export, Cancel while files are made, Copy where the browser allows it, the format, and the measured size. Choose photo and Camera stay under the panel as labelled buttons.
