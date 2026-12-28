@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.lg },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...Type.title, color: Colors.cream, marginTop: Spacing.md },
-  body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 23 },
+  body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 25 },
   strong: { fontWeight: '700', opacity: 1 },
   link: { color: Colors.cream, textDecorationLine: 'underline' },
   card: {
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   bulletRow: { flexDirection: 'row', gap: Spacing.sm },
-  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 23 },
+  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 25 },
   fieldLabel: { ...Type.small, color: Colors.muted },
   input: {
     minHeight: 52,
@@ -195,9 +195,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,
-    fontSize: 16,
+    fontSize: 17,
   },
-  error: { color: Colors.danger, fontSize: 14, lineHeight: 20 },
+  error: { color: Colors.danger, fontSize: 16, lineHeight: 23 },
   danger: {
     minHeight: 52,
     borderRadius: Radius.pill,
@@ -206,5 +206,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.danger,
   },
-  dangerText: { color: Colors.onEmber, fontSize: 16, fontWeight: '700' },
+  dangerText: { color: Colors.onEmber, fontSize: 17, fontWeight: '700' },
 });

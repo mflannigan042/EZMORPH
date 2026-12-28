@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   },
   head: { gap: Spacing.sm, marginTop: Spacing.lg },
   title: { ...Type.title, color: Colors.cream },
-  body: { ...Type.body, color: Colors.muted, lineHeight: 22 },
+  body: { ...Type.body, color: Colors.muted, lineHeight: 24 },
   list: { gap: Spacing.md },
   fieldLabel: { ...Type.small, color: Colors.muted },
   input: {
@@ -358,9 +358,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.raised,
     color: Colors.cream,
     paddingHorizontal: Spacing.lg,
-    fontSize: 16,
+    fontSize: 17,
   },
-  error: { color: Colors.danger, fontSize: 14, lineHeight: 20 },
+  error: { color: Colors.danger, fontSize: 16, lineHeight: 23 },
   legal: { ...Type.small, color: Colors.muted, textAlign: 'center', marginTop: 'auto' },
   legalLink: { textDecorationLine: 'underline' },
 });

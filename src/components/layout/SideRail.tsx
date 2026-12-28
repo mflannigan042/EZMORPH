@@ -18,7 +18,7 @@ import { GlowLogo } from '../LogoGlow';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
-import { WAVE_ID, useWave } from './useWave';
+import { INNER_ID, STILL_ID, WAVE_ID, useWave } from './useWave';
 
 type Item = { id: NavId; label: string; icon: IconName };
 
@@ -78,10 +78,10 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         {({ pressed }) => (
           <>
             {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
-            <View style={locked && styles.locked}>
-              <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
+            <View nativeID={`${INNER_ID}${id}`} style={[styles.inner, locked && styles.locked]}>
+              <Icon name={icon} size={22} color={on ? Colors.white : Colors.muted} />
+              {wide ? <Text style={styles.label}>{label}</Text> : null}
             </View>
-            {wide ? <Text style={[styles.label, { color: on ? Colors.cream : locked ? Colors.control : Colors.muted }]}>{label}</Text> : null}
             {premium ? <PremiumMark locked={locked} size={wide ? 16 : 12} corners={!wide} style={wide && styles.mark} /> : null}
           </>
         )}
@@ -97,7 +97,11 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
             <GlowLogo size={16} flat />
           </View>
         ) : null}
-        {TOP.map(item)}
+        {TOP.map((i) => (
+          <View key={i.id} nativeID={`${STILL_ID}${i.id}`}>
+            {item(i)}
+          </View>
+        ))}
         {SECTIONS.map((s) => (
           <View key={s.title} style={styles.section}>
             {wide ? <Text style={styles.heading}>{s.title}</Text> : <View style={styles.divider} />}
@@ -109,7 +113,9 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
           </View>
         ))}
       </ScrollView>
-      <View style={styles.bottom}>{item({ id: 'settings', label: 'Settings', icon: 'settings' })}</View>
+      <View style={styles.bottom}>
+        <View nativeID={`${STILL_ID}settings`}>{item({ id: 'settings', label: 'Settings', icon: 'settings' })}</View>
+      </View>
     </View>
   );
 }
@@ -119,7 +125,7 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.md, gap: Spacing.xs },
   brand: { alignItems: 'center', marginTop: -Spacing.sm, marginBottom: Spacing.xs, borderBottomWidth: 1, borderBottomColor: Colors.line },
   section: { marginTop: Spacing.lg, gap: Spacing.xs },
-  heading: { ...Type.label, color: Colors.muted, paddingHorizontal: Spacing.md, marginBottom: Spacing.xs },
+  heading: { ...Type.label, color: Colors.white, paddingHorizontal: Spacing.md, marginBottom: Spacing.xs },
   divider: { height: 1, backgroundColor: Colors.line, marginVertical: Spacing.xs },
   item: {
     minHeight: 44,
@@ -130,10 +136,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     overflow: 'hidden',
   },
+  inner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
   itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
-  label: { ...Type.small, fontSize: 14 },
-  locked: { opacity: 0.5 },
+  label: { fontSize: 17, fontWeight: '700', color: Colors.white },
+  locked: { opacity: 0.7 },
   mark: { marginLeft: 'auto' },
   bottom: { padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
 });

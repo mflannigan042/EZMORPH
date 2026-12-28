@@ -114,10 +114,10 @@ const styles = StyleSheet.create({
   updated: { ...Type.small, color: Colors.muted },
   block: { gap: Spacing.sm, marginTop: Spacing.sm },
   blockRule: { borderTopWidth: 1, borderTopColor: Colors.line, paddingTop: Spacing.lg },
-  heading: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
-  body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 23 },
+  heading: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
+  body: { ...Type.body, color: Colors.cream, opacity: 0.9, lineHeight: 25 },
   bulletRow: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: Spacing.xs },
-  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 23 },
+  bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 25 },
   bulletText: { flex: 1 },
   link: { color: Colors.cream, textDecorationLine: 'underline' },
   links: {

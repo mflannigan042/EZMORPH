@@ -107,6 +107,6 @@ const local = StyleSheet.create({
     backgroundColor: Colors.raised,
   },
   tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
-  tileTitle: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
-  tileBlurb: { color: Colors.muted, fontSize: 13, lineHeight: 18 },
+  tileTitle: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
+  tileBlurb: { color: Colors.muted, fontSize: 15, lineHeight: 22 },
 });

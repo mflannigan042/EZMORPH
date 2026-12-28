@@ -6,7 +6,7 @@ import { pressedProps } from '@/components/a11y';
 import { selectionGlow } from '@/components/gradient';
 import { IconButton } from '@/components/IconButton';
 import { Chip } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
 import { EffectThumb } from '@/features/editor/EditorCanvas';
@@ -16,8 +16,8 @@ import { whenCalm } from '@/lib/busy';
 import { drawImage } from '@/lib/drawImage';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
-const THUMB_PX = 128;
-const ITEM_W = 72;
+const THUMB_PX = 144;
+const ITEM_W = 104;
 const HOVER_MS = 120;
 const COUNT = LOOKS.length;
 /** The list repeats, so it can be scrolled round and round; it is put back in the middle copy when it stops. */
@@ -164,6 +164,7 @@ export function FilterDrawer() {
         label={open ? 'Hide filters' : 'Show filters'}
         selected={false}
         action
+        big
         onPress={() => {
           tryOn(null);
           setOpen(!open);
@@ -171,7 +172,7 @@ export function FilterDrawer() {
       />
       {open ? (
         <View style={styles.drawer}>
-          <IconButton icon="back" label="Previous filters" onPress={() => turn(-1)} />
+          <IconButton big icon="back" label="Previous filters" onPress={() => turn(-1)} />
           <FlatList
             ref={list}
             horizontal
@@ -219,7 +220,7 @@ export function FilterDrawer() {
             }}
           />
           <View style={styles.next}>
-            <IconButton icon="back" label="More filters" onPress={() => turn(1)} />
+            <IconButton big icon="back" label="More filters" onPress={() => turn(1)} />
           </View>
         </View>
       ) : null}
@@ -241,9 +242,9 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   next: { transform: [{ rotate: '180deg' }] },
   item: { width: ITEM_W, alignItems: 'center', gap: 2, paddingVertical: 2 },
-  thumb: { width: 60, height: 60, borderRadius: Radius.sm, borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.raised, overflow: 'hidden' },
+  thumb: { width: 72, height: 72, borderRadius: Radius.sm, borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.raised, overflow: 'hidden' },
   thumbOn: { ...selectionGlow, borderColor: Colors.chipOn },
   picture: { width: '100%', height: '100%' },
-  label: { color: Colors.cream, fontSize: 11, maxWidth: ITEM_W - 4 },
-  labelOn: { color: Colors.chipOn, fontWeight: '700' },
+  label: { ...Type.button, fontSize: 15, maxWidth: ITEM_W - 4 },
+  labelOn: { color: Colors.chipOn },
 });

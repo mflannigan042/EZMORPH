@@ -20,5 +20,5 @@ export function ZoomBadge({ zoom }: { zoom: number }) {
 
 const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, minWidth: 44 },
-  text: { color: Colors.cream, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  text: { color: Colors.cream, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

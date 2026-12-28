@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { SliderRow } from '@/components/SliderRow';
 import { Chip } from '@/components/ui';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Spacing, Type } from '@/constants/theme';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { ART_BACKGROUNDS, artBackground } from '@/features/art/artIds';
 
@@ -125,7 +125,7 @@ export function BackgroundControls({
 const styles = StyleSheet.create({
   box: { gap: Spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  error: { color: Colors.danger, fontSize: 12 },
-  label: { color: Colors.muted, fontSize: 12, fontWeight: '600' },
-  hint: { color: Colors.muted, fontSize: 12 },
+  error: { color: Colors.danger, fontSize: 14 },
+  label: { ...Type.label, color: Colors.white, textTransform: 'uppercase' },
+  hint: { color: Colors.muted, fontSize: 14 },
 });

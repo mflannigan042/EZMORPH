@@ -53,5 +53,5 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     overflow: 'hidden',
   },
-  text: { color: Colors.onEmber, fontSize: 16, fontWeight: '700' },
+  text: { color: Colors.onEmber, fontSize: 17, fontWeight: '700' },
 });

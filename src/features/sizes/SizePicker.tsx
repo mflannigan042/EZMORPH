@@ -109,8 +109,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.ink,
     color: Colors.cream,
     paddingHorizontal: Spacing.md,
-    fontSize: 16,
+    fontSize: 17,
   },
-  hint: { color: Colors.muted, fontSize: 12, marginVertical: Spacing.sm },
+  hint: { color: Colors.muted, fontSize: 14, marginVertical: Spacing.sm },
   gap: { marginTop: Spacing.md },
 });

@@ -118,6 +118,7 @@ export function Chip({
   sublabel,
   style,
   action = false,
+  big = false,
 }: {
   label: string;
   selected: boolean;
@@ -127,6 +128,8 @@ export function Chip({
   sublabel?: string;
   style?: StyleProp<ViewStyle>;
   action?: boolean;
+  /** Bigger, for a button over or under the preview. */
+  big?: boolean;
 }) {
   return (
     <HoverPressable
@@ -136,11 +139,11 @@ export function Chip({
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      style={[styles.chip, selected && styles.chipSelected, style]}>
+      style={[styles.chip, big && styles.chipBig, selected && styles.chipSelected, style]}>
       {({ pressed }) => (
         <>
           {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
-          <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+          <Text style={[styles.chipText, big && Type.button, selected && styles.chipTextSelected]}>{label}</Text>
           {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
         </>
       )}
@@ -211,8 +214,8 @@ const styles = StyleSheet.create({
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },
   buttonSmall: { minHeight: 44, paddingHorizontal: Spacing.md },
-  buttonTextSmall: { fontSize: 13, fontWeight: '500' },
-  buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
+  buttonTextSmall: { fontSize: 16, fontWeight: '700' },
+  buttonText: { color: Colors.white, fontSize: 17, fontWeight: '700' },
   chip: {
     minHeight: 44,
     minWidth: 44,
@@ -225,11 +228,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  chipBig: { minHeight: 52, paddingHorizontal: Spacing.xl },
   chipSelected: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
-  chipTextSelected: { color: Colors.cream },
-  chipText: { color: Colors.muted, fontSize: 13, fontWeight: '700' },
-  chipSub: { color: Colors.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
-  label: { ...Type.label, color: Colors.muted, textTransform: 'uppercase', marginBottom: Spacing.sm },
+  chipTextSelected: { color: Colors.white },
+  chipText: { color: Colors.white, fontSize: 16, fontWeight: '700' },
+  chipSub: { color: Colors.muted, fontSize: 14, marginTop: 2, fontVariant: ['tabular-nums'] },
+  label: { ...Type.label, color: Colors.white, textTransform: 'uppercase', marginBottom: Spacing.sm },
   note: {
     borderWidth: 1,
     borderColor: Colors.line,
@@ -237,5 +241,5 @@ const styles = StyleSheet.create({
     borderRadius: Radius.tile,
     padding: Spacing.md,
   },
-  noteText: { color: Colors.muted, fontSize: 13, lineHeight: 18 },
+  noteText: { color: Colors.muted, fontSize: 15, lineHeight: 22 },
 });

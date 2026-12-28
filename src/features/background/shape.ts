@@ -35,6 +35,15 @@ const PHOTO_ROOM: typeof ROOM = {
   heart: [0.04, 0.04, 0.96, 0.86],
 };
 
+/** Where the shape itself is in its box. */
+const EXTENT: typeof ROOM = {
+  circle: [0, 0, 1, 1],
+  square: [0, 0, 1, 1],
+  triangle: [0.02, 0.02, 0.98, 0.98],
+  star: [0.043, 0.02, 0.957, 0.888],
+  heart: [0.04, 0.06, 0.96, 0.9],
+};
+
 /** A saved or unknown id reads as `full`; a see-through background has no shape to see. */
 export const shapeOf = (id: string | undefined, kind?: string): BgShapeId =>
   kind === 'transparent' ? 'full' : (BG_SHAPES.find((s) => s.id === id)?.id ?? 'full');
@@ -55,6 +64,12 @@ export function shapeOutline(shape: BgShapeId, width: number, height: number): s
 /** Where the editor's photo goes: nearly the whole shape. */
 export const photoRoom = (shape: BgShapeId, width: number, height: number): Box => roomIn(PHOTO_ROOM, shape, width, height);
 
+/** What the shape covers of the canvas. */
+export const shapeExtent = (shape: BgShapeId, width: number, height: number): Box => roomIn(EXTENT, shape, width, height);
+
+/** These leave both top corners of the preview empty, so its buttons can float there and the shape gets their room too. */
+export const clearsCorners = (shape: BgShapeId): boolean => shape === 'triangle' || shape === 'star';
+
 /** Where a collage's cells go. */
 export const shapeRoom = (shape: BgShapeId, width: number, height: number): Box => roomIn(ROOM, shape, width, height);
 
@@ -66,13 +81,14 @@ export const borderPad = (shape: BgShapeId, short: number, percent: number): num
 export const photoSlack = (shape: BgShapeId): number => (shape === 'full' ? 0 : 0.3);
 
 /**
- * How much bigger the preview may be drawn so the shape, not the empty canvas around it, fills a pane.
- * `width` x `height` is the canvas as it fits the pane.
+ * How much bigger the preview may be drawn so the shape, not the empty canvas around it, fills a pane, and how far to
+ * move it (at that size) to put the shape in the middle. `width` x `height` is the canvas as it fits the pane.
  */
-export function shapeCloseUp(shape: BgShapeId, width: number, height: number, pane: { w: number; h: number }): number {
-  if (shape === 'full' || width <= 0 || height <= 0) return 1;
-  const b = shapeBox(shape, width, height);
-  return Math.max(1, Math.min(pane.w / b.w, pane.h / b.h));
+export function shapeCloseUp(shape: BgShapeId, width: number, height: number, pane: { w: number; h: number }): { scale: number; x: number; y: number } {
+  if (shape === 'full' || width <= 0 || height <= 0) return { scale: 1, x: 0, y: 0 };
+  const b = shapeExtent(shape, width, height);
+  const scale = Math.max(1, Math.min(pane.w / b.w, pane.h / b.h));
+  return { scale, x: (width / 2 - b.x - b.w / 2) * scale, y: (height / 2 - b.y - b.h / 2) * scale };
 }
 
 function roomIn(rooms: typeof ROOM, shape: BgShapeId, width: number, height: number): Box {

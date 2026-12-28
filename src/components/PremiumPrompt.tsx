@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.panel,
   },
   title: { ...Type.title, color: Colors.cream, textAlign: 'center' },
-  body: { ...Type.body, color: Colors.muted, textAlign: 'center', lineHeight: 23 },
+  body: { ...Type.body, color: Colors.muted, textAlign: 'center', lineHeight: 25 },
   buttons: { flexDirection: 'row', gap: Spacing.sm, alignSelf: 'stretch', marginTop: Spacing.sm },
   button: { flex: 1, paddingHorizontal: Spacing.sm },
 });

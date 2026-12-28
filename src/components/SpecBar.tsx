@@ -37,7 +37,7 @@ export function SpecBar({
 const styles = StyleSheet.create({
   text: {
     color: Colors.muted,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     textAlign: 'center',

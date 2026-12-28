@@ -14,8 +14,9 @@ export const Colors = {
   ember: '#8299B2', // brand steel accent
   emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust
-  cream: '#8CC8FF', // brighter blue primary text
-  muted: '#6EA6E6', // brighter blue secondary text
+  white: '#FFFFFF', // titles, and the names of tools and buttons
+  cream: '#A3DBFF', // bright blue primary text
+  muted: '#7CC8FF', // bright blue secondary text
   onEmber: '#080C12', // text on steel-primary buttons
   danger: '#EC7A70',
   premium: '#F4C454', // the star on tools that need a paid plan
@@ -85,11 +86,13 @@ export const Radius = {
 } as const;
 
 export const Type = {
-  hero: { fontSize: 34, fontWeight: '700' as const, letterSpacing: -0.5 },
-  title: { fontSize: 22, fontWeight: '700' as const, letterSpacing: -0.2 },
-  body: { fontSize: 16, fontWeight: '400' as const },
-  label: { fontSize: 12, fontWeight: '700' as const, letterSpacing: 1.4 },
-  small: { fontSize: 13, fontWeight: '500' as const },
+  hero: { fontSize: 36, fontWeight: '700' as const, letterSpacing: -0.5 },
+  title: { fontSize: 24, fontWeight: '700' as const, letterSpacing: -0.2 },
+  body: { fontSize: 17, fontWeight: '400' as const },
+  label: { fontSize: 16, fontWeight: '800' as const, letterSpacing: 0.6 },
+  /** The name on a button over the preview. Add no color: it is white. */
+  button: { fontSize: 17, fontWeight: '700' as const, color: '#FFFFFF' },
+  small: { fontSize: 15, fontWeight: '500' as const },
 } as const;
 
 export const MaxContentWidth = 560;

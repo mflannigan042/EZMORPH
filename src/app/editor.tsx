@@ -24,10 +24,10 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SpecBar } from '@/components/SpecBar';
 import { Button, Chip } from '@/components/ui';
 import type { SizeGroup, SizePreset } from '@/constants/presets';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
-import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
+import { borderPad, clearsCorners, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
 import { useArt } from '@/features/art/art';
@@ -103,7 +103,8 @@ const SAVE_DELAY_MS = 600;
 /** Longest side of a project's preview thumbnail, in pixels. */
 const THUMB_PX = 360;
 /** Space kept clear around the preview inside the canvas area. A phone has none to spare: the photo is what matters. */
-const STAGE_MARGIN = { phone: 4, desktop: 16 };
+const STAGE_MARGIN = { phone: 4, desktop: 10 };
+const SHAPE_MARGIN = { phone: 2, desktop: 6 };
 
 /** The current time, read only inside event handlers (not while rendering). */
 const nowMs = () => Date.now();
@@ -142,14 +143,16 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
 
   // Fit the chosen output shape (all slides of a carousel) inside the space available for the preview.
   const ratio = fullW / preset.height;
-  const margin = STAGE_MARGIN[useLayoutMode()];
+  const shaped = shapeOf(doc.bgShape, doc.background) !== 'full';
+  const margin = (shaped ? SHAPE_MARGIN : STAGE_MARGIN)[useLayoutMode()];
   const aw = Math.max(0, Math.floor(box.w - 2 * margin));
   const ah = Math.max(0, Math.floor(box.h - 2 * margin));
   const fitW = aw && ah ? Math.min(aw, ah * ratio) : 0;
   // Around a shaped background the canvas is empty, so the preview closes in on the shape. Text and stickers can
   // sit on that empty part, so with any of them the whole canvas stays in view.
   const bgShape = shapeOf(doc.bgShape, doc.background);
-  const pw = fitW * (layers.length || slides > 1 ? 1 : shapeCloseUp(bgShape, fitW, fitW / ratio, { w: aw, h: ah }));
+  const near = shapeCloseUp(layers.length || slides > 1 ? 'full' : bgShape, fitW, fitW / ratio, { w: aw, h: ah });
+  const pw = fitW * near.scale;
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
@@ -220,7 +223,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear]}>
+      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear, { transform: [{ translateX: near.x }, { translateY: near.y }] }]}>
         <EditorCanvas image={drawn} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
@@ -286,8 +289,8 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
   );
 }
 
-const LAYER_BUTTONS_W = 96;
-const LAYER_BUTTONS_H = 48;
+const LAYER_BUTTONS_W = 124;
+const LAYER_BUTTONS_H = 58;
 
 /** Move backward and forward, just under the selected text or sticker (above it when there's no room). */
 function LayerButtons({
@@ -321,8 +324,8 @@ function LayerButtons({
           top: Math.max(0, Math.min(height - LAYER_BUTTONS_H, top)),
         },
       ]}>
-      <IconButton icon="moveBackward" label="Move backward" tone="ghost" disabled={backward === layers} onPress={() => onMove(backward)} />
-      <IconButton icon="moveForward" label="Move forward" tone="ghost" disabled={forward === layers} onPress={() => onMove(forward)} />
+      <IconButton big icon="moveBackward" label="Move backward" tone="ghost" disabled={backward === layers} onPress={() => onMove(backward)} />
+      <IconButton big icon="moveForward" label="Move forward" tone="ghost" disabled={forward === layers} onPress={() => onMove(forward)} />
       {behind ? <Text style={styles.behindTag}>Behind photo</Text> : null}
     </View>
   );
@@ -1017,42 +1020,43 @@ export default function Editor() {
   const title = slides > 1 ? `${preset.name} · ${slides} slides` : preset.name;
 
   const specBar = (
-    <View>
-      <View style={styles.specRow}>
-        {image && tool === 'resize' && sub === 'size' ? <ZoomBadge zoom={doc.zoom} /> : null}
-        <View style={styles.specText}>
-          {/* A size is shown only when it was measured for these settings; a carousel's line is per slide, so it has none. */}
-          <SpecBar
-            width={preset.width}
-            height={preset.height}
-            format={format}
-            quality={EXPORT_FORMATS[format].lossy ? quality : null}
-            bytes={slides > 1 ? null : tool === 'compress' || tool === 'export' ? estimate.bytes : lastExportBytes}
-            estimating={slides === 1 && (tool === 'compress' || tool === 'export') && estimate.estimating}
-            slides={slides}
-          />
-        </View>
-        <HoverPressable
-          accessibilityRole="button"
-          accessibilityLabel="Reset all edits"
-          aria-disabled={atStart}
-          disabled={atStart}
-          hoverGlowRadius={Radius.pill}
-          hitSlop={4}
-          onPress={() => setConfirmReset(true)}
-          style={[styles.resetBtn, atStart && styles.off]}>
-          <Text style={styles.resetLink}>Reset</Text>
-        </HoverPressable>
+    <View style={styles.specRow}>
+      {image && tool === 'resize' && sub === 'size' ? <ZoomBadge zoom={doc.zoom} /> : null}
+      <View style={styles.specText}>
+        {/* A size is shown only when it was measured for these settings; a carousel's line is per slide, so it has none. */}
+        <SpecBar
+          width={preset.width}
+          height={preset.height}
+          format={format}
+          quality={EXPORT_FORMATS[format].lossy ? quality : null}
+          bytes={slides > 1 ? null : tool === 'compress' || tool === 'export' ? estimate.bytes : lastExportBytes}
+          estimating={slides === 1 && (tool === 'compress' || tool === 'export') && estimate.estimating}
+          slides={slides}
+        />
       </View>
-      {confirmReset && !atStart ? (
-        <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
-          <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
-          <Chip label="Reset" selected onPress={resetEdits} />
-          <Chip label="Keep" selected={false} action onPress={() => setConfirmReset(false)} />
-        </View>
-      ) : null}
     </View>
   );
+  const resetButton = (
+    <HoverPressable
+      accessibilityRole="button"
+      accessibilityLabel="Reset all edits"
+      aria-disabled={atStart}
+      disabled={atStart}
+      hoverGlowRadius={Radius.pill}
+      hitSlop={4}
+      onPress={() => setConfirmReset(true)}
+      style={[styles.resetBtn, atStart && styles.off]}>
+      <Text style={styles.resetLink}>Reset</Text>
+    </HoverPressable>
+  );
+  const resetNotice =
+    confirmReset && !atStart ? (
+      <View style={styles.resetConfirm} accessibilityLiveRegion="polite">
+        <Text style={styles.resetText}>Reset every edit on this photo? You can undo it.</Text>
+        <Chip big label="Reset" selected onPress={resetEdits} />
+        <Chip big label="Keep" selected={false} action onPress={() => setConfirmReset(false)} />
+      </View>
+    ) : null;
 
   // Shown while the files are being made. Once they are being saved there is nothing left to stop.
   const cancelButton =
@@ -1167,6 +1171,9 @@ export default function Editor() {
             ) : null
           }
           specBar={specBar}
+          specAction={resetButton}
+          notice={resetNotice}
+          floating={image !== null && clearsCorners(shapeOf(doc.bgShape, doc.background)) && !layers.length && slides === 1}
           panelLocked={touchingPhoto}
           active={tool}
           dock={<ToolDock value={tool} onChange={setTool} />}
@@ -1213,10 +1220,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.line,
   },
-  behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 11, paddingHorizontal: 6, borderRadius: 4 },
+  behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 13, paddingHorizontal: 6, borderRadius: 4 },
   // Clipped, because a close-up of a shaped background is larger than the pane.
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
+  waiting: { color: Colors.muted, fontSize: 16, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
   /** Around a shaped background there is nothing, not even the frame. */
   clear: { borderRadius: 0, backgroundColor: 'transparent' },
@@ -1232,9 +1239,9 @@ const styles = StyleSheet.create({
   },
   specRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg },
   specText: { flex: 1, minWidth: 0 },
-  resetBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  resetBtn: { minHeight: 52, paddingHorizontal: Spacing.xl, borderRadius: Radius.pill, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.raised, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
-  resetLink: { color: Colors.cream, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+  resetLink: Type.button,
   resetConfirm: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1243,7 +1250,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
-  resetText: { color: Colors.cream, fontSize: 13, flexShrink: 1 },
+  resetText: { color: Colors.white, fontSize: 16, fontWeight: '700', flexShrink: 1 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   secondary: { flex: 1, minHeight: 44, paddingHorizontal: Spacing.md },
   dropZone: {
@@ -1258,5 +1265,5 @@ const styles = StyleSheet.create({
     borderColor: Colors.emberHot,
     backgroundColor: Colors.scrim,
   },
-  dropText: { color: Colors.cream, fontSize: 20, fontWeight: '700' },
+  dropText: { color: Colors.cream, fontSize: 22, fontWeight: '700' },
 });

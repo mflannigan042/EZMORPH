@@ -127,12 +127,12 @@ const styles = StyleSheet.create({
   },
   content: { flex: 1, padding: Spacing.lg, gap: Spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  title: { ...Type.title, fontSize: 18, flex: 1, color: Colors.cream },
+  title: { ...Type.title, fontSize: 19, flex: 1, color: Colors.cream },
   count: { ...Type.small, color: Colors.muted, fontVariant: ['tabular-nums'] },
   rule: { height: 1, backgroundColor: Colors.edge },
   list: { gap: Spacing.lg, paddingBottom: Spacing.sm },
   section: { gap: Spacing.sm },
-  sectionName: { ...Type.label, color: Colors.muted, textTransform: 'uppercase' },
+  sectionName: { ...Type.label, color: Colors.white, textTransform: 'uppercase' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   tile: {
     flexBasis: '47%',
@@ -147,6 +147,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.raised,
   },
   tileOn: { borderColor: Colors.chipOn },
-  tileName: { color: Colors.cream, fontSize: 13, fontWeight: '700' },
-  tileCount: { color: Colors.muted, fontSize: 12 },
+  tileName: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  tileCount: { color: Colors.muted, fontSize: 14 },
 });

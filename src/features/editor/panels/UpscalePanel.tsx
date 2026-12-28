@@ -81,6 +81,6 @@ const local = StyleSheet.create({
     backgroundColor: Colors.raised,
   },
   cardOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
-  cardTitle: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
-  cardDims: { color: Colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  cardTitle: { color: Colors.cream, fontSize: 19, fontWeight: '700' },
+  cardDims: { color: Colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
 });
