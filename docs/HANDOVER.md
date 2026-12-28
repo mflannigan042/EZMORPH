@@ -1,5 +1,10 @@
 # Handover
 
+## Wave in the side rail's tool buttons (28 December 2026)
+
+- The owner asked for a "wavy" list effect on the tool buttons at the left of the web app and supplied a `motion`/Tailwind example. `useWave` (maths in `wave.ts`, tested) is our own version with no new package. The Tools, Style and Create buttons sit in a gentle wave of up to 18 px, which moves on when the mouse passes over them, the rail scrolls, or another tool is chosen. Home, My images and Settings stay put.
+- It moves the elements directly, without drawing the rail again, and rests when nothing happens, so it costs the editor nothing. With reduced motion the buttons are straight. Desktop web only: phones have no side rail.
+
 ## Light around the logo (28 December 2026)
 
 - The owner asked for a moving "shader lines" effect around the logo and supplied a Three.js/Tailwind example, with leave to make our own. `GlowLogo` (`src/components/LogoGlow.tsx`, shader in `logoGlowShader.ts`) is our own Skia version in the brand's colors: no Three.js, nothing loaded from another site, and the same code on Android and web.
