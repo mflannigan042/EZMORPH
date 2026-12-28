@@ -4,7 +4,7 @@ import type { BackdropSettings } from '../background/spec.ts';
 import type { Background, EditState, FitMode, Rotation } from './EditorCanvas.tsx';
 import { layersFromSaved, type Layer } from './layers.ts';
 import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
-import { waterFor } from './underwater.ts';
+import { effectFor } from './effects.ts';
 import type { ToolId } from './tools.ts';
 
 /** Saved projects store the id, so none of these may be renamed. `output` ("Match size") has no fixed ratio: it follows the output shape. */
@@ -145,7 +145,7 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     frame: doc.frame,
     frameColor: doc.frameColor,
     matrix,
-    water: waterFor(doc.look, doc.lookStrength, doc.adj),
+    effect: effectFor(doc.look, doc.lookStrength, doc.adj),
     vignette: doc.adj.vignette,
     sharpen: doc.adj.sharpen,
     clarity: doc.adj.clarity,

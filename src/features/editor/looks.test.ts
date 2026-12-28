@@ -6,7 +6,6 @@ import {
   LOOKS,
   LOOK_CATEGORIES,
   NO_ADJUSTMENTS,
-  STYLE_PRESETS,
   buildMatrix,
   categoryOfLook,
   lookAtStrength,
@@ -44,8 +43,9 @@ test('vignette, sharpen, clarity and grain do not change the color matrix', () =
   );
 });
 
-test('there are 98 filters to choose from, each with a unique id and a valid matrix', () => {
-  assert.equal(LOOKS.length, 98);
+test('there is a short list of filters, each with a unique id and a valid matrix', () => {
+  assert.equal(LOOKS.length, 22, 'Original and 21 filters');
+  assert.equal(LOOKS[0].id, 'original');
   assert.equal(new Set(LOOKS.map((l) => l.id)).size, LOOKS.length);
   assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length, 'two filters share a name');
   for (const l of LOOKS) {
@@ -56,21 +56,16 @@ test('there are 98 filters to choose from, each with a unique id and a valid mat
   }
 });
 
-test('every filter family has looks, and every look sits in a listed family', () => {
-  for (const c of LOOK_CATEGORIES) assert.ok(looksIn(c).length >= 3, `${c} has ${looksIn(c).length}`);
+test('every filter sits in a listed family, and no family is empty', () => {
+  for (const c of LOOK_CATEGORIES) assert.ok(looksIn(c).length >= 1, c);
   for (const l of LOOKS) assert.ok((LOOK_CATEGORIES as readonly string[]).includes(l.category), l.id);
-  assert.equal(categoryOfLook('ember'), 'Classic');
-  assert.equal(categoryOfLook('nope'), 'Classic');
+  assert.equal(categoryOfLook('bright-pop'), 'Color');
+  assert.equal(categoryOfLook('nope'), 'None');
 });
 
-test('the classic looks keep their ids so saved projects open the same', () => {
-  const classic = ['original', 'ember', 'tide', 'mono', 'fade', 'vivid', 'dusk', 'film', 'noir', 'golden', 'frost', 'matte', 'crisp', 'sepia', 'retro'];
-  assert.deepEqual(looksIn('Classic').map((l) => l.id), classic);
-});
-
-test('retired filters leave the picker but still draw in saved projects', () => {
+test('the old filters are not offered but still draw in projects saved with one', () => {
   const original = buildMatrix('original', NO_ADJUSTMENTS);
-  for (const id of ['silver', 'harbor', 'electric', 'redwood', 'mist']) {
+  for (const id of ['ember', 'tide', 'mono', 'noir', 'golden', 'silver', 'harbor', 'electric', 'redwood', 'parlor', 'night']) {
     assert.ok(!LOOKS.some((l) => l.id === id), `${id} is still offered`);
     assert.notDeepEqual(buildMatrix(id, NO_ADJUSTMENTS), original, `${id} no longer draws`);
   }
@@ -95,7 +90,7 @@ test('a duotone maps black and white onto its two colours', () => {
 });
 
 test('filter strength blends from none to all of the look', () => {
-  const ember = LOOKS.find((l) => l.id === 'ember')!.matrix;
+  const ember = buildMatrix('ember', NO_ADJUSTMENTS);
   close(apply(lookAtStrength(ember, 0), [0.2, 0.5, 0.9]), [0.2, 0.5, 0.9]);
   close(apply(lookAtStrength(ember, 100), [0.2, 0.5, 0.9]), apply(ember, [0.2, 0.5, 0.9]));
   const half = apply(lookAtStrength(ember, 50), [0.2, 0.5, 0.9]);
@@ -110,14 +105,4 @@ test('exposure scales light like stops: full exposure is +1.5 stops, and it keep
   const down = apply(buildMatrix('original', { ...NO_ADJUSTMENTS, exposure: -100 }), [0.8, 0.8, 0.8]);
   assert.ok(down[0] < 0.8 / 2.5);
   close(apply(buildMatrix('original', { ...NO_ADJUSTMENTS, exposure: 100 }), [0, 0, 0]), [0, 0, 0]);
-});
-
-test('every style preset names a real look and real sliders', () => {
-  const ids = new Set(LOOKS.map((l) => l.id));
-  assert.ok(STYLE_PRESETS.length >= 10);
-  for (const p of STYLE_PRESETS) {
-    assert.ok(ids.has(p.look), `${p.id} uses missing look ${p.look}`);
-    for (const k of Object.keys(p.adj)) assert.ok(k in NO_ADJUSTMENTS, `${p.id} sets unknown slider ${k}`);
-  }
-  assert.equal(new Set(STYLE_PRESETS.map((p) => p.id)).size, STYLE_PRESETS.length);
 });

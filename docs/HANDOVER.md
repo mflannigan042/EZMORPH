@@ -1,5 +1,13 @@
 # Handover
 
+## 28 December 2026 (new filters)
+
+- The owner found the filters too many and too alike, and asked for the kinds popular apps offer. All 94 older ones left the picker. It now has 21: Color (Bright Pop, Golden Sun, Clean Air, Big Screen, Dark Moss, Blue Chill), Black & white (Black & White, Midnight Noir), Film (Old Photo, Light Leak), Effects (Dream Glow, Drama, Party Flash, Tape 88, Zoom Rush, Neon Night, Comic Dots, Pencil Sketch) and the three Underwater ones.
+- Styles were chosen from what Instagram, VSCO, Snapseed, CapCut, Picsart and Prequel describe publicly. The names, numbers and code are ours; nothing was copied.
+- They looked alike because each was only a color matrix. Each is now a row of settings for one shader in `src/features/editor/effects.ts` (color grading plus glow, grit, leak, flash, tape, zoom blur, dots, pencil). `effectFor` also finds the Underwater ones; `EditState.effect` replaced `water`; shared shader pieces are in `shaderParts.ts`. The recipes in `looks.ts` are stand-in colors for a photo background and while thumbnails load.
+- Old recipes stay in `looks.ts`, never offered, so a project saved with one still draws the same. The unused `STYLE_PRESETS` were removed. Batch offers every filter now.
+- Checked in Chrome: all 22 thumbnails, preview and export (about 2 s without a graphics card), phone size, a see-through turned photo, an old project, Batch. Drawn on animal photos and a drawn face. NOT checked: Android speed, a real photo of a person.
+
 ## 28 December 2026 (website plans work in the Android app)
 
 - The phone app asked only RevenueCat, so a plan bought on the website showed as Free there. It now also reads `entitlements/{uid}` over Firestore's REST API with the person's own sign-in (`readPlanRecord` in `src/lib/account.ts`; no new native module, rules unchanged, no deploy): at sign-in, when the app comes back to the front, before a purchase (so nobody pays twice) and on Restore. `combined` in `src/lib/billing/serverEntitlement.ts` picks the plan: the higher one, the store's on a tie, and the server's copy of a store purchase only while the store can't be asked.

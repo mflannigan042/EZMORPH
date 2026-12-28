@@ -9,8 +9,8 @@ import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments, type Look } from '@/features/editor/looks';
-import { WaterStrip } from '@/features/editor/EditorCanvas';
-import { WATER_IDS, waterFor } from '@/features/editor/underwater';
+import { EffectStrip } from '@/features/editor/EditorCanvas';
+import { effectFor } from '@/features/editor/effects';
 import { renderEdit } from '@/features/export/render';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
@@ -37,20 +37,20 @@ function filtered(base: SkImage, matrix: number[]): string | null {
   return `data:image/jpeg;base64,${data}`;
 }
 
-/** The Underwater thumbnails, by filter id. Water is slow on the CPU, so all of them share one drawing on the graphics chip. */
-async function waterThumbs(base: SkImage, adj: Adjustments, strength: number): Promise<Map<string, string>> {
+/** The thumbnails, by filter id. The filters are slow on the CPU, so all of them share one drawing on the graphics chip. */
+async function effectThumbs(base: SkImage, adj: Adjustments, strength: number): Promise<Map<string, string>> {
   const made = new Map<string, string>();
-  const waters = WATER_IDS.map((id) => waterFor(id, strength, adj)).filter((w) => w !== null);
-  if (!waters.length) return made;
-  const strip = await drawAsImage(<WaterStrip image={base} waters={waters} cell={THUMB_PX} />, { width: THUMB_PX * waters.length, height: THUMB_PX });
+  const effects = LOOKS.map((l) => effectFor(l.id, strength, adj)).filter((e) => e !== null);
+  if (!effects.length) return made;
+  const strip = await drawAsImage(<EffectStrip image={base} effects={effects} cell={THUMB_PX} />, { width: THUMB_PX * effects.length, height: THUMB_PX });
   const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
   if (!strip || !surface) return made;
-  waters.forEach((w, i) => {
+  effects.forEach((e, i) => {
     surface.getCanvas().clear(Skia.Color('black'));
     surface.getCanvas().drawImage(strip, -i * THUMB_PX, 0);
     surface.flush();
     const shot = surface.makeImageSnapshot();
-    made.set(w.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
+    made.set(e.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
     shot.dispose();
   });
   surface.dispose();
@@ -91,7 +91,7 @@ export function FilterDrawer() {
         shadow: false,
         frame: 'none',
         matrix: IDENTITY,
-        water: null,
+        effect: null,
         vignette: 0,
         sharpen: 0,
         clarity: 0,
@@ -120,17 +120,17 @@ export function FilterDrawer() {
       cache.set(thumbKey, (made = new Map()));
     }
     let uri = made.get(look.id);
-    // An Underwater filter shows its tint until the water is drawn.
+    // A filter shows its rough color until the real drawing is ready.
     if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength))));
-    return (wet?.key === thumbKey && wet.uris.get(look.id)) || uri;
+    return (drawn?.key === thumbKey && drawn.uris.get(look.id)) || uri;
   };
 
-  const [wet, setWet] = useState<{ key: string; uris: Map<string, string> } | null>(null);
+  const [drawn, setDrawn] = useState<{ key: string; uris: Map<string, string> } | null>(null);
   useEffect(() => {
     if (!base || !open) return;
     let live = true;
-    waterThumbs(base.image, doc.adj, doc.lookStrength)
-      .then((uris) => live && setWet({ key: thumbKey, uris }))
+    effectThumbs(base.image, doc.adj, doc.lookStrength)
+      .then((uris) => live && setDrawn({ key: thumbKey, uris }))
       .catch(() => {});
     return () => {
       live = false;
@@ -192,7 +192,7 @@ export function FilterDrawer() {
             horizontal
             data={LOOPED}
             keyExtractor={(_, i) => String(i)}
-            extraData={`${thumbKey}|${doc.look}|${wet?.key}`}
+            extraData={`${thumbKey}|${doc.look}|${drawn?.key}`}
             style={styles.list}
             showsHorizontalScrollIndicator={false}
             getItemLayout={(_, index) => ({ length: ITEM_W, offset: ITEM_W * index, index })}
