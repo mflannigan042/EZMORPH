@@ -1,7 +1,7 @@
 import { Canvas, Path, Skia, type SkImage } from '@shopify/react-native-skia';
 import { Image as PhotoImage } from 'expo-image';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -35,13 +35,10 @@ import {
   type CellView,
   type CollageState,
 } from '@/features/collage/CollageScene';
-import { CurrentPhoto, type MadePhoto } from '@/features/collage/CurrentPhoto';
-import { fillCells, wantsStart, type Start } from '@/features/collage/startPhoto';
 import { clampOffset, moveCell, moveLayer, topCellAt } from '@/features/collage/cellMovement';
 import { MAX_PHOTOS, MIN_PHOTOS, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
 import { PHOTO_SHAPES, photoShapeBounds, photoShapePath, type PhotoShapeId } from '@/features/collage/photoShapes';
 import { aiResultUri } from '@/features/ai/resultUri';
-import { currentEdits, readCurrentPhoto } from '@/features/current/currentPhoto';
 import { useKept } from '@/features/current/useKept';
 import { useKeptHistory } from '@/features/current/useKeptHistory';
 import { releaseUri } from '@/features/batch/releaseUri';
@@ -57,7 +54,6 @@ import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
 import { SizePicker } from '@/features/sizes/SizePicker';
 import { describeExport } from '@/features/sizes/targetSize';
 import { reportError } from '@/lib/monitoring';
-import { useSession } from '@/lib/session';
 
 const SHAPES = [
   { id: '1:1', width: 1080, height: 1080 },
@@ -314,7 +310,7 @@ function CollagePreview({
             <HoverPressable
               key={s.id}
               accessibilityRole="button"
-              accessibilityLabel={`Add photos, starting with cell ${i + 1}`}
+              accessibilityLabel={`Add photo to cell ${i + 1}`}
               hoverGlowRadius={Math.min(radius, rects[i].w / 2, rects[i].h / 2)}
               onPress={() => {
                 onSelect(s.id);
@@ -326,7 +322,7 @@ function CollagePreview({
               ]}>
               <View style={styles.addPill}>
                 <Icon name="upload" size={22} />
-                <Text style={styles.addPillText}>Add photos</Text>
+                <Text style={styles.addPillText}>Add photo</Text>
               </View>
             </HoverPressable>
           ),
@@ -448,37 +444,6 @@ export default function Collage() {
     };
   }, []);
 
-  // The photo being worked on, with its edits, starts the collage; the person then adds the others.
-  const { user } = useSession();
-  const owner = user?.id ?? null;
-  const [started, setStarted] = useKept<Start | null>('collage.start', null);
-  const [starting, setStarting] = useState<{ id: string; key: string } | null>(null);
-  const startedRef = useRef(started);
-  useEffect(() => {
-    startedRef.current = started;
-  }, [started]);
-  useFocusEffect(
-    useCallback(() => {
-      const id = readCurrentPhoto(owner);
-      if (!owner || !id) return;
-      const key = `${id} ${JSON.stringify(currentEdits(owner, id))}`;
-      if (wantsStart(slotsRef.current, startedRef.current, key)) setStarting({ id, key });
-      return () => setStarting(null);
-    }, [owner]),
-  );
-  const onStart = (made: MadePhoto | null) => {
-    setStarting(null);
-    if (!made || !starting) return;
-    // Photos dropped in the meantime are the person's own choice.
-    if (!wantsStart(slotsRef.current, startedRef.current, starting.key)) return discard([{ photo: { uri: made.uri }, image: made.image }]);
-    const cell = slotFrom({ uri: made.uri, name: 'Your photo' }, made.image);
-    history.amend((d) => {
-      const empty = d.slots.filter((s) => !s.image);
-      return { slots: [cell, ...(empty.length ? empty : [slotFrom({ uri: '', name: '' }, null)])] };
-    });
-    setStarted({ key: starting.key, cell: cell.id });
-  };
-
   const count = slots.length;
   const hasCollage = count >= MIN_PHOTOS;
   const quickShape = SHAPES.some((s) => s.id === shapeId);
@@ -488,10 +453,6 @@ export default function Collage() {
   // The Zoom slider is always there once there is a photo: the selected one, or else the first.
   const zoomSlot = selected?.image ? selected : (slots.find((s) => s.image) ?? null);
   const emptyCells = slots.filter((s) => !s.image).length;
-  const filled = count - emptyCells;
-  /** Only the photo it started with is in: the next step is choosing the others. */
-  const needsPhotos = hasCollage && filled < MIN_PHOTOS;
-  const opening = busy || starting !== null;
   const canExport = hasCollage && emptyCells === 0 && !busy && !exporting;
   const backdropCell = Math.max(0, slots.findIndex((s) => s.id === zoomSlot?.id));
   const state: CollageState = {
@@ -512,7 +473,7 @@ export default function Collage() {
       return { slots: d.slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) };
     }, step);
 
-  const slotFrom = (p: Pick<PickedPhoto, 'uri' | 'name'>, image: SkImage | null): Slot => ({
+  const slotFrom = (p: PickedPhoto, image: SkImage | null): Slot => ({
     id: `cell${ids.next++}`,
     uri: p.uri,
     name: p.name,
@@ -532,9 +493,9 @@ export default function Collage() {
     return { made, dropped };
   };
 
-  /** Adds photos from the picker, or the ones dropped on the page (`notOpened` is how many dropped files were never looked at). Empty cells are filled first, `first` before the others. */
-  const addPhotos = async (drop?: { photos: PickedPhoto[]; notOpened: number }, first?: string) => {
-    if (busy || filled >= MAX_PHOTOS) {
+  /** Adds photos from the picker, or the ones dropped on the page (`notOpened` is how many dropped files were never looked at). */
+  const addPhotos = async (drop?: { photos: PickedPhoto[]; notOpened: number }) => {
+    if (busy || count >= MAX_PHOTOS) {
       drop?.photos.forEach((p) => releaseUri(p.uri));
       if (drop) setStatus(busy ? 'Wait for the photos that are opening.' : `A collage holds up to ${MAX_PHOTOS} photos.`);
       return;
@@ -542,18 +503,18 @@ export default function Collage() {
     setBusy(true);
     setStatus(null);
     try {
-      const room = MAX_PHOTOS - filled;
+      const room = MAX_PHOTOS - count;
       const { made, dropped } = await open(drop ? drop.photos : await pickPhotos(room), room);
       const left = dropped + (drop?.notOpened ?? 0);
       if (!alive.current) return discard(made);
       if (!made.length) return;
-      if (filled + made.length < MIN_PHOTOS) {
+      if (count + made.length < MIN_PHOTOS) {
         discard(made);
         setStatus('Choose at least 2 photos to make a collage.');
         return;
       }
       const added = made.map((m) => slotFrom(m.photo, m.image));
-      const join = (d: CollageEdits) => ({ slots: fillCells(d.slots, added, MAX_PHOTOS, first) });
+      const join = (d: CollageEdits) => ({ slots: [...d.slots, ...added].slice(0, MAX_PHOTOS) });
       // The first photos are where editing starts, not an edit to undo.
       if (!count && !history.canUndo) history.amend(join);
       else history.change(join, `add-${added[0].id}`);
@@ -573,7 +534,7 @@ export default function Collage() {
 
   const dragging = useDropPhotos(
     (photos, notOpened) => void addPhotos({ photos, notOpened }),
-    () => MAX_PHOTOS - slotsRef.current.filter((s) => s.image).length,
+    () => MAX_PHOTOS - slotsRef.current.length,
   );
 
   /** Puts a new photo in one cell. A photo that can't be opened, or a cell removed meanwhile, leaves things as they were. */
@@ -610,7 +571,6 @@ export default function Collage() {
   const removePhoto = (id: string) => {
     const gone = slots.find((s) => s.id === id);
     if (!gone) return;
-    if (!gone.image && count - 1 < MIN_PHOTOS) return setStatus('A collage needs at least 2 photos.');
     if (count - 1 < MIN_PHOTOS) return clear('A collage needs at least 2 photos. Choose photos to start again.');
     setSelectedId(null);
     // The layout follows the new count by itself: `pickLayout` falls back to the first one that fits.
@@ -665,11 +625,8 @@ export default function Collage() {
     }
   };
 
-  const blocked = needsPhotos
-    ? filled
-      ? 'Your photo is in. Now choose the photos to go with it.'
-      : 'Choose photos for the collage.'
-    : hasCollage && emptyCells > 0
+  const blocked =
+    hasCollage && emptyCells > 0
       ? emptyCells === 1
         ? 'Add a photo to the empty cell to export.'
         : `Add photos to the ${emptyCells} empty cells to export.`
@@ -698,7 +655,7 @@ export default function Collage() {
             {s.image ? <PhotoImage source={{ uri: s.uri }} style={styles.fill} contentFit="cover" accessibilityIgnoresInvertColors /> : <Icon name="upload" size={20} color={Colors.muted} />}
           </HoverPressable>
         ))}
-        {filled < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
+        {count < MAX_PHOTOS ? <Chip label="Add photos" selected={false} action onPress={() => addPhotos()} /> : null}
         <Chip label="Clear all" selected={false} action onPress={() => clear(null)} />
       </View>
       {zoomSlot ? (
@@ -844,7 +801,7 @@ export default function Collage() {
               selectedId={selectedId}
               onSelect={setSelectedId}
               onView={onView}
-              onFill={(id) => void addPhotos(undefined, id)}
+              onFill={replacePhoto}
               onLayer={(id, step) => setSlots((cur) => moveLayer(cur, id, step), `layer-${id}-${Date.now()}`)}
             />
           ) : (
@@ -855,7 +812,7 @@ export default function Collage() {
                 {Platform.OS === 'web' ? `Drop ${MIN_PHOTOS} to ${MAX_PHOTOS} photos here, or use the button.` : `Choose ${MIN_PHOTOS} to ${MAX_PHOTOS} photos.`} Then
                 pick a layout. Your photos stay on this device.
               </Text>
-              <PrimaryButton label={opening ? 'Opening…' : 'Choose photos'} icon="images" disabled={opening} onPress={() => addPhotos()} />
+              <PrimaryButton label={busy ? 'Opening…' : 'Choose photos'} icon="images" disabled={busy} onPress={() => addPhotos()} />
             </View>
           )
         }
@@ -871,9 +828,7 @@ export default function Collage() {
         }
         panel={panel}
         actions={
-          needsPhotos ? (
-            <PrimaryButton label={busy ? 'Opening…' : 'Choose photos'} icon="images" disabled={busy} onPress={() => addPhotos()} />
-          ) : hasCollage ? (
+          hasCollage ? (
             <>
               <PrimaryButton label={exporting ? 'Exporting…' : 'Export'} icon="download" disabled={!canExport} onPress={exportCollage} />
               <Button label="Edit further" variant="secondary" disabled={!canExport} onPress={editFurther} />
@@ -882,13 +837,12 @@ export default function Collage() {
         }
         status={dragging ? 'Drop photos to add them' : (status ?? blocked)}
       />
-      {starting && owner ? <CurrentPhoto key={starting.key} owner={owner} id={starting.id} onDone={onStart} /> : null}
     </SafeAreaView>
   );
 }
 
 /** Frees photos that never reached a cell: their decoded images and their addresses. */
-function discard(made: { photo: Pick<PickedPhoto, 'uri'>; image: SkImage | null }[]) {
+function discard(made: { photo: PickedPhoto; image: SkImage | null }[]) {
   made.forEach((m) => {
     m.image?.dispose();
     releaseUri(m.photo.uri);

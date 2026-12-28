@@ -21,9 +21,9 @@
 - Fixed: choosing None after a picture border left its wide band, which kept the photo tiny.
 - Checked in Chrome at 1280 x 800, 1366 x 650 and phone size; not on an Android phone.
 
-## Collage starts with your photo, tools grow under the mouse, white bold names (28 December 2026)
+## Tools grow under the mouse, white bold names (28 December 2026)
 
-- Opening Collage now puts the photo being worked on in the first cell, drawn with its edits as an export would be (`src/features/collage/CurrentPhoto.tsx`), next to an empty cell, and asks for the others ("Choose photos"; "Add photos" in the empty cell takes several at once). While it is the only photo in, it follows later edits; a collage with other photos is never changed (`startPhoto.ts`, tested). After Clear all it comes back the next time Collage is opened.
+- Collage briefly started with the photo being worked on. The owner asked for that to go (28 December 2026), so Collage starts empty and asks for photos, as before. Don't add it back.
 - In the side rail the button under the mouse grows and its neighbors a little (`useWave.ts`, `nearness` in `wave.ts`); still with reduced motion. Phones have no mouse, so the tool strip is unchanged.
 - At the owner's request, titles in both side panels, tool names, option names and the buttons over the preview are bigger, white and bold (`Colors.white`, `Type.label`, `Type.button`). Longer explanations stay blue.
 - Checked in Chrome at desktop and phone sizes; not on an Android phone.
