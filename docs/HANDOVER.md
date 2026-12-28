@@ -1,5 +1,10 @@
 # Handover
 
+## AI loader is a ring on the photo (28 December 2026)
+
+- Owner's choice: no blue screen while the AI works. `AiLoader` is now only the glowing ring, centred on the photo in the preview, with a faint dark disc inside so the word stays readable. The photo and tools stay in view, so the Hide button and the "This can take a minute." line are gone (the Apply button says it). This replaces the full-screen loader in the 27 December notes.
+- While the AI works, Choose photo and Camera are off and a dropped or pasted photo gets a short message, because the AI result is about to open and would replace it.
+
 ## Borders follow the background shape (28 December 2026)
 
 - Rectangle is gone from the background shapes (Full, Circle, Square, Triangle, Star, Heart stay). A project saved with it opens with a full background. Collage's own rectangle photo shape is separate and stays.

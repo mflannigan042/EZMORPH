@@ -427,6 +427,8 @@ export default function Editor() {
   const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
   const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
+  /** The word in the ring. Kept here, because the person can open another tool while the AI works. */
+  const [aiWord, setAiWord] = useState('Generating');
   /** Fingers are on the preview, so the panel below it must not scroll under a second finger. */
   const [touchingPhoto, setTouchingPhoto] = useState(false);
   /** The photo the last AI edit opened, so the loader stays up until that picture is on screen. */
@@ -753,7 +755,12 @@ export default function Editor() {
       };
     }, []),
   );
-  const picker = usePhotoPicker(openImported, (message) => {
+  // While the AI works its result is about to open, so another photo has to wait (it would be replaced).
+  const openPicked = async (uri: string, warning: string | null) => {
+    if (aiBusy) return setStatus('The AI is still working on this photo. Open another one when it’s done.');
+    await openImported(uri, warning);
+  };
+  const picker = usePhotoPicker(openPicked, (message) => {
     if (focused.current) setStatus(message);
   });
 
@@ -799,6 +806,7 @@ export default function Editor() {
       return;
     }
     const before = { source, w: photoW, h: photoH };
+    setAiWord('Enlarging');
     setAiBusy(true);
     setStatus(null);
     setUpscaleRun(null);
@@ -844,6 +852,7 @@ export default function Editor() {
       setStatus(offlineMessage('ai'));
       return;
     }
+    setAiWord('Generating');
     setAiBusy(true);
     setStatus(null);
     try {
@@ -1048,8 +1057,8 @@ export default function Editor() {
   const actions =
     mode === 'phone' ? (
       <View style={styles.actionRow}>
-        <IconButton icon="upload" label="Choose photo" onPress={picker.choose} />
-        {picker.canCamera ? <IconButton icon="camera" label="Camera" onPress={picker.camera} /> : null}
+        <IconButton icon="upload" label="Choose photo" disabled={aiBusy} onPress={picker.choose} />
+        {picker.canCamera ? <IconButton icon="camera" label="Camera" disabled={aiBusy} onPress={picker.camera} /> : null}
         {canCopy ? <IconButton icon="copy" label="Copy" disabled={!image || exporting} onPress={copyPhoto} /> : null}
         {cancelButton}
         {exportButton}
@@ -1057,8 +1066,8 @@ export default function Editor() {
     ) : (
       <>
         <View style={styles.actionRow}>
-          <Button label="Choose photo" variant="secondary" onPress={picker.choose} style={styles.secondary} />
-          {picker.canCamera ? <Button label="Camera" variant="secondary" onPress={picker.camera} style={styles.secondary} /> : null}
+          <Button label="Choose photo" variant="secondary" disabled={aiBusy} onPress={picker.choose} style={styles.secondary} />
+          {picker.canCamera ? <Button label="Camera" variant="secondary" disabled={aiBusy} onPress={picker.camera} style={styles.secondary} /> : null}
           {canCopy ? (
             <Button
               label="Copy"
@@ -1132,7 +1141,12 @@ export default function Editor() {
           onBack={goBack}
           onUndo={history.canUndo ? undo : null}
           headerRight={<IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />}
-          renderCanvas={renderCanvas}
+          renderCanvas={(box) => (
+            <>
+              {renderCanvas(box)}
+              {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? <AiLoader box={box} text={aiWord} /> : null}
+            </>
+          )}
           renderAmbience={(box) =>
             image ? (
               <Ambience {...state} kind={state.background} current={photoForBackdrop(image, state)} width={box.w} height={box.h} />
@@ -1160,9 +1174,6 @@ export default function Editor() {
           status={status}
           project={projectId}
         />
-        {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? (
-          <AiLoader text={tool === 'upscale' ? 'Enlarging' : 'Generating'} />
-        ) : null}
         {picker.dragging ? (
           <View pointerEvents="none" style={styles.dropZone}>
             <Text style={styles.dropText}>Drop a photo to edit</Text>

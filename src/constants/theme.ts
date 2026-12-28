@@ -33,9 +33,7 @@ export const Colors = {
 
 /** The full-screen "AI is working" loader (`src/features/ai/AiLoader.tsx`): a blue glow on a deep blue fade. */
 export const LoaderColors = {
-  top: '#1A3379',
-  middle: '#0F172A',
-  bottom: '#000000',
+  disc: 'rgba(0,0,0,0.5)',
   letter: '#FFFFFF',
   sky: '#38BDF8',
   skyDeep: '#0284C7',
