@@ -3,12 +3,14 @@ import { shapeBox, type BgShapeId } from '../background/shape.ts';
 
 import { ART_FRAMES, artOf, type FrameArtId } from './artFrames.ts';
 
-export type ArtId = 'slate' | 'planks' | 'garland' | FrameArtId;
+export type ArtId = 'slate' | 'planks' | 'tread' | 'blocks' | 'garland' | FrameArtId;
 
 /** The backgrounds of ours. `id` is what `bgPhoto` holds, in place of an imported photo's data. */
 export const ART_BACKGROUNDS: readonly { id: string; art: ArtId; name: string }[] = [
   { id: 'art:slate', art: 'slate', name: 'Dark slate' },
   { id: 'art:planks', art: 'planks', name: 'Rustic planks' },
+  { id: 'art:tread', art: 'tread', name: 'Rusty tread plate' },
+  { id: 'art:blocks', art: 'blocks', name: 'Metal blocks' },
 ];
 
 /** The border that is a picture lying on the photo. It takes no room from the photo; Border width is its size. */

@@ -1,5 +1,9 @@
 # Handover
 
+## Rusty tread plate and Metal blocks (28 December 2026)
+
+- Two more ready-made backgrounds in the editor and Collage (`art:tread`, `art:blocks`), after two example pictures from the owner. Drawn from scratch by `scripts/art/metal.py` as height maps with light on them; nothing of the examples is in the app. Each loads only when it is picked. Not checked on an Android phone.
+
 ## Picture borders and Rustic planks (28 December 2026)
 
 - Thirteen borders laid from our own pictures: Rustic planks and Cabin wood (the owner's two wood examples), then Ornate gold, Gold flourish, Folk flowers, Painted yellow, Painted red, Paisley, Violet vine, Sun and chains, Taped photo, Rusty mesh and Molten plates (eleven more examples). **Rustic planks** is also a background (`art:planks`), in the editor and Collage; Cabin wood is a border only, as asked.

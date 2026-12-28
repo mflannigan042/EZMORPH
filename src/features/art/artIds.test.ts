@@ -10,6 +10,7 @@ test('an edit without our pictures loads none', () => {
   assert.deepEqual(artIn({ frame: 'none' }), []);
   assert.deepEqual(artIn({ frame: GARLAND.id, bgPhoto: 'art:slate' }), ['slate', 'garland']);
   assert.deepEqual(artIn({ frame: 'rustic-planks', bgPhoto: 'art:planks' }), ['planks', 'board-rustic']);
+  assert.deepEqual(artIn({ frame: 'none', bgPhoto: 'art:blocks' }), ['blocks']);
   assert.deepEqual(artIn({ frame: 'cabin-wood' }), ['board-cabin']);
   assert.deepEqual(artIn({ frame: 'sun-chains' }), ['chains', 'sun']);
 });

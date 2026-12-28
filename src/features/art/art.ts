@@ -8,6 +8,8 @@ import { artIn, type ArtId, type ArtUser } from './artIds';
 const FILES: Record<ArtId, number> = {
   slate: require('@/assets/images/art-slate.webp'),
   planks: require('@/assets/images/art-planks.webp'),
+  tread: require('@/assets/images/art-tread.webp'),
+  blocks: require('@/assets/images/art-blocks.webp'),
   garland: require('@/assets/images/art-garland.webp'),
   'board-rustic': require('@/assets/images/art-board-rustic.webp'),
   'board-cabin': require('@/assets/images/art-board-cabin.webp'),
