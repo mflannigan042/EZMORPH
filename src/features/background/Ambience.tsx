@@ -18,6 +18,9 @@ type Props = BackdropSettings & {
   height: number;
 };
 
+/** How many times smaller than the pane it is drawn. */
+const SMALL = 4;
+
 /**
  * The chosen background spilled into the preview pane around the picture: softened and dimmed so the
  * picture still stands out. It blooms in when the choice changes. A background with a shape has none.
@@ -41,6 +44,9 @@ export function Ambience({ kind, color, current, width, height, ...s }: Props) {
 
   // A shaped background ends at its outline: everything around it stays empty.
   if (shape !== 'full') return null;
+  // A blurred backdrop needs few pixels: it is drawn small and stretched, which is a fraction of the work.
+  const small = kind === 'transparent' ? 1 : SMALL;
+  const [w, h] = [Math.ceil(width / small), Math.ceil(height / small)];
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]} aria-hidden>
       <Animated.View
@@ -48,10 +54,10 @@ export function Ambience({ kind, color, current, width, height, ...s }: Props) {
           opacity: bloom,
           transform: [{ scale: bloom.interpolate({ inputRange: [0, 1], outputRange: [1.12, 1] }) }],
         }}>
-        <Canvas style={{ width, height }}>
+        <Canvas style={{ width: w, height: h, transform: [{ scale: small }], marginLeft: (w * (small - 1)) / 2, marginTop: (h * (small - 1)) / 2 }}>
           {kind === 'transparent' ? (
             <Group opacity={0.14}>
-              <Checkerboard width={width} height={height} />
+              <Checkerboard width={w} height={h} />
             </Group>
           ) : (
             <Backdrop
@@ -60,14 +66,14 @@ export function Ambience({ kind, color, current, width, height, ...s }: Props) {
               kind={kind}
               color={color}
               current={current}
-              width={width}
-              height={height}
-              span={Math.max(width, height)}
+              width={w}
+              height={h}
+              span={Math.max(w, h)}
             />
           )}
           <Fill color={Colors.ink} opacity={0.42} />
-          <Rect x={0} y={0} width={width} height={height}>
-            <RadialGradient c={vec(width / 2, height / 2)} r={Math.hypot(width, height) / 2} colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)']} positions={[0.45, 1]} />
+          <Rect x={0} y={0} width={w} height={h}>
+            <RadialGradient c={vec(w / 2, h / 2)} r={Math.hypot(w, h) / 2} colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)']} positions={[0.45, 1]} />
           </Rect>
         </Canvas>
       </Animated.View>

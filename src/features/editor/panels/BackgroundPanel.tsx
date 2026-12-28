@@ -20,7 +20,7 @@ export function BackgroundPanel() {
           if (format === 'jpg' && patch.bgShape && patch.bgShape !== 'full') setFormat('png');
         }}
       />
-      <Text style={[styles.hint, { paddingBottom: 0 }]}>To see more of the background, zoom the photo out in Resize &amp; crop or add border width in Border.</Text>
+      <Text style={[styles.hint, { paddingBottom: 0 }]}>With a shape, drag the photo to choose what shows. To see more of the background, zoom the photo out in Resize &amp; crop or add border width in Border.</Text>
     </Card>
   );
 }

@@ -1,5 +1,5 @@
-/** The tools in the editor workspace. Crop lives inside Resize. */
-export const TOOL_IDS = ['resize', 'compress', 'upscale', 'ai', 'background', 'border', 'filter', 'text', 'stickers'] as const;
+/** The tools in the editor workspace. Crop lives inside Resize. Export is a tool on phones only; computers keep its button in view. */
+export const TOOL_IDS = ['resize', 'compress', 'upscale', 'ai', 'background', 'border', 'filter', 'text', 'stickers', 'export'] as const;
 
 export type ToolId = (typeof TOOL_IDS)[number];
 

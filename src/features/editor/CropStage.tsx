@@ -18,7 +18,7 @@ const THICK = 4;
 
 /** The whole photo with the crop box on it. Drag a corner or an edge to size the box, or its middle to move it. */
 export function CropStage({ box: area, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
-  const { doc, edit, image, state, fonts } = useEditor();
+  const { doc, edit, image, preview, state, fonts } = useEditor();
   const margin = MARGIN[useLayoutMode()];
   const drag = useRef<{ grip: Grip; from: CropBox; x: number; y: number; shape: number | null; key: string } | null>(null);
   // If the preview goes away mid-touch, the panel must not stay locked.
@@ -63,7 +63,7 @@ export function CropStage({ box: area, onTouching }: { box: { w: number; h: numb
       onTouchEnd={(e) => onTouching(e.nativeEvent.touches.length > 0)}
       onTouchCancel={() => onTouching(false)}>
       <View style={{ width: w, height: h }}>
-        <EditorCanvas image={image} width={w} height={h} state={whole} fonts={fonts} selected={null} />
+        <EditorCanvas image={preview} width={w} height={h} state={whole} fonts={fonts} selected={null} />
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View style={[styles.dim, { left: 0, right: 0, top: 0, height: px.top }]} />
           <View style={[styles.dim, { left: 0, right: 0, top: px.top + px.height, bottom: 0 }]} />

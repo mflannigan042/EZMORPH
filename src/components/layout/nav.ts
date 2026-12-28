@@ -3,7 +3,9 @@ import type { IconName } from '../Icon.tsx';
 
 export type NavId = 'home' | 'projects' | 'settings' | 'batch' | 'collage' | 'video' | ToolId;
 
-export const TOOLS: { id: ToolId; label: string; icon: IconName; group: 'tools' | 'style' }[] = [
+export const TOOLS: { id: ToolId; label: string; icon: IconName; group: 'tools' | 'style' | 'phone' }[] = [
+  // Only in the phone's tool strip, and first so it is in sight when a photo opens.
+  { id: 'export', label: 'Export', icon: 'download', group: 'phone' },
   { id: 'resize', label: 'Resize & crop', icon: 'resize', group: 'tools' },
   { id: 'compress', label: 'Compress', icon: 'compress', group: 'tools' },
   { id: 'upscale', label: 'Upscale', icon: 'upscale', group: 'tools' },

@@ -37,3 +37,13 @@ test('Underwater keeps its own shader, and no two filters share the same setting
   const settings = EFFECT_IDS.map((id) => JSON.stringify(effectUniforms(effectFor(id)!, BOX)));
   assert.equal(new Set(settings).size, EFFECT_IDS.length);
 });
+
+test('a filter carries only the parts of the shader it uses', () => {
+  const source = (id: string) => effectSource(effectFor(id)!);
+  assert.ok(source('pencil-sketch').includes('pencil > 0.0') && !source('pencil-sketch').includes('dots > 0.0'));
+  assert.ok(source('bright-pop').length < source('drama').length);
+  for (const { id } of LOOKS.slice(1)) {
+    const count = (c: string) => source(id).split(c).length;
+    assert.equal(count('{'), count('}'), `${id} braces`);
+  }
+});

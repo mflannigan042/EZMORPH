@@ -1,7 +1,6 @@
 import {
   Image as SkiaImage,
   ImageFormat,
-  drawAsImage,
   useFonts,
   useImage,
   type SkImage,
@@ -9,12 +8,13 @@ import {
 } from '@shopify/react-native-skia';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CompareImages } from '@/components/CompareSlider';
 import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
+import { drawImage } from '@/lib/drawImage';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
 import { ownsTouch } from '@/components/touch';
@@ -27,9 +27,11 @@ import type { SizeGroup, SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
-import { shapeOf, shapeRoom } from '@/features/background/shape';
+import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
+import { usePreviewCopy } from '@/features/editor/usePreviewCopy';
+import { copyIsSharp } from '@/features/editor/previewPhoto';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
 import { START_DOC, cropOf, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import {
@@ -59,6 +61,7 @@ import { AiPanel } from '@/features/editor/panels/AiPanel';
 import { BackgroundPanel } from '@/features/editor/panels/BackgroundPanel';
 import { BorderPanel } from '@/features/editor/panels/BorderPanel';
 import { CompressPanel } from '@/features/editor/panels/CompressPanel';
+import { ExportPanel } from '@/features/editor/panels/ExportPanel';
 import { FilterPanel } from '@/features/editor/panels/FilterPanel';
 import { PlatformDrawer } from '@/features/editor/panels/PlatformDrawer';
 import { ResizePanel } from '@/features/editor/panels/ResizePanel';
@@ -129,7 +132,7 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
+  const { doc, edit, image, preview, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
   const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), effect: effectFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
@@ -140,7 +143,11 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
   const margin = STAGE_MARGIN[useLayoutMode()];
   const aw = Math.max(0, Math.floor(box.w - 2 * margin));
   const ah = Math.max(0, Math.floor(box.h - 2 * margin));
-  const pw = aw && ah ? Math.min(aw, ah * ratio) : 0;
+  const fitW = aw && ah ? Math.min(aw, ah * ratio) : 0;
+  // Around a shaped background the canvas is empty, so the preview closes in on the shape. Text and stickers can
+  // sit on that empty part, so with any of them the whole canvas stays in view.
+  const bgShape = shapeOf(doc.bgShape, doc.background);
+  const pw = fitW * (layers.length || slides > 1 ? 1 : shapeCloseUp(bgShape, fitW, fitW / ratio, { w: aw, h: ah }));
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
@@ -153,21 +160,23 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
 
   // Moving the photo: one finger pans. In Resize & crop, two fingers pinch-zoom and the wheel zooms on the web.
   const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
-  const room = shapeRoom(shapeOf(doc.bgShape, doc.background), pw, ph);
+  const room = photoRoom(bgShape, pw, ph);
   const fitted = cropped
     ? fitLayout({
         ow: cropped.w,
         oh: cropped.h,
         width: room.w,
         height: room.h,
-        pad: Math.round((Math.min(pw / slides, ph) * doc.padding) / 100),
+        pad: borderPad(bgShape, Math.min(pw / slides, ph), doc.padding),
         fit: doc.fit,
         zoom: doc.zoom,
         panX: doc.panX,
         panY: doc.panY,
+        slack: photoSlack(bgShape),
       })
     : null;
   const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
+  const drawn = image && fitted && copyIsSharp(image.width(), image.height(), fitted.s * PixelRatio.get()) ? preview : image;
   const photoDrag = useRef<{ x: number; y: number; panX: number; panY: number; dist: number; zoom: number } | null>(null);
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
   const zoomNow = useRef(doc.zoom);
@@ -209,8 +218,8 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }, shapeOf(shown.bgShape, shown.background) !== 'full' && styles.clear]}>
-        <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
+      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear]}>
+        <EditorCanvas image={drawn} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
@@ -362,6 +371,7 @@ export default function Editor() {
   // The image that was showing when a new photo was chosen. Until a different one
   // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
   const [staleImage, setStaleImage] = useState<SkImage | null>(null);
+  const preview = usePreviewCopy(image);
   const imageReady = image !== null && image !== staleImage;
   useEffect(() => {
     if (imageReady) lastGood.current = { source, projectId };
@@ -373,7 +383,8 @@ export default function Editor() {
   const paramTool = isToolId(params.tool) && !isLocked(params.tool, isPaid) ? params.tool : null;
   const paramSub = isResizeSub(params.sub) ? params.sub : null;
   const [openTool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
-  const tool = isLocked(openTool, isPaid) ? 'resize' : openTool;
+  // Export is a tool on phones only: a computer has its button in view.
+  const tool = isLocked(openTool, isPaid) || (openTool === 'export' && mode !== 'phone') ? 'resize' : openTool;
   const [sub, setSub] = useState<ResizeSub>(paramSub ?? 'size');
   const [seen, setSeen] = useState({ tool: paramTool, sub: paramSub });
   if (seen.tool !== paramTool || seen.sub !== paramSub) {
@@ -427,6 +438,8 @@ export default function Editor() {
   const [aiOp, setAiOp] = useKept<AiOp>('editor.aiOp', 'expand');
   const [aiText, setAiText] = useKept('editor.aiText', '');
   const [aiBusy, setAiBusy] = useState(false);
+  /** The word in the ring. Kept here, because the person can open another tool while the AI works. */
+  const [aiWord, setAiWord] = useState('Generating');
   /** Fingers are on the preview, so the panel below it must not scroll under a second finger. */
   const [touchingPhoto, setTouchingPhoto] = useState(false);
   /** The photo the last AI edit opened, so the loader stays up until that picture is on screen. */
@@ -467,7 +480,7 @@ export default function Editor() {
   const label = slides > 1 ? `${preset.short} · ${slides} slides` : preset.short;
 
   // ---- File size: measured on the real encode while Compress is open ----
-  const estimate = useSizeEstimate({ image, state, fonts, preset, slides, settings: { format, quality, maxKB }, enabled: tool === 'compress' });
+  const estimate = useSizeEstimate({ image, state, fonts, preset, slides, settings: { format, quality, maxKB }, enabled: tool === 'compress' || tool === 'export' });
   const exportSig = JSON.stringify([source, doc, format, quality, maxKB]);
   const lastExportBytes = lastExport && lastExport.sig === exportSig ? lastExport.bytes : null;
   const sizeCheck = sizeCheckResult && sizeCheckResult.key === exportSig ? sizeCheckResult.text : null;
@@ -632,7 +645,7 @@ export default function Editor() {
     const run = () => {
       pendingSave.current = null;
       lastSaved.current = json;
-      makeThumb(image, fullW, preset.height, state, fonts)
+      makeThumb(preview ?? image, fullW, preset.height, state, fonts)
         .catch(() => null)
         .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
         .then((saved) => {
@@ -753,7 +766,12 @@ export default function Editor() {
       };
     }, []),
   );
-  const picker = usePhotoPicker(openImported, (message) => {
+  // While the AI works its result is about to open, so another photo has to wait (it would be replaced).
+  const openPicked = async (uri: string, warning: string | null) => {
+    if (aiBusy) return setStatus('The AI is still working on this photo. Open another one when it’s done.');
+    await openImported(uri, warning);
+  };
+  const picker = usePhotoPicker(openPicked, (message) => {
     if (focused.current) setStatus(message);
   });
 
@@ -799,6 +817,7 @@ export default function Editor() {
       return;
     }
     const before = { source, w: photoW, h: photoH };
+    setAiWord('Enlarging');
     setAiBusy(true);
     setStatus(null);
     setUpscaleRun(null);
@@ -844,13 +863,14 @@ export default function Editor() {
       setStatus(offlineMessage('ai'));
       return;
     }
+    setAiWord('Generating');
     setAiBusy(true);
     setStatus(null);
     try {
       const k = Math.min(1, AI_SEND_PX / Math.max(image.width(), image.height()));
       const w = Math.max(1, Math.round(image.width() * k));
       const h = Math.max(1, Math.round(image.height() * k));
-      const small = await drawAsImage(<SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill" />, {
+      const small = await drawImage(<SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill" />, {
         width: w,
         height: h,
       });
@@ -900,10 +920,18 @@ export default function Editor() {
     }
   };
 
+  const canCopy = slides === 1 && canCopyImage();
+  const exportLabel = exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export';
+  const exportHint =
+    slides > 1
+      ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
+      : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`;
+
   const api: EditorApi = {
     doc,
     edit,
     image,
+    preview,
     preset,
     label,
     state,
@@ -942,6 +970,10 @@ export default function Editor() {
     originalBytes,
     compare,
     setCompare,
+    exportPhoto,
+    copyPhoto: canCopy ? copyPhoto : null,
+    exportLabel,
+    exportHint,
     exporting,
     exportStep,
     cancelExport,
@@ -980,8 +1012,6 @@ export default function Editor() {
   };
 
   const title = slides > 1 ? `${preset.name} · ${slides} slides` : preset.name;
-  const canCopy = slides === 1 && canCopyImage();
-  const exportLabel = exporting ? (exportStep === 'saving' ? 'Saving…' : 'Exporting…') : slides > 1 ? `Export ${slides} slides` : 'Export';
 
   const specBar = (
     <View>
@@ -994,8 +1024,8 @@ export default function Editor() {
             height={preset.height}
             format={format}
             quality={EXPORT_FORMATS[format].lossy ? quality : null}
-            bytes={slides > 1 ? null : tool === 'compress' ? estimate.bytes : lastExportBytes}
-            estimating={slides === 1 && tool === 'compress' && estimate.estimating}
+            bytes={slides > 1 ? null : tool === 'compress' || tool === 'export' ? estimate.bytes : lastExportBytes}
+            estimating={slides === 1 && (tool === 'compress' || tool === 'export') && estimate.estimating}
             slides={slides}
           />
         </View>
@@ -1033,32 +1063,22 @@ export default function Editor() {
       />
     ) : null;
   const exportButton = (
-    <PrimaryButton
-      label={exportLabel}
-      disabled={!image || exporting}
-      onPress={exportPhoto}
-      style={mode === 'phone' ? { flex: 1 } : undefined}
-      accessibilityHint={
-        slides > 1
-          ? `Saves ${slides} ${EXPORT_FORMATS[format].label} files, each ${preset.width} by ${preset.height}, in posting order`
-          : `Saves a ${preset.width} by ${preset.height} ${EXPORT_FORMATS[format].label} and opens sharing`
-      }
-    />
+    <PrimaryButton label={exportLabel} disabled={!image || exporting} onPress={exportPhoto} accessibilityHint={exportHint} />
   );
+  const photoButtons = (
+    <>
+      <Button label="Choose photo" variant="secondary" disabled={aiBusy} onPress={picker.choose} style={styles.secondary} />
+      {picker.canCamera ? <Button label="Camera" variant="secondary" disabled={aiBusy} onPress={picker.camera} style={styles.secondary} /> : null}
+    </>
+  );
+  // On a phone Export is a tool in the strip, not a button that is always there.
   const actions =
     mode === 'phone' ? (
-      <View style={styles.actionRow}>
-        <IconButton icon="upload" label="Choose photo" onPress={picker.choose} />
-        {picker.canCamera ? <IconButton icon="camera" label="Camera" onPress={picker.camera} /> : null}
-        {canCopy ? <IconButton icon="copy" label="Copy" disabled={!image || exporting} onPress={copyPhoto} /> : null}
-        {cancelButton}
-        {exportButton}
-      </View>
+      <View style={styles.actionRow}>{photoButtons}</View>
     ) : (
       <>
         <View style={styles.actionRow}>
-          <Button label="Choose photo" variant="secondary" onPress={picker.choose} style={styles.secondary} />
-          {picker.canCamera ? <Button label="Camera" variant="secondary" onPress={picker.camera} style={styles.secondary} /> : null}
+          {photoButtons}
           {canCopy ? (
             <Button
               label="Copy"
@@ -1132,10 +1152,15 @@ export default function Editor() {
           onBack={goBack}
           onUndo={history.canUndo ? undo : null}
           headerRight={<IconButton icon="redo" label="Redo" caption="Redo" disabled={!history.canRedo} onPress={redo} />}
-          renderCanvas={renderCanvas}
+          renderCanvas={(box) => (
+            <>
+              {renderCanvas(box)}
+              {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? <AiLoader box={box} text={aiWord} /> : null}
+            </>
+          )}
           renderAmbience={(box) =>
             image ? (
-              <Ambience {...state} kind={state.background} current={photoForBackdrop(image, state)} width={box.w} height={box.h} />
+              <Ambience {...state} kind={state.background} current={photoForBackdrop(preview ?? image, state)} width={box.w} height={box.h} />
             ) : null
           }
           specBar={specBar}
@@ -1145,6 +1170,7 @@ export default function Editor() {
           panel={
             <>
               {tool === 'resize' && <ResizePanel />}
+              {tool === 'export' && <ExportPanel />}
               {tool === 'compress' && <CompressPanel />}
               {tool === 'upscale' && <UpscalePanel />}
               {tool === 'ai' && <AiPanel />}
@@ -1160,9 +1186,6 @@ export default function Editor() {
           status={status}
           project={projectId}
         />
-        {aiBusy || (aiResult !== null && aiResult === source && !imageReady) ? (
-          <AiLoader text={tool === 'upscale' ? 'Enlarging' : 'Generating'} />
-        ) : null}
         {picker.dragging ? (
           <View pointerEvents="none" style={styles.dropZone}>
             <Text style={styles.dropText}>Drop a photo to edit</Text>
@@ -1188,7 +1211,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
   },
   behindTag: { position: 'absolute', top: LAYER_BUTTONS_H, color: Colors.cream, backgroundColor: Colors.panel, fontSize: 11, paddingHorizontal: 6, borderRadius: 4 },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // Clipped, because a close-up of a shaped background is larger than the pane.
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
   /** Around a shaped background there is nothing, not even the frame. */

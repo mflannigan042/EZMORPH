@@ -2,7 +2,8 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
-import { Button, PreviewNote, Screen, Wordmark } from '@/components/ui';
+import { Button, PreviewNote, Screen } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { auth, AUTH_FALLBACK_MESSAGE, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
 import {
@@ -160,7 +161,7 @@ export default function SignIn() {
 
   return (
     <Screen scroll style={styles.wrap}>
-      <Wordmark />
+      <GlowLogo size={26} />
       <View style={[styles.form, width >= CARD_FROM_WIDTH && styles.card]}>
         {/* Always mounted, so a screen reader hears the new step's title and text when the mode changes. */}
         <View style={styles.head} accessibilityLiveRegion="polite">

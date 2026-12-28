@@ -1,5 +1,45 @@
 # Handover
 
+## Glass in the phone's tool strip (28 December 2026)
+
+- The owner asked for a "liquid glass" tab effect on the Android tool buttons and supplied a browser-only example for three tabs. `ToolDock` now has our own version in React Native: a piece of glass springs to the chosen tool, stretching a little on the way, and that tool's icon and name rise and glow. All names stay visible, unlike the example, because the strip has ten tools.
+- Every button is now 96 px wide so the glass keeps its shape (`dockLens.ts`, tested), and a tool that is partly out of sight is scrolled into view when it is chosen. With reduced motion the glass jumps instead of sliding. A phone-width website shows the same strip. Checked in Chrome only; Android older than 10 can't draw the inner shine.
+
+## Wave in the side rail's tool buttons (28 December 2026)
+
+- The owner asked for a "wavy" list effect on the tool buttons at the left of the web app and supplied a `motion`/Tailwind example. `useWave` (maths in `wave.ts`, tested) is our own version with no new package. The Tools, Style and Create buttons sit in a gentle wave of up to 18 px, which moves on when the mouse passes over them, the rail scrolls, or another tool is chosen. Home, My images and Settings stay put.
+- It moves the elements directly, without drawing the rail again, and rests when nothing happens, so it costs the editor nothing. With reduced motion the buttons are straight. Desktop web only: phones have no side rail.
+
+## Light around the logo (28 December 2026)
+
+- The owner asked for a moving "shader lines" effect around the logo and supplied a Three.js/Tailwind example, with leave to make our own. `GlowLogo` (`src/components/LogoGlow.tsx`, shader in `logoGlowShader.ts`) is our own Skia version in the brand's colors: no Three.js, nothing loaded from another site, and the same code on Android and web.
+- It is on onboarding, sign-in and Home (whose logo is now centered). It runs only while its screen is in view, at 30 drawings a second, so it takes nothing from the editor; it stands still with reduced motion. The editor's side rail and the other pages keep the plain `Wordmark`.
+- Onboarding's slides now scroll on short phones. Checked in Chrome at phone and desktop sizes; not on an Android phone.
+
+## Export is a tool on phones (28 December 2026)
+
+- Owner's choice: no Export button that is always there on the Android app. Export is now the first tool in the phone's tool strip (`export` in `TOOL_IDS`, group `phone` in `nav.ts`, `ExportPanel.tsx`): Export, Cancel while files are made, Copy where the browser allows it, the format, and the measured size. Choose photo and Camera stay under the panel as labelled buttons.
+- The website in a phone-width window uses the same layout, so it changed too. The desktop layout keeps its Export button and has no Export tool (the address `?tool=export` opens Resize there). Collage and Batch keep their own buttons.
+
+## Faster sliders and filters (28 December 2026)
+
+- Cause: every step of an Adjust slider redrew and re-encoded all the filter thumbnails, and Skia's `drawAsImage` opens a new WebGL context each time and never closes it. Past about 16 the browser closed the one on screen, so the preview could go blank.
+- `src/lib/drawImage` replaces `drawAsImage` everywhere: on web it keeps one shared off-screen context. Don't call `drawAsImage` directly.
+- Large photos are drawn on screen from a copy of at most 2048 px (`usePreviewCopy`, `preview` in `EditorContext`), unless zoomed or cropped far in. Exports, AI and size measurements still use `image`, the real photo.
+- Filter thumbnails are made once per photo, three at a time, and no longer show the adjustments. Each filter's shader leaves out the parts it doesn't use (`effectSource`). The glow behind the picture is drawn at a quarter size.
+- Measured in Chrome without a graphics chip, 12 MP photo: a Brightness step 1,347 ms -> 67 ms, border width 88 -> 51 ms, Filters first pictures 1.4 -> 0.8 s (55 ms the second time). Exports of all 21 filters are pixel-identical to before. Not measured on Windows or an Android phone.
+
+## Bigger photo on shaped backgrounds (28 December 2026)
+
+- The owner found the photo too small once a background shape was chosen. In the editor the photo now fits nearly the whole shape (`photoRoom`) and the shape's edge, less the border, trims it. Dragging moves it a little further than before (`photoSlack`) to choose what shows. Triangle, star and heart get a thinner border for the same Border width (`borderPad`).
+- The preview closes in on the shape instead of showing the empty canvas around it (`shapeCloseUp`), except with text, stickers or carousel slides, which may sit on that empty part. The export keeps the chosen canvas size.
+- Collage still keeps whole pictures inside the shape (`shapeRoom`), so none is cut.
+
+## AI loader is a ring on the photo (28 December 2026)
+
+- Owner's choice: no blue screen while the AI works. `AiLoader` is now only the glowing ring, centred on the photo in the preview, with a faint dark disc inside so the word stays readable. The photo and tools stay in view, so the Hide button and the "This can take a minute." line are gone (the Apply button says it). This replaces the full-screen loader in the 27 December notes.
+- While the AI works, Choose photo and Camera are off and a dropped or pasted photo gets a short message, because the AI result is about to open and would replace it.
+
 ## Borders follow the background shape (28 December 2026)
 
 - Rectangle is gone from the background shapes (Full, Circle, Square, Triangle, Star, Heart stay). A project saved with it opens with a full background. Collage's own rectangle photo shape is separate and stays.

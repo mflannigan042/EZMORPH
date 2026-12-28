@@ -93,7 +93,21 @@ export function effectUniforms(e: Effect, box: Area): Record<string, number | nu
   return { ...photoUniforms(e.matrix, box), ...plain, strength: e.strength } as Record<string, number | number[]>;
 }
 
-export const effectSource = (e: Effect): string => (isWater(e) ? WATER_SKSL : EFFECT_SKSL);
+const sources = new Map<string, string>();
+
+/**
+ * The shader for one filter: the shared one without the parts the filter doesn't use. The whole shader takes a graphics
+ * chip far longer to prepare (on Windows above all) than the few lines a filter needs.
+ */
+export function effectSource(e: Effect): string {
+  let made = sources.get(e.id);
+  if (!made) {
+    const inputs = effectUniforms(e, { x: 0, y: 0, w: 1, h: 1 });
+    made = (isWater(e) ? WATER_SKSL : EFFECT_SKSL).replace(/\n  if \((\w+) > 0\.0\) \{\n[\s\S]*?\n  \}(?=\n)/g, (part, name) => (inputs[name] === 0 ? '' : part));
+    sources.set(e.id, made);
+  }
+  return made;
+}
 
 /** Draws the photo (`image`, in the same coordinates as the box) with the effect. Lengths are in short sides. */
 export const EFFECT_SKSL = `${PHOTO_UNIFORMS}

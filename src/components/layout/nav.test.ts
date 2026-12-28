@@ -18,12 +18,13 @@ test('routeFor maps the other destinations', () => {
   assert.equal(routeFor('video').pathname, '/video');
 });
 
-test('TOOLS lists the nine tools once each', () => {
+test('TOOLS lists the ten tools once each, Export only for phones', () => {
   assert.deepEqual(
     TOOLS.map((t) => t.id).sort(),
-    ['ai', 'background', 'border', 'compress', 'filter', 'resize', 'stickers', 'text', 'upscale'],
+    ['ai', 'background', 'border', 'compress', 'export', 'filter', 'resize', 'stickers', 'text', 'upscale'],
   );
   assert.equal(TOOLS.filter((t) => t.group === 'tools').length, 4);
+  assert.deepEqual(TOOLS.filter((t) => t.group === 'phone').map((t) => t.id), ['export']);
 });
 
 test('A tool picked on the editor for the same project changes the tool in place', () => {

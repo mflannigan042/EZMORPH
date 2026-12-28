@@ -13,7 +13,8 @@ import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { RecentRow } from '@/components/home/RecentRow';
 import { ToolTile } from '@/components/home/ToolTile';
 import { UploadCard } from '@/components/home/UploadCard';
-import { Button, Wordmark } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { readCurrentPhoto } from '@/features/current/currentPhoto';
 import { startDocFor } from '@/features/editor/doc';
@@ -213,7 +214,7 @@ export default function Home() {
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={[styles.column, desktop && styles.columnDesktop]}>
             <View style={styles.bar}>
-              <Wordmark size={22} />
+              <GlowLogo size={22} most={170} />
               <View style={styles.barButtons}>
                 <IconButton icon="images" label="My images" onPress={() => router.push('/projects')} />
                 <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
@@ -310,8 +311,8 @@ const styles = StyleSheet.create({
   column: { width: '100%', gap: Spacing.lg },
   columnDesktop: { maxWidth: 960, paddingTop: Spacing.lg },
   heading: { ...Type.hero, color: Colors.cream },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  barButtons: { flexDirection: 'row', gap: Spacing.sm },
+  bar: { alignItems: 'center' },
+  barButtons: { position: 'absolute', right: 0, top: 0, flexDirection: 'row', gap: Spacing.sm },
   status: { ...Type.small, color: Colors.danger },
   sampleBox: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md },
   sample: { ...Type.small, fontSize: 14, color: Colors.muted, textDecorationLine: 'underline' },

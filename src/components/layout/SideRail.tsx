@@ -18,6 +18,7 @@ import { Wordmark } from '../ui';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
+import { WAVE_ID, useWave } from './useWave';
 
 type Item = { id: NavId; label: string; icon: IconName };
 
@@ -47,6 +48,9 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const owner = user?.id ?? null;
   const railWidth = railWidthFor(width);
   const wide = railWidth === 232;
+  // The buttons are narrower by as much as they can move, so none leaves the rail. Home, My images and Settings stay put.
+  const reach = wide ? 18 : 6;
+  const wave = useWave(reach, active);
 
   const item = ({ id, label, icon }: Item) => {
     const on = id === active;
@@ -86,7 +90,7 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   };
 
   return (
-    <View role="navigation" aria-label="Main" style={[styles.rail, { width: railWidth }]}>
+    <View ref={wave} role="navigation" aria-label="Main" style={[styles.rail, { width: railWidth }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {railWidth > 100 ? (
           <View style={styles.brand}>
@@ -97,7 +101,11 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         {SECTIONS.map((s) => (
           <View key={s.title} style={styles.section}>
             {wide ? <Text style={styles.heading}>{s.title}</Text> : <View style={styles.divider} />}
-            {s.items.map(item)}
+            {s.items.map((i) => (
+              <View key={i.id} nativeID={`${WAVE_ID}${i.id}`} style={{ marginRight: reach }}>
+                {item(i)}
+              </View>
+            ))}
           </View>
         ))}
       </ScrollView>

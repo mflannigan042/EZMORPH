@@ -1,4 +1,4 @@
-import { ImageFormat, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
+import { ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Platform, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
@@ -8,53 +8,53 @@ import { IconButton } from '@/components/IconButton';
 import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
-import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Adjustments, type Look } from '@/features/editor/looks';
+import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
 import { EffectStrip } from '@/features/editor/EditorCanvas';
 import { effectFor } from '@/features/editor/effects';
 import { renderEdit } from '@/features/export/render';
+import { drawImage } from '@/lib/drawImage';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
 const THUMB_PX = 128;
 const ITEM_W = 72;
+const HOVER_MS = 120;
 const COUNT = LOOKS.length;
 /** The list repeats, so it can be scrolled round and round; it is put back in the middle copy when it stops. */
 const COPIES = 3;
 const LOOPED = Array.from({ length: COUNT * COPIES }, (_, i) => LOOKS[i % COUNT]);
 const IDENTITY = buildMatrix('original', NO_ADJUSTMENTS, 100);
 
-/** The photo with one filter, drawn on the CPU so that many thumbnails never use up the browser's graphics contexts. */
-function filtered(base: SkImage, matrix: number[]): string | null {
-  const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
-  if (!surface) return null;
-  const paint = Skia.Paint();
-  paint.setColorFilter(Skia.ColorFilter.MakeMatrix(matrix));
-  surface.getCanvas().drawImage(base, 0, 0, paint);
-  surface.flush();
-  const shot = surface.makeImageSnapshot();
-  const data = shot.encodeToBase64(ImageFormat.JPEG, 80);
-  shot.dispose();
-  surface.dispose();
-  return `data:image/jpeg;base64,${data}`;
-}
+/** How many filters are drawn before the screen gets a turn, so opening the drawer never freezes it. */
+const GROUP = 3;
 
-/** The thumbnails, by filter id. The filters are slow on the CPU, so all of them share one drawing on the graphics chip. */
-async function effectThumbs(base: SkImage, adj: Adjustments, strength: number): Promise<Map<string, string>> {
-  const made = new Map<string, string>();
-  const effects = LOOKS.map((l) => effectFor(l.id, strength, adj)).filter((e) => e !== null);
-  if (!effects.length) return made;
-  const strip = await drawAsImage(<EffectStrip image={base} effects={effects} cell={THUMB_PX} />, { width: THUMB_PX * effects.length, height: THUMB_PX });
+/** Finished thumbnails of the last photos, so coming back to Filters shows them at once. */
+const kept = new WeakMap<SkImage, { key: string; uris: Map<string, string> }>();
+
+/** Draws the thumbnails a few at a time and hands over each group. The groups share one graphics context (drawImage). */
+async function drawThumbs(base: SkImage, onReady: (uris: Map<string, string>) => void, live: () => boolean) {
+  const uris = new Map([['original', `data:image/jpeg;base64,${base.encodeToBase64(ImageFormat.JPEG, 80)}`]]);
+  onReady(new Map(uris));
+  const effects = LOOKS.map((l) => effectFor(l.id)).filter((e) => e !== null);
   const surface = Skia.Surface.Make(THUMB_PX, THUMB_PX);
-  if (!strip || !surface) return made;
-  effects.forEach((e, i) => {
-    surface.getCanvas().clear(Skia.Color('black'));
-    surface.getCanvas().drawImage(strip, -i * THUMB_PX, 0);
-    surface.flush();
-    const shot = surface.makeImageSnapshot();
-    made.set(e.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
-    shot.dispose();
-  });
+  if (!surface) return;
+  for (let at = 0; at < effects.length; at += GROUP) {
+    await new Promise((next) => setTimeout(next, 0));
+    if (!live()) break;
+    const group = effects.slice(at, at + GROUP);
+    const strip = await drawImage(<EffectStrip image={base} effects={group} cell={THUMB_PX} />, { width: THUMB_PX * group.length, height: THUMB_PX });
+    if (!strip) break;
+    group.forEach((e, i) => {
+      surface.getCanvas().clear(Skia.Color('black'));
+      surface.getCanvas().drawImage(strip, -i * THUMB_PX, 0);
+      surface.flush();
+      const shot = surface.makeImageSnapshot();
+      uris.set(e.id, `data:image/jpeg;base64,${shot.encodeToBase64(ImageFormat.JPEG, 80)}`);
+      shot.dispose();
+    });
+    strip.dispose();
+    onReady(new Map(uris));
+  }
   surface.dispose();
-  return made;
 }
 
 /**
@@ -63,17 +63,21 @@ async function effectThumbs(base: SkImage, adj: Adjustments, strength: number): 
  * preview; pressing it chooses it.
  */
 export function FilterDrawer() {
-  const { doc, image, state, fonts, preset, edit, setHoverLookId } = useEditor();
+  const { doc, preview: image, state, fonts, edit, setHoverLookId } = useEditor();
   const [open, setOpen] = useState(true);
   const list = useRef<FlatList<Look>>(null);
   const offset = useRef(0);
   const width = useRef(0);
 
   // The photo cropped and turned as it is now, small and square. Filters are drawn from this.
-  const [base, setBase] = useState<{ image: SkImage; key: string } | null>(null);
+  // Thumbnails show each filter at full strength without the adjustments: redoing all of them for every step of a
+  // slider is what made the sliders slow.
+  const [drawn, setDrawn] = useState<{ key: string; uris: Map<string, string> } | null>(null);
   const baseKey = image ? JSON.stringify([image.width(), image.height(), state.rotation, state.flipH, state.flipV, state.crop, state.cropX, state.cropY]) : '';
+  const uris = (drawn?.key === baseKey && drawn.uris) || (image && kept.get(image)?.key === baseKey && kept.get(image)!.uris) || null;
   useEffect(() => {
-    if (!image) return;
+    if (!image || !open) return;
+    if (kept.get(image)?.key === baseKey) return;
     let live = true;
     renderEdit({
       image,
@@ -100,47 +104,41 @@ export function FilterDrawer() {
         slides: 1,
       },
     })
-      .then((made) => live && setBase({ image: made, key: baseKey }))
+      .then((base) =>
+        drawThumbs(
+          base,
+          (uris) => {
+            if (!live) return;
+            const made = { key: baseKey, uris };
+            if (uris.size === COUNT) kept.set(image, made);
+            setDrawn(made);
+          },
+          () => live,
+        ),
+      )
       .catch(() => {});
     return () => {
       live = false;
     };
     // `baseKey` holds everything in `state` that changes this picture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [image, baseKey, preset.id]);
-
-  // Thumbnails are made as they come into view and kept until the photo or the adjustments change.
-  const thumbKey = `${base?.key}|${JSON.stringify([doc.adj, doc.lookStrength])}`;
-  const [cache] = useState(() => new Map<string, Map<string, string | null>>());
-  const thumb = (look: Look) => {
-    if (!base) return null;
-    let made = cache.get(thumbKey);
-    if (!made) {
-      cache.clear();
-      cache.set(thumbKey, (made = new Map()));
-    }
-    let uri = made.get(look.id);
-    // A filter shows its rough color until the real drawing is ready.
-    if (uri === undefined) made.set(look.id, (uri = filtered(base.image, buildMatrix(look.id, doc.adj, doc.lookStrength))));
-    return (drawn?.key === thumbKey && drawn.uris.get(look.id)) || uri;
-  };
-
-  const [drawn, setDrawn] = useState<{ key: string; uris: Map<string, string> } | null>(null);
-  useEffect(() => {
-    if (!base || !open) return;
-    let live = true;
-    effectThumbs(base.image, doc.adj, doc.lookStrength)
-      .then((uris) => live && setDrawn({ key: thumbKey, uris }))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-    // `thumbKey` holds the adjustments and the strength.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, open, thumbKey]);
+  }, [image, baseKey, open]);
 
   // Never leave a tried-on filter on the preview after the drawer goes.
-  useEffect(() => () => setHoverLookId(null), [setHoverLookId]);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Tries a filter on the preview. With a pause for the mouse, so sweeping over the row doesn't draw every one. */
+  const tryOn = (id: string | null, wait = 0) => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    if (wait) hoverTimer.current = setTimeout(() => setHoverLookId(id), wait);
+    else setHoverLookId(id);
+  };
+  useEffect(
+    () => () => {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+      setHoverLookId(null);
+    },
+    [setHoverLookId],
+  );
 
   const scrollTo = (x: number, animated = true) => {
     offset.current = x;
@@ -180,7 +178,7 @@ export function FilterDrawer() {
         selected={false}
         action
         onPress={() => {
-          setHoverLookId(null);
+          tryOn(null);
           setOpen(!open);
         }}
       />
@@ -192,7 +190,7 @@ export function FilterDrawer() {
             horizontal
             data={LOOPED}
             keyExtractor={(_, i) => String(i)}
-            extraData={`${thumbKey}|${doc.look}|${drawn?.key}`}
+            extraData={`${doc.look}|${drawn?.key}|${uris?.size}`}
             style={styles.list}
             showsHorizontalScrollIndicator={false}
             getItemLayout={(_, index) => ({ length: ITEM_W, offset: ITEM_W * index, index })}
@@ -207,7 +205,7 @@ export function FilterDrawer() {
             }}
             renderItem={({ item, index }) => {
               const on = doc.look === item.id;
-              const uri = thumb(item);
+              const uri = uris?.get(item.id);
               // Only the middle copy is read out, so a screen reader meets each filter once.
               const copy = index < COUNT || index >= COUNT * 2;
               return (
@@ -218,10 +216,10 @@ export function FilterDrawer() {
                   focusable={!copy}
                   {...pressedProps(on)}
                   onPress={() => edit({ look: item.id }, 'look')}
-                  onHoverIn={() => setHoverLookId(item.id)}
-                  onHoverOut={() => setHoverLookId(null)}
-                  onPressIn={() => setHoverLookId(item.id)}
-                  onPressOut={() => setHoverLookId(null)}
+                  onHoverIn={() => tryOn(item.id, HOVER_MS)}
+                  onHoverOut={() => tryOn(null)}
+                  onPressIn={() => tryOn(item.id)}
+                  onPressOut={() => tryOn(null)}
                   style={styles.item}>
                   <View style={[styles.thumb, on && styles.thumbOn]}>
                     {uri ? <Image source={{ uri }} style={styles.picture} accessibilityIgnoresInvertColors /> : null}

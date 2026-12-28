@@ -1,6 +1,6 @@
 import { Platform, type ViewStyle } from 'react-native';
 
-import { Colors, LoaderColors } from '@/constants/theme';
+import { Colors, GlassColors } from '@/constants/theme';
 
 const CSS = `linear-gradient(135deg, ${Colors.emberStart}, ${Colors.emberEnd})`;
 
@@ -13,12 +13,12 @@ export const emberGradient = Platform.select<ViewStyle>({
   default: { backgroundColor: Colors.emberHot, experimental_backgroundImage: CSS } as ViewStyle,
 }) as ViewStyle;
 
-const LOADER_CSS = `linear-gradient(180deg, ${LoaderColors.top}, ${LoaderColors.middle}, ${LoaderColors.bottom})`;
+const GLASS = `linear-gradient(180deg, ${GlassColors.top}, ${GlassColors.middle} 45%, ${GlassColors.bottom})`;
 
-/** The backdrop of the AI loader. Without gradients it is the solid middle color. */
-export const loaderGradient = Platform.select<ViewStyle>({
-  web: { backgroundColor: LoaderColors.middle, backgroundImage: LOADER_CSS } as ViewStyle,
-  default: { backgroundColor: LoaderColors.middle, experimental_backgroundImage: LOADER_CSS } as ViewStyle,
+/** The glass in the phone's tool strip. Without gradients it is evenly clear. */
+export const glassGradient = Platform.select<ViewStyle>({
+  web: { backgroundImage: GLASS } as ViewStyle,
+  default: { backgroundColor: GlassColors.middle, experimental_backgroundImage: GLASS } as ViewStyle,
 }) as ViewStyle;
 
 /** A translucent radial glow that fades out around the selected control's base surface. */
