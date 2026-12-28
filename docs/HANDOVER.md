@@ -4,6 +4,7 @@
 
 - Owner's request: with a carousel the preview squeezed every slide onto the screen. It now shows one slide as big as any single photo (`slideView.ts`, tested), with the rest a sideways scroll away, arrows and "Slide 2 of 5". It opens on the slide the middle of the photo is on; new text and stickers land on the slide in view. The canvas stays as wide as the pane and draws the part in sight (`view` on `EditorCanvas`), because a whole strip is wider than many graphics chips can draw.
 - Dragging scrolls the slides, except in Resize & crop, where it moves the photo as before (use the arrows there). Files are not affected.
+- The Carousel choices are on the first Resize & crop panel now (`Carousel` in `ResizePanel.tsx`), not behind the size list.
 - A carousel is still one photo spread over the slides. Checked in Chrome at desktop and phone sizes; swiping has not been tried on an Android phone.
 
 ## Getting ready for Google Play (28 December 2026)

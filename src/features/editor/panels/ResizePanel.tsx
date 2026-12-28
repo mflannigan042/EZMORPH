@@ -54,6 +54,7 @@ function PlatformView() {
         </View>
       </View>
       <Chip label="Original, custom and popular sizes" selected={false} action onPress={() => setPlatformChosen(true)} style={local.selfStart} />
+      <Carousel />
       <Card>
         <ZoomSlider />
       </Card>
@@ -61,9 +62,35 @@ function PlatformView() {
   );
 }
 
+/** One photo spread over several slides. On the first panel, so it can be found without choosing a size. */
+function Carousel() {
+  const { doc, edit, preset } = useEditor();
+  const { slides } = doc;
+  // A strip of Original-size slides has no bound, so Original turns the carousel off and keeps it off.
+  const noSlides = preset.id === 'original';
+  return (
+    <Card title="Carousel slides">
+      <View aria-disabled={noSlides} style={noSlides ? local.off : undefined}>
+        <ChipRow>
+          <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
+          {SLIDE_COUNTS.map((n) => (
+            <Chip key={n} label={String(n)} selected={slides === n} onPress={noSlides ? () => {} : () => edit({ slides: n }, 'slides')} />
+          ))}
+        </ChipRow>
+      </View>
+      {noSlides || slides > 1 ? (
+        <Text style={[styles.hint, local.hintTop, { paddingBottom: 0 }]}>
+          {noSlides
+            ? 'Carousels need a set size. Pick an app or a size above to use slides.'
+            : `Your photo flows across ${slides} slides with no gaps. Drag text and stickers onto any slide.`}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
 function SizeView() {
   const { doc, edit, preset, original, photoUri, sizeGroup, setPlatformChosen, maxKB, setMaxKB, customOn } = useEditor();
-  const slides = doc.slides;
   // A marketplace size that asks for a small file starts Compress at the closest limit, unless the user chose one.
   // A limit that only the previous size set goes away with it, so it never caps an unrelated export.
   const settleLimit = (p: SizePreset) => {
@@ -77,8 +104,6 @@ function SizeView() {
     settleLimit(p);
   };
   const originalPreset = resolvePreset({ ...doc, presetId: 'original' }, original);
-  // A strip of Original-size slides has no bound, so Original turns the carousel off and keeps it off.
-  const noSlides = preset.id === 'original';
   return (
     <>
       <Chip label="‹ Platforms" selected={false} action onPress={() => setPlatformChosen(false)} style={local.selfStart} />
@@ -191,31 +216,6 @@ function SizeView() {
           Each side can be {CUSTOM_MIN} to {CUSTOM_MAX} px.
         </Text>
       </Card>
-      <View>
-        <Label>Carousel</Label>
-        <View aria-disabled={noSlides} style={noSlides ? local.off : undefined}>
-          <ChipRow>
-            <Chip label="Off" selected={slides === 1} onPress={() => edit({ slides: 1 }, 'slides')} />
-            {SLIDE_COUNTS.map((n) => (
-              <Chip
-                key={n}
-                label={`${n} slides`}
-                selected={slides === n}
-                onPress={noSlides ? () => {} : () => edit({ slides: n }, 'slides')}
-              />
-            ))}
-          </ChipRow>
-        </View>
-        {noSlides ? (
-          <Text style={[styles.hint, local.hintTop]}>Carousels need a set size. Pick a size above to use slides.</Text>
-        ) : null}
-        {slides > 1 && (
-          <Text style={[styles.hint, local.hintTop]}>
-            Your photo flows across {slides} slides with no gaps, so swiping feels like one picture. Drag text
-            and stickers onto any slide.
-          </Text>
-        )}
-      </View>
       <Card title="Move the photo">
         <ZoomSlider />
         <View style={[styles.row, styles.gapTop]}>
