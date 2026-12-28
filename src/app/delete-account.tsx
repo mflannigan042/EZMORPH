@@ -5,7 +5,8 @@ import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-nat
 import { IconButton } from '@/components/IconButton';
 import { LegalLinks } from '@/components/legal';
 import { PageHead } from '@/components/PageHead';
-import { Button, Screen, Wordmark } from '@/components/ui';
+import { GlowLogo } from '@/components/LogoGlow';
+import { Button, Screen } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/constants/legal';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { deleteAllProjects } from '@/features/projects/store';
@@ -56,7 +57,7 @@ export default function DeleteAccount() {
     return (
       <Screen style={styles.wrap}>
         <PageHead path="/delete-account" />
-        <Wordmark />
+        <GlowLogo size={20} flat />
         <Text style={styles.title}>Your account is deleted</Text>
         <Text style={styles.body}>
           Your EZMorph account and its records have been removed, along with projects saved on this device, and any website subscription was canceled. If you
@@ -74,7 +75,7 @@ export default function DeleteAccount() {
     <Screen scroll style={styles.wrap}>
       <PageHead path="/delete-account" />
       <View style={styles.top}>
-        <Wordmark size={20} />
+        <GlowLogo size={18} flat />
         <IconButton icon="close" label="Close" onPress={close} />
       </View>
       <Text style={styles.title} accessibilityRole="header">

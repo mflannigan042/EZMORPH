@@ -1,5 +1,14 @@
 # Handover
 
+## Faster filters, borders and shapes; the logo's light on every page (28 December 2026)
+
+- The owner reported that filters, borders and shapes lag. Cause: the preview worked out the whole filter, and blurred the background, again for every redraw, even when only the border or shape changed. Shaders were also prepared separately for thumbnails, the preview and shapes.
+- On screen, the filtered photo and a blurred background are now pictures made once per change (`useQuickPicture.ts`; `useFiltered` and `useBackdrop` in `EditorCanvas.tsx`). While something moves the filter is drawn smaller, by as much as the device needs (`quickSize.ts`, tested), and sharp in bands when it stops. Files are still drawn directly and came out identical.
+- Thumbnails are drawn one at a time while nothing is being moved (`src/lib/busy.ts`) and the same way as the preview, so a filter is ready when picked. `Ambience` is only redrawn when it changes.
+- Chrome without a graphics chip, 12-megapixel photo, before and after, per slider step: Brightness with Drama 693 to 124 ms, Border width with Drama 430 to 122 ms, with Reef Light 261 to 107 ms, without a filter 60 to 35 ms. Picking Reef Light froze for 1029 ms, now 57 ms. Left: opening Filters the first time still has short stops while thumbnails are made (up to 0.9 s for the Underwater ones), and an Underwater filter's first use on a shape can stop once.
+- The moving light is now behind the logo in the side rail and on the plans, legal, support and delete-account pages (`GlowLogo flat`). It rests while something is being moved. The error page keeps the plain logo, and phone pages without a logo have none.
+- Not checked on an Android phone or a Windows graphics chip.
+
 ## Rusty tread plate and Metal blocks (28 December 2026)
 
 - Two more ready-made backgrounds in the editor and Collage (`art:tread`, `art:blocks`), after two example pictures from the owner. Drawn from scratch by `scripts/art/metal.py` as height maps with light on them; nothing of the examples is in the app. Each loads only when it is picked. Not checked on an Android phone.

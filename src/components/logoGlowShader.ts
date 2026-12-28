@@ -4,19 +4,20 @@
  * the same thing. No Skia import here, so it can be tested.
  */
 export const LOGO_GLOW_SKSL = `
-uniform float size;
+uniform float2 size;
 uniform float time;
 uniform float logo;
+uniform float soft;
 
 float pick(float n) { return fract(sin(n * 91.7) * 4375.5); }
 
 half4 main(float2 p) {
   float2 at = p / size * 2.0 - 1.0;
   // Slivers: about 3 px wide, whatever the size.
-  float wide = 6.0 / size;
-  float2 cell = float2((floor(at.x / wide) + 0.5) * wide, (floor(at.y / (wide * 0.5)) + 0.5) * wide * 0.5);
+  float2 wide = float2(6.0, 3.0) / size;
+  float2 cell = (floor(at / wide) + 0.5) * wide;
   float far = length(cell);
-  float lead = pick(floor(at.x / wide)) * 0.42;
+  float lead = pick(floor(at.x / wide.x)) * 0.42;
 
   float3 light = float3(0.0);
   for (int k = 0; k < 2; k++) {
@@ -29,7 +30,7 @@ half4 main(float2 p) {
   }
   light *= smoothstep(1.0, 0.66, length(at));
   // Dark behind the logo and its name, so both stay easy to read. The logo input is the size of the letters.
-  light *= 0.06 + 0.94 * smoothstep(0.85, 1.5, length((p - size * 0.5) / (logo * float2(2.7, 1.9))));
+  light *= 0.06 + 0.94 * smoothstep(0.85, soft, length((p - size * 0.5) / (logo * float2(2.7, 1.9))));
   light = 1.0 - exp(-light * 1.15);
   float a = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
   return half4(float4(light, a));
@@ -38,4 +39,8 @@ half4 main(float2 p) {
 /** The moment shown when nothing may move, and where the movement starts. */
 export const STILL_TIME = 3;
 
-export const glowUniforms = (size: number, time: number, logo: number) => ({ size, time, logo });
+/** A flat glow fades in closer to the logo, or there would be no light above and below it. */
+export const glowUniforms = (width: number, height: number, time: number, logo: number) => ({ size: [width, height], time, logo, soft: width > height ? 1.15 : 1.5 });
+
+/** The room a flat glow takes around letters of this size. */
+export const flatGlow = (letters: number) => ({ width: Math.round(letters * 10), height: Math.round(letters * 6.4) });

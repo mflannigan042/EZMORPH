@@ -1,5 +1,5 @@
 import { Canvas, Fill, Group, RadialGradient, Rect, vec } from '@shopify/react-native-skia';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
@@ -18,6 +18,9 @@ type Props = BackdropSettings & {
   height: number;
 };
 
+/** What it is drawn from, besides the photo. */
+const KEYS = ['kind', 'color', 'width', 'height', 'gradientFrom', 'gradientTo', 'gradientIntensity', 'bgBlur', 'bgPhoto', 'artTick', 'bgZoom', 'bgShape'] as const;
+
 /** How many times smaller than the pane it is drawn. */
 const SMALL = 4;
 
@@ -26,7 +29,7 @@ const SMALL = 4;
  * picture still stands out. It blooms in when the choice changes. A background with a shape has none.
  * Decoration only; never part of an export.
  */
-export function Ambience({ kind, color, current, width, height, ...s }: Props) {
+export const Ambience = memo(function Ambience({ kind, color, current, width, height, ...s }: Props) {
   const reduced = useReducedMotion();
   const [bloom] = useState(() => new Animated.Value(1));
   const shape = shapeOf(s.bgShape, kind);
@@ -79,6 +82,11 @@ export function Ambience({ kind, color, current, width, height, ...s }: Props) {
       </Animated.View>
     </View>
   );
+}, sameAmbience);
+
+/** Most edits (a border, text, a slider of the photo's place) don't change this, and blurring it again is slow. */
+function sameAmbience(a: Props, b: Props): boolean {
+  return a.current?.image === b.current?.image && KEYS.every((k) => a[k] === b[k]) && JSON.stringify([a.current?.transform(0, 0, 1), a.current?.matrix]) === JSON.stringify([b.current?.transform(0, 0, 1), b.current?.matrix]);
 }
 
 const styles = StyleSheet.create({ clip: { overflow: 'hidden' } });

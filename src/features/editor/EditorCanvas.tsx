@@ -4,6 +4,7 @@ import {
   Canvas,
   ColorMatrix,
   DashPathEffect,
+  Fill,
   FilterMode,
   Group,
   Image,
@@ -31,6 +32,7 @@ import {
   type SkTypefaceFontProvider,
   type Transforms3d,
 } from '@shopify/react-native-skia';
+import { PixelRatio } from 'react-native';
 import { useMemo, type ReactNode } from 'react';
 
 import { artImage } from '@/features/art/art';
@@ -38,9 +40,10 @@ import { artFrame, type Strip } from '@/features/art/artFrame';
 import { ART_FRAMES } from '@/features/art/artFrames';
 import { GARLAND, placeGarland } from '@/features/art/artIds';
 import { trackFor } from '@/features/background/shapeTrack';
-import { Backdrop } from '@/features/background/Backdrop';
+import { Backdrop, Painted } from '@/features/background/Backdrop';
+import { backgroundImage } from '@/features/background/photo';
 import { borderPad, photoRoom, photoSlack, shapeOf, type BgShapeId } from '@/features/background/shape';
-import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
+import { blurOf, type BackdropSettings, type BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
@@ -49,6 +52,8 @@ import { boxOf, type Crop } from '@/features/editor/cropBox';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameClip, frameShapes } from '@/features/editor/frames';
 import { type Adjustments } from '@/features/editor/looks';
+import { softScale } from '@/features/editor/quickSize';
+import { useQuickPicture, type Job } from '@/features/editor/useQuickPicture';
 import { effectSource, effectUniforms, type Effect } from '@/features/editor/effects';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
@@ -152,7 +157,91 @@ type SceneProps = {
   state: EditState;
   /** Skia's font manager with the text, symbol and emoji fonts; null while they load. */
   fonts: SkTypefaceFontProvider | null;
+  /**
+   * On screen only: the photo's box with the filter on, already drawn (see useQuickPicture). Null while the first one is
+   * being made: the filter's own colors stand in. Left out, the filter is drawn in place, as in every file.
+   */
+  filtered?: SkImage | null;
+  /** On screen only: a blurred background, already drawn. */
+  backdrop?: SkImage | null;
 };
+
+/** Where the photo goes: worked out from the same numbers for the picture on the screen, its filter and the export. */
+function placePhoto(image: SkImage, width: number, height: number, state: EditState, short: number, shape: BgShapeId, pad: number) {
+  const iw = image.width();
+  const ih = image.height();
+  const o = orient(iw, ih, state);
+  // On a shaped background the photo fits nearly the whole shape, and the shape (less the border) trims it.
+  const room = photoRoom(shape, width, height);
+  const edge = trackFor(shape, width, height)?.line(pad);
+  const trim = edge ? Skia.Path.MakeFromSVGString(edge) : null;
+  const fitted = fitLayout({
+    ow: o.w,
+    oh: o.h,
+    width: room.w,
+    height: room.h,
+    pad,
+    fit: state.fit,
+    zoom: state.zoom,
+    panX: state.panX,
+    panY: state.panY,
+    slack: photoSlack(shape),
+  });
+  const { s, sx, sy, dw, dh } = fitted;
+  const dx = room.x + fitted.dx;
+  const dy = room.y + fitted.dy;
+  // The visible photo box never spills into the border.
+  const bx = Math.max(dx, room.x + pad);
+  const by = Math.max(dy, room.y + pad);
+  const bw = Math.min(dx + dw, room.x + room.w - pad) - bx;
+  const bh = Math.min(dy + dh, room.y + room.h - pad) - by;
+  const r = Math.min((state.radius * short) / 1080, bw / 2, bh / 2);
+
+  const place = o.transform(dx, dy, sx, sy);
+  const whole = { image, x: 0, y: 0, width: iw, height: ih, fit: 'fill', tx: 'clamp', ty: 'clamp', sampling: SMOOTH } as const;
+  const detailed = state.sharpen > 0 || state.clarity !== 0;
+  // Detail radii are set in output pixels, so preview and export are the same picture.
+  const detailUniforms = { amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s };
+  return { o, trim, bx, by, bw, bh, r, place, whole, detailed, detailUniforms, iw, ih };
+}
+
+/**
+ * The photo drawn by a filter's shader, which can bend and blur it, so it draws the photo itself. `whole` fills the
+ * drawing with it instead of only the photo's box: the graphics chip prepares a shader once for each way it is drawn,
+ * which can take a second, so everything for the screen (thumbnails too) is drawn that one way.
+ */
+function FilteredPhoto({ at, effect, whole: fill = false }: { at: ReturnType<typeof placePhoto>; effect: Effect; whole?: boolean }) {
+  const { bx, by, bw, bh, place, whole, detailed, detailUniforms } = at;
+  const shader = (
+    <Shader source={effectShader(effect)} uniforms={effectUniforms(effect, { x: bx, y: by, w: bw, h: bh })}>
+      {detailed ? (
+        <Shader source={detailEffect()} uniforms={detailUniforms} transform={place}>
+          <ImageShader {...whole} />
+        </Shader>
+      ) : (
+        <ImageShader {...whole} transform={place} />
+      )}
+    </Shader>
+  );
+  return fill ? (
+    <Fill>{shader}</Fill>
+  ) : (
+    <Rect x={bx} y={by} width={bw} height={bh}>
+      {shader}
+    </Rect>
+  );
+}
+
+/** The sizes everything in a picture is measured from. */
+function frameOf(width: number, height: number, state: EditState) {
+  const slides = Math.max(1, Math.round(state.slides));
+  const slideW = width / slides;
+  const short = Math.min(slideW, height);
+  const shape = shapeOf(state.bgShape, state.background);
+  // Flowers lie on the photo and take no room from it.
+  const pad = state.frame === GARLAND.id ? 0 : borderPad(shape, short, state.padding);
+  return { slides, slideW, short, shape, pad };
+}
 
 /**
  * Everything drawn for one edit, at any size. Every measurement is relative
@@ -163,51 +252,13 @@ type SceneProps = {
  * Border, corners, text and stickers are sized from one slide, so every
  * slide looks like a single post.
  */
-export function EditorScene({ image, width, height, state, fonts }: SceneProps) {
-  const slides = Math.max(1, Math.round(state.slides));
-  const slideW = width / slides;
-  const short = Math.min(slideW, height);
-
-  const shape = shapeOf(state.bgShape, state.background);
-  // Flowers lie on the photo and take no room from it.
-  const pad = state.frame === GARLAND.id ? 0 : borderPad(shape, short, state.padding);
+export function EditorScene({ image, width, height, state, fonts, filtered, backdrop }: SceneProps) {
+  const { slides, slideW, short, shape, pad } = frameOf(width, height, state);
   let photo = null;
   let current = null;
   if (image) {
-    const iw = image.width();
-    const ih = image.height();
-    const o = orient(iw, ih, state);
-    // On a shaped background the photo fits nearly the whole shape, and the shape (less the border) trims it.
-    const room = photoRoom(shape, width, height);
-    const edge = trackFor(shape, width, height)?.line(pad);
-    const trim = edge ? Skia.Path.MakeFromSVGString(edge) : null;
-    const fitted = fitLayout({
-      ow: o.w,
-      oh: o.h,
-      width: room.w,
-      height: room.h,
-      pad,
-      fit: state.fit,
-      zoom: state.zoom,
-      panX: state.panX,
-      panY: state.panY,
-      slack: photoSlack(shape),
-    });
-    const { s, sx, sy, dw, dh } = fitted;
-    const dx = room.x + fitted.dx;
-    const dy = room.y + fitted.dy;
-    // The visible photo box never spills into the border.
-    const bx = Math.max(dx, room.x + pad);
-    const by = Math.max(dy, room.y + pad);
-    const bw = Math.min(dx + dw, room.x + room.w - pad) - bx;
-    const bh = Math.min(dy + dh, room.y + room.h - pad) - by;
-    const r = Math.min((state.radius * short) / 1080, bw / 2, bh / 2);
-
-    const place = o.transform(dx, dy, sx, sy);
-    const whole = { image, x: 0, y: 0, width: iw, height: ih, fit: 'fill', tx: 'clamp', ty: 'clamp', sampling: SMOOTH } as const;
-    const detailed = state.sharpen > 0 || state.clarity !== 0;
-    // Detail radii are set in output pixels, so preview and export are the same picture.
-    const detailUniforms = { amount: state.sharpen / 50, r: short / 720 / s, clarity: state.clarity / 80, cr: short / 72 / s };
+    const at = placePhoto(image, width, height, state, short, shape, pad);
+    const { o, trim, bx, by, bw, bh, r, place, whole, detailed, detailUniforms, iw, ih } = at;
 
     photo = (
       <Group clip={trim ?? undefined}>
@@ -217,19 +268,10 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
           </RoundedRect>
         ) : null}
         <Group clip={rrect(rect(bx, by, bw, bh), r, r)}>
-          {state.effect ? (
-            // An effect can bend and blur the photo, so it draws the photo itself instead of going over it.
-            <Rect x={bx} y={by} width={bw} height={bh}>
-              <Shader source={effectShader(state.effect)} uniforms={effectUniforms(state.effect, { x: bx, y: by, w: bw, h: bh })}>
-                {detailed ? (
-                  <Shader source={detailEffect()} uniforms={detailUniforms} transform={place}>
-                    <ImageShader {...whole} />
-                  </Shader>
-                ) : (
-                  <ImageShader {...whole} transform={place} />
-                )}
-              </Shader>
-            </Rect>
+          {state.effect && filtered ? (
+            <Image image={filtered} x={bx} y={by} width={bw} height={bh} fit="fill" sampling={LINEAR} />
+          ) : state.effect && filtered === undefined ? (
+            <FilteredPhoto at={at} effect={state.effect} />
           ) : (
             <Group transform={place}>
               {detailed ? (
@@ -287,6 +329,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
         artTick={state.artTick}
         bgZoom={state.bgZoom}
         bgShape={state.bgShape}
+        ready={backdrop}
       />
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
@@ -405,6 +448,7 @@ const WOOD_GAP = 'rgba(12,5,3,0.85)';
 const WOOD_NAIL = '#130B09';
 const WOOD_SHINE = 'rgba(255,225,200,0.45)';
 
+const LINEAR = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 /**
@@ -477,18 +521,14 @@ function effectShader(effect: Effect): SkRuntimeEffect {
   return made;
 }
 
-/** One square photo with several filters, side by side: the thumbnails in one drawing. */
-export function EffectStrip({ image, effects, cell }: { image: SkImage; effects: Effect[]; cell: number }) {
+/** A small square photo with a filter: one thumbnail. Drawn the way the screen's filter is, so its shader is then ready. */
+export function EffectThumb({ image, effect, size }: { image: SkImage; effect: Effect; size: number }) {
   return (
-    <Group>
-      {effects.map((w, i) => (
-        <Rect key={w.id} x={i * cell} y={0} width={cell} height={cell}>
-          <Shader source={effectShader(w)} uniforms={effectUniforms(w, { x: i * cell, y: 0, w: cell, h: cell })}>
-            <ImageShader image={image} x={i * cell} y={0} width={cell} height={cell} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
-          </Shader>
-        </Rect>
-      ))}
-    </Group>
+    <Fill>
+      <Shader source={effectShader(effect)} uniforms={effectUniforms(effect, { x: 0, y: 0, w: size, h: size })}>
+        <ImageShader image={image} x={0} y={0} width={size} height={size} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
+      </Shader>
+    </Fill>
   );
 }
 
@@ -777,15 +817,81 @@ export function Checkerboard({ width, height }: { width: number; height: number 
   );
 }
 
+/** The filtered photo for the screen, or undefined when there is no filter or it has to be drawn in place. */
+function useFiltered({ image, width, height, state }: SceneProps): SkImage | null | undefined {
+  const { effect } = state;
+  const { short, shape, pad } = frameOf(width, height, state);
+  let job: Job | null = null;
+  if (effect && image && width > 0 && height > 0) {
+    const at = placePhoto(image, width, height, state, short, shape, pad);
+    const { bx, by, bw, bh, place, detailed, detailUniforms } = at;
+    const dense = PixelRatio.get();
+    if (bw >= 1 && bh >= 1) {
+      job = {
+        key: JSON.stringify([effect, bx, by, bw, bh, place, detailed && detailUniforms]),
+        of: image,
+        width: Math.ceil(bw * dense),
+        height: Math.ceil(bh * dense),
+        draw: (scale) => {
+          const [w, h] = [Math.max(1, Math.round(Math.ceil(bw * dense) * scale)), Math.max(1, Math.round(Math.ceil(bh * dense) * scale))];
+          return (
+            <Group transform={[{ scaleX: w / bw }, { scaleY: h / bh }, { translateX: -bx }, { translateY: -by }]}>
+              <FilteredPhoto at={at} effect={effect} whole />
+            </Group>
+          );
+        },
+      };
+    }
+  }
+  const { image: made, failed } = useQuickPicture(job);
+  return !job || failed ? undefined : made;
+}
+
+/** The background for the screen when it is blurred, so it isn't blurred again for every change to something else. */
+function useBackdrop({ image, width, height, state }: SceneProps): SkImage | null {
+  'use no memo'; // an imported background is read from a store that fills later
+  const { slideW } = frameOf(width, height, state);
+  const kind = state.background;
+  const custom = state.bgPhoto ? backgroundImage(state.bgPhoto) : null;
+  const of = custom ?? image;
+  const span = Math.max(slideW, height);
+  const blur = blurOf(kind, state.bgBlur);
+  let job: Job | null = null;
+  // One of our own backgrounds that is still loading is a plain fill, which needs no picture.
+  if (image && of && blur > 0 && width > 0 && height > 0 && (custom || !state.bgPhoto)) {
+    const current = photoForBackdrop(image, state);
+    const { color, gradientFrom, gradientTo, gradientIntensity, bgBlur, bgPhoto, bgZoom, artTick } = state;
+    const dense = PixelRatio.get();
+    const scale = softScale((span / 30) * (blur / 100) * dense);
+    const [w, h] = [Math.max(1, Math.round(Math.ceil(width * dense) * scale)), Math.max(1, Math.round(Math.ceil(height * dense) * scale))];
+    job = {
+      key: JSON.stringify([kind, color, gradientFrom, gradientTo, gradientIntensity, bgBlur, bgZoom, width, height, current.matrix, custom ? 0 : current.transform(0, 0, 1)]),
+      of,
+      width: Math.ceil(width * dense),
+      height: Math.ceil(height * dense),
+      fixed: scale,
+      draw: () => (
+        <Group transform={[{ scaleX: w / width }, { scaleY: h / height }]}>
+          <Painted {...{ kind, color, current, width, height, span, gradientFrom, gradientTo, gradientIntensity, bgBlur, bgPhoto, bgZoom, artTick }} />
+        </Group>
+      ),
+    };
+  }
+  const { image: made, failed } = useQuickPicture(job);
+  return job && !failed ? made : null;
+}
+
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
 export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const { selected, ...scene } = props;
+  const filtered = useFiltered(scene);
+  const backdrop = useBackdrop(scene);
   if (scene.width <= 0 || scene.height <= 0) return null;
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
       {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
-      <EditorScene {...scene} />
+      <EditorScene {...scene} filtered={filtered} backdrop={backdrop} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>
           <Rect x={-selected.w / 2 - pad} y={-selected.h / 2 - pad} width={selected.w + 2 * pad} height={selected.h + 2 * pad} color="rgba(255,255,255,0.9)" style="stroke" strokeWidth={1.5}>
