@@ -25,6 +25,7 @@ test('every shape stays on the canvas and leaves room for the photo inside it', 
 test('an unknown shape or a see-through background means full', () => {
   assert.equal(shapeOf(undefined), 'full');
   assert.equal(shapeOf('blob'), 'full');
+  assert.equal(shapeOf('rectangle'), 'full', 'no longer offered; a project saved with it fills the canvas');
   assert.equal(shapeOf('heart', 'transparent'), 'full');
   assert.equal(shapeOf('heart', 'color'), 'heart');
 });

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FRAME_STYLES, frameShapes } from './frames.ts';
+import { shapeBox } from '../background/shape.ts';
+import { FRAME_STYLES, frameClip, frameShapes } from './frames.ts';
 import { THEMED_FRAMES } from './themedFrames.ts';
 
 const W = 1080;
@@ -73,4 +74,31 @@ test('the hairline sits inside the border band, not over the photo', () => {
   const [left, top, right, bottom] = shape.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
   assert.ok(left > 0 && left < PAD && top > 0 && top < PAD, 'top-left corner is in the band');
   assert.ok(right > W - PAD && right < W && bottom > H - PAD && bottom < H, 'bottom-right corner is in the band');
+});
+
+test('with a background shape every border follows its outline, and is the same picture at every size', () => {
+  for (const shape of ['circle', 'square', 'triangle', 'star', 'heart'] as const) {
+    const box = shapeBox(shape, W, H);
+    for (const { id } of [...FRAME_STYLES, ...THEMED_FRAMES]) {
+      const big = frameShapes(id, W, H, PAD, shape);
+      const small = frameShapes(id, W / 4, H / 4, PAD / 4, shape);
+      assert.ok(big.length > 0, `${id} draws nothing on ${shape}`);
+      assert.equal(small.length, big.length, `${id} changes shape count with size on ${shape}`);
+      big.forEach((s, i) => {
+        assert.ok(/^M/.test(s.d) && !/NaN|Infinity|undefined/.test(s.d), `${id} has a bad path on ${shape}`);
+        assert.equal(small[i].d.match(/[A-Z]/g)?.length, s.d.match(/[A-Z]/g)?.length, `${id} differs at a smaller size on ${shape}`);
+      });
+      const clip = frameClip(id, W, H, PAD, shape)!;
+      const ns = clip.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      ns.forEach((n, i) => {
+        const [from, size] = i % 2 ? [box.y, box.h] : [box.x, box.w];
+        assert.ok(n >= from - 0.1 && n <= from + size + 0.1, `${id} may draw outside ${shape}`);
+      });
+    }
+  }
+});
+
+test('without a background shape borders go round the canvas as before', () => {
+  assert.equal(frameClip('brick', W, H, PAD, 'full'), null);
+  assert.deepEqual(frameShapes('brick', W, H, PAD, 'full'), frameShapes('brick', W, H, PAD));
 });

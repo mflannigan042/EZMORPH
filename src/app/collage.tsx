@@ -231,7 +231,7 @@ function CollagePreview({
     <View style={[styles.stage, ownsTouch]}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
-          {state.backdrop?.kind === 'transparent' || shapeOf(state.backdrop?.bgShape) !== 'full' ? <Checkerboard width={pw} height={ph} /> : null}
+          {state.backdrop?.kind === 'transparent' ? <Checkerboard width={pw} height={ph} /> : null}
           <CollageScene images={images} width={pw} height={ph} state={state} />
           {selectedPath ? (
             <>
@@ -716,6 +716,8 @@ export default function Collage() {
             (d) => ({
               ...(color ? { background: color } : null),
               ...(Object.keys(patch).length ? { backdrop: { ...d.backdrop, ...patch } } : null),
+              // A JPG can't be see-through, and nothing should show outside a shape.
+              ...(d.format === 'jpg' && patch.bgShape && patch.bgShape !== 'full' ? { format: 'png' as const } : null),
             }),
             key,
           )

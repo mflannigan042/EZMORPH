@@ -209,7 +209,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }]}>
+      <View style={[styles.frame, { width: pw, height: ph }, shapeOf(shown.bgShape, shown.background) !== 'full' && styles.clear]}>
         <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
@@ -1191,6 +1191,8 @@ const styles = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
+  /** Around a shaped background there is nothing, not even the frame. */
+  clear: { borderRadius: 0, backgroundColor: 'transparent' },
   slideLine: {
     position: 'absolute',
     top: 0,

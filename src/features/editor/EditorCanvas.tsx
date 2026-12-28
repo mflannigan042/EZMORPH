@@ -32,7 +32,7 @@ import {
 import { useMemo, type ReactNode } from 'react';
 
 import { Backdrop } from '@/features/background/Backdrop';
-import { shapeOf, shapeRoom } from '@/features/background/shape';
+import { shapeOf, shapeRoom, type BgShapeId } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
@@ -40,7 +40,7 @@ import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextB
 import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
 import { boxOf, type Crop } from '@/features/editor/cropBox';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
-import { frameShapes } from '@/features/editor/frames';
+import { frameClip, frameShapes } from '@/features/editor/frames';
 import { type Adjustments } from '@/features/editor/looks';
 import { effectSource, effectUniforms, type Effect } from '@/features/editor/effects';
 
@@ -278,16 +278,19 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
-      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shapeOf(state.bgShape, state.background)} />
     </Group>
   );
 }
 
-/** The chosen border style, drawn over the border band (see frames.ts). */
-function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number }) {
-  const shapes = frameShapes(props.style, props.width, props.height, props.pad);
+/** The chosen border style, drawn over the border band (see frames.ts). Along a background shape, nothing goes outside it. */
+function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number; shape: BgShapeId }) {
+  const shapes = frameShapes(props.style, props.width, props.height, props.pad, props.shape);
+  if (!shapes.length) return null;
+  const inside = frameClip(props.style, props.width, props.height, props.pad, props.shape);
+  const clip = inside ? Skia.Path.MakeFromSVGString(inside) : null;
   return (
-    <Group>
+    <Group clip={clip ?? undefined}>
       {shapes.map((s, i) => {
         const path = Skia.Path.MakeFromSVGString(s.d);
         if (!path) return null;
@@ -688,7 +691,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
-      {scene.state.background === 'transparent' || shapeOf(scene.state.bgShape) !== 'full' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
+      {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>

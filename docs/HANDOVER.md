@@ -1,5 +1,11 @@
 # Handover
 
+## Borders follow the background shape (28 December 2026)
+
+- Rectangle is gone from the background shapes (Full, Circle, Square, Triangle, Star, Heart stay). A project saved with it opens with a full background. Collage's own rectangle photo shape is separate and stays.
+- With a shape chosen, all 39 borders run along the shape's outline. `src/features/background/shapeTrack.ts` (pure, tested) turns the outline into a track; `frames.ts` and `themedFrames.ts` draw on it, and `ON_TRACK` holds the styles that needed their own version for corners. Full backgrounds are drawn as before.
+- Outside the shape there is nothing: no checkerboard, no glow, no frame in the preview, and see-through pixels in PNG and WebP. Choosing a shape while JPG is selected switches the format to PNG, because a JPG can't be see-through.
+
 ## 28 December 2026 (crop box moved by hand)
 
 - Resize & crop > Crop shows the whole photo with a crop box (`CropStage.tsx`): drag a corner or side to size it, the middle to move it. Freeform is a new crop shape; a fixed shape such as Square keeps its proportions while it is resized. Dragging the box in Original or Match size switches to Freeform. Sliders do the same for keyboard and screen reader users.

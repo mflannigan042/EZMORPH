@@ -3,9 +3,11 @@
  * every measurement a fraction of the border width `t`, and "random" placement that is the same every
  * time, so the preview and the export match. All the art is original to EZMorph.
  */
+import type { Track } from '../background/shapeTrack.ts';
 import type { FrameShape } from './frames.ts';
 
-type Geo = { W: number; H: number; t: number };
+/** `track` is set when the background is a shape: the border then runs along its outline, not around the canvas. */
+type Geo = { W: number; H: number; t: number; track?: Track | null };
 
 /** A spot along one side of the border. `turn` points an upright drawing from the edge toward the photo. */
 type Spot = { x: number; y: number; i: number; turn: number };
@@ -34,10 +36,12 @@ const circle = (cx: number, cy: number, r: number): string =>
 const box = (x: number, y: number, w: number, h: number) => `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
 
 /** The whole border band, with the photo's area cut out. */
-const band = ({ W, H, t }: Geo) => box(0, 0, W, H) + `M${f(t)} ${f(t)}V${f(H - t)}H${f(W - t)}V${f(t)}Z`;
+const band = ({ W, H, t, track }: Geo) => track?.band(t) ?? box(0, 0, W, H) + `M${f(t)} ${f(t)}V${f(H - t)}H${f(W - t)}V${f(t)}Z`;
 
 /** Evenly spaced spots along the middle of the border, `step` border widths apart, corners included. */
-function spots({ W, H, t }: Geo, step: number): Spot[] {
+function spots({ W, H, t, track }: Geo, step: number): Spot[] {
+  // An even number, so colors that take turns meet up where the outline closes.
+  if (track) return track.spots(t / 2, t * step, true).map((p, i) => ({ ...p, i }));
   const o = t / 2;
   const sides = [
     { from: [o, o], to: [W - o, o], turn: 180 },
@@ -68,9 +72,23 @@ function strips({ W, H, t }: Geo) {
   ];
 }
 
+/** The point inside corner `c` where lines `depth` in from both its sides meet. */
+export const cornerIn = (track: Track, c: number, depth: number) => track.at(c + track.room(c, depth), depth);
+
 /** Boxes `w` long, `gap` apart, along every side, cut off at the side's ends. All sizes in pixels. */
 function tiles(g: Geo, v: number, h: number, w: number, gap: number, shift = 0, keep: (k: number, side: number) => boolean = () => true): string {
   let d = '';
+  if (g.track) {
+    const { length, piece } = g.track;
+    // Stretched a little so a whole, even number fits round the outline.
+    const count = Math.max(2, 2 * Math.round(length / (w + gap) / 2));
+    const k1 = length / count / (w + gap);
+    for (let k = 0; k < count; k++) {
+      const u = k * (w + gap) * k1 - shift;
+      if (keep(k, 0)) d += piece(u, u + w * k1, v, v + h);
+    }
+    return d;
+  }
   strips(g).forEach((side, s) => {
     for (let k = 0, u = -shift; u < side.length - 0.01; k++, u += w + gap) {
       const from = Math.max(0, u);
@@ -196,8 +214,10 @@ const wood = (g: Geo): FrameShape[] => {
   const grain = [0.18, 0.38, 0.55, 0.78]
     .map((v, k) => tiles(g, g.t * v, g.t * 0.025, g.t * (1.3 + k * 0.45), g.t * 0.35, g.t * rnd(k) * 2))
     .join('');
-  const { W, H, t } = g;
-  const mitres = `M0 0L${f(t)} ${f(t)}M${f(W)} 0L${f(W - t)} ${f(t)}M${f(W)} ${f(H)}L${f(W - t)} ${f(H - t)}M0 ${f(H)}L${f(t)} ${f(H - t)}`;
+  const { W, H, t, track } = g;
+  const mitres = track
+    ? track.corners.map((c) => `M${f(track.at(c, 0).x)} ${f(track.at(c, 0).y)}L${f(cornerIn(track, c, t).x)} ${f(cornerIn(track, c, t).y)}`).join('')
+    : `M0 0L${f(t)} ${f(t)}M${f(W)} 0L${f(W - t)} ${f(t)}M${f(W)} ${f(H)}L${f(W - t)} ${f(H - t)}M0 ${f(H)}L${f(t)} ${f(H - t)}`;
   return [
     paint('#9A6536', band(g)),
     paint('#6E4322', grain),
@@ -217,7 +237,7 @@ const checkers = (g: Geo): FrameShape[] => {
 const stripes = (g: Geo): FrameShape[] => [
   paint('#FFF6EC', band(g)),
   paint('#D94A45', tiles(g, 0, g.t, g.t * 0.35, g.t * 0.35)),
-  line('#1C2127', box(g.t * 0.92, g.t * 0.92, g.W - g.t * 1.84, g.H - g.t * 1.84), g.t * 0.06),
+  line('#1C2127', g.track?.line(g.t * 0.92) ?? box(g.t * 0.92, g.t * 0.92, g.W - g.t * 1.84, g.H - g.t * 1.84), g.t * 0.06),
 ];
 
 const polka = (g: Geo): FrameShape[] => {
