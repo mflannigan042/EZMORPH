@@ -1,5 +1,11 @@
 # Handover
 
+## Carousel slides at full size (28 December 2026)
+
+- Owner's request: with a carousel the preview squeezed every slide onto the screen. It now shows one slide as big as any single photo (`slideView.ts`, tested), with the rest a sideways scroll away, arrows and "Slide 2 of 5". It opens on the slide the middle of the photo is on; new text and stickers land on the slide in view. The canvas stays as wide as the pane and draws the part in sight (`view` on `EditorCanvas`), because a whole strip is wider than many graphics chips can draw.
+- Dragging scrolls the slides, except in Resize & crop, where it moves the photo as before (use the arrows there). Files are not affected.
+- A carousel is still one photo spread over the slides. Checked in Chrome at desktop and phone sizes; swiping has not been tried on an Android phone.
+
 ## Getting ready for Google Play (28 December 2026)
 
 - **Remove background** now has its button in the AI tab, as the paid plans promise. Checked in Chrome with a stand-in for Google's reply: see-through result, PNG export, and the message when a picture can't be cut out. Not run with the real AI yet. A failed cut-out counts as one AI edit, because the AI did its part, and the message says so.
