@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth';
+import { plainFields } from '@/lib/billing/serverEntitlement';
 
 /**
  * Account actions that run in Cloud Functions. Calls use the Firebase
@@ -54,6 +55,36 @@ export async function callFunction<T>(
     throw new AccountError('Something went wrong. Please try again or email support.', 'failed');
   }
   return body?.result as T;
+}
+
+const ENTITLEMENTS_URL = `${
+  process.env.EXPO_PUBLIC_FIREBASE_EMULATORS === '1' ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com'
+}/v1/projects/ezmorph-a56a4/databases/(default)/documents/entitlements`;
+const READ_TIMEOUT_MS = 8_000;
+
+/**
+ * This account's plan record from the server, or null when it has none. For the phone apps, which have no Firestore
+ * SDK: the REST API with the person's own sign-in, under the same security rules (their own record only).
+ */
+export async function readPlanRecord(uid: string): Promise<Record<string, unknown> | null> {
+  const token = await auth.getIdToken();
+  if (!token) throw new AccountError('Sign in again to continue.', 'unauthenticated');
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), READ_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${ENTITLEMENTS_URL}/${encodeURIComponent(uid)}`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: stop.signal,
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new AccountError('Couldn’t check your plan. Please try again.', 'failed');
+    return plainFields(await response.json());
+  } catch (err) {
+    if (err instanceof AccountError) throw err;
+    throw new AccountError('Can’t reach EZMorph right now. Check your connection and try again.', 'unavailable');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

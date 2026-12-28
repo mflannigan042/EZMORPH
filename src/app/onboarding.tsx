@@ -4,8 +4,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { PlanPicker } from '@/components/PlanPicker';
 import { Button, Screen, Wordmark } from '@/components/ui';
+import { TIERS, type PlanId } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { PREMIUM_FEATURES } from '@/features/editor/tools';
+import { clearWantedPlan, writeWantedPlan } from '@/lib/billing/wantedPlan';
 import { useSession } from '@/lib/session';
 
 const SAMPLE = require('@/assets/images/sample.jpg');
@@ -25,6 +29,8 @@ const SLIDES = [
     body: 'AI Expand paints new scenery around your photo, removes or swaps backgrounds and erases what you don’t want.',
   },
 ];
+/** The slides, then the plans. */
+const STEPS = SLIDES.length + 1;
 
 // The widest visual is about 320 px; smaller windows shrink it instead of overflowing.
 const VISUAL_BASE = 320;
@@ -125,15 +131,54 @@ export default function Onboarding() {
   const { completeOnboarding } = useSession();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const slide = SLIDES[index];
-  const last = index === SLIDES.length - 1;
+  const [plan, setPlan] = useState<PlanId>('pro');
+  const choosing = index === SLIDES.length;
+  const slide = SLIDES[Math.min(index, SLIDES.length - 1)];
   const scale = Math.min(1, (width - Spacing.xl * 2) / VISUAL_BASE);
 
-  const next = () => {
-    if (!last) return setIndex(index + 1);
+  /** Ends onboarding. Buying needs an account, so a paid choice waits until after sign-in. */
+  const finish = (choice: PlanId | null) => {
+    if (choice) writeWantedPlan(choice);
+    else clearWantedPlan();
     completeOnboarding();
     router.replace('/sign-in');
   };
+
+  const dots = (
+    <View style={styles.dots} accessible role="img" aria-label={`Step ${index + 1} of ${STEPS}`}>
+      {Array.from({ length: STEPS }, (_, i) => (
+        <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
+      ))}
+    </View>
+  );
+
+  if (choosing) {
+    return (
+      <Screen scroll style={styles.wrap}>
+        <Wordmark />
+        <View style={styles.choose}>
+          <Text style={styles.title} accessibilityRole="header">
+            Choose your plan
+          </Text>
+          <PlanPicker value={plan} onChange={setPlan} />
+          <View style={styles.paidOnly}>
+            <Icon name="star" size={18} color={Colors.premium} />
+            <Text style={styles.paidOnlyText}>
+              Paid plans only: {PREMIUM_FEATURES}. These tools are marked with a star and stay locked on Free.
+            </Text>
+          </View>
+          <Text style={styles.finePrint}>
+            Paid plans renew every month until you cancel. You sign in first, and nothing is charged until you confirm.
+          </Text>
+        </View>
+        {dots}
+        <View style={styles.choices}>
+          <Button label="Continue for free" variant="ghost" small onPress={() => finish(null)} />
+          <Button label={`Choose ${TIERS[plan].name}`} onPress={() => finish(plan)} style={styles.paid} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.wrap}>
@@ -148,12 +193,8 @@ export default function Onboarding() {
           <Text style={styles.body}>{slide.body}</Text>
         </View>
       </View>
-      <View style={styles.dots} accessible role="img" aria-label={`Step ${index + 1} of ${SLIDES.length}`}>
-        {SLIDES.map((s, i) => (
-          <View key={s.title} style={[styles.dot, i === index && styles.dotOn]} />
-        ))}
-      </View>
-      <Button label={last ? 'Get started' : 'Next'} onPress={next} />
+      {dots}
+      <Button label="Next" onPress={() => setIndex(index + 1)} />
       <Text style={styles.tagline}>Easy Editing. Extraordinary Results.</Text>
     </Screen>
   );
@@ -162,6 +203,20 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'space-between', gap: Spacing.xl },
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.lg },
+  choose: { flex: 1, justifyContent: 'center', gap: Spacing.lg },
+  paidOnly: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.panel,
+  },
+  paidOnlyText: { ...Type.small, color: Colors.cream, flex: 1, lineHeight: 19 },
+  finePrint: { ...Type.small, color: Colors.muted, textAlign: 'center', lineHeight: 18 },
+  choices: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  paid: { flexShrink: 1 },
   copy: { alignItems: 'center', gap: Spacing.lg },
   title: { ...Type.hero, color: Colors.cream, textAlign: 'center', marginTop: Spacing.lg },
   body: { ...Type.body, color: Colors.muted, textAlign: 'center', lineHeight: 24, maxWidth: 360 },

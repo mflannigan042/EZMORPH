@@ -36,6 +36,11 @@ test('the numbers in the perks match the limits', () => {
   }
 });
 
+test('no paid plan says it has everything in Free, and each names what it adds', () => {
+  for (const id of PLAN_IDS) assert.ok(!TIERS[id].perks.includes('Everything in Free'), id);
+  assert.match(TIERS.pro.perks[0], /AI Expand/);
+});
+
 test('prices drop the cents only when they are whole dollars', () => {
   assert.equal(formatPrice(3999), '$39.99');
   assert.equal(formatPrice(5900), '$59');

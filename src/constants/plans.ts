@@ -49,7 +49,6 @@ export const TIERS: Record<TierId, Tier> = {
     concurrentEdits: 2,
     tagline: 'AI features, two at a time',
     perks: [
-      'Everything in Free',
       'AI Expand, background removal, background swap, object removal and Enlarge',
       '60 AI edits a month',
       'Run 2 AI edits at the same time',

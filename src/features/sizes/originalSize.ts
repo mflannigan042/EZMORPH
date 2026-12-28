@@ -1,3 +1,4 @@
+import type { Crop } from '../editor/cropBox.ts';
 import { croppedSize } from '../editor/fit.ts';
 
 /**
@@ -8,10 +9,10 @@ export function originalOutputSize(
   iw: number,
   ih: number,
   rotation: number,
-  cropRatio: number | null,
+  crop: Crop,
   maxPixels = 17_000_000,
 ): { width: number; height: number; scaled: boolean } {
-  const c = croppedSize(iw, ih, rotation, cropRatio);
+  const c = croppedSize(iw, ih, rotation, crop);
   let width = Math.max(1, Math.round(c.w));
   let height = Math.max(1, Math.round(c.h));
   if (width * height <= maxPixels) return { width, height, scaled: false };

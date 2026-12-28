@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '@/components/AppError';
 import { ConsentPrompt } from '@/components/ConsentPrompt';
+import { PremiumPromptProvider } from '@/components/PremiumPrompt';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
@@ -112,7 +113,9 @@ export default function RootLayout() {
             <SessionProvider>
               <StatusBar style="light" />
               <OfflineBanner />
-              <AppStack />
+              <PremiumPromptProvider>
+                <AppStack />
+              </PremiumPromptProvider>
               <ConsentPrompt />
             </SessionProvider>
           </ThemeProvider>

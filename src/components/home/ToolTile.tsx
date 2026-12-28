@@ -1,8 +1,9 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { GlowOverlay } from '@/components/GlowOverlay';
 import { HoverPressable } from '@/components/HoverPressable';
+import { PremiumMark, premiumLabel } from '@/components/PremiumMark';
 import '@/components/focusRing';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 
@@ -13,17 +14,22 @@ export function ToolTile({
   hint,
   onPress,
   disabled,
+  premium = false,
+  locked = false,
 }: {
   icon: IconName;
   label: string;
   hint?: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Needs a paid plan: shows a star. `locked` adds a padlock; its press should explain, not open the tool. */
+  premium?: boolean;
+  locked?: boolean;
 }) {
   return (
     <HoverPressable
       accessibilityRole="button"
-      accessibilityLabel={hint ? `${label}. ${hint}` : label}
+      accessibilityLabel={premiumLabel(hint ? `${label}. ${hint}` : label, premium, locked)}
       disabled={disabled}
       hoverGlowRadius={Radius.tile}
       onPress={onPress}
@@ -31,8 +37,11 @@ export function ToolTile({
       {({ pressed }) => (
         <>
           {pressed ? <GlowOverlay radius={Radius.tile} /> : null}
-          <Icon name={icon} size={hint ? 26 : 24} color={Colors.cream} />
-          <Text style={[styles.label, !hint && styles.labelCentered]}>{label}</Text>
+          <View style={locked && styles.locked}>
+            <Icon name={icon} size={hint ? 26 : 24} color={Colors.cream} />
+          </View>
+          {premium ? <PremiumMark locked={locked} size={hint ? 18 : 14} corners={!hint} style={hint ? styles.markWide : undefined} /> : null}
+          <Text style={[styles.label, !hint && styles.labelCentered, locked && styles.labelLocked]}>{label}</Text>
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
         </>
       )}
@@ -57,6 +66,9 @@ const styles = StyleSheet.create({
   },
   tileWide: { alignItems: 'flex-start', justifyContent: 'flex-start', padding: Spacing.lg, gap: Spacing.sm, minHeight: 124 },
   label: { ...Type.small, fontSize: 14, color: Colors.cream },
+  locked: { opacity: 0.5 },
+  labelLocked: { color: Colors.muted },
+  markWide: { position: 'absolute', top: Spacing.lg, right: Spacing.lg },
   // A long name wraps to a second line in a narrow tile instead of being cut.
   labelCentered: { textAlign: 'center' },
   hint: { ...Type.small, fontWeight: '400', color: Colors.muted },

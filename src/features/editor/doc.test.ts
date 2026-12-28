@@ -127,3 +127,12 @@ test('Edit state carries clarity, grain and the output ratio for Match size', ()
   assert.equal(s.grain, 20);
   assert.equal(editStateFromDoc(doc, []).crop, null);
 });
+
+test('a crop drawn by hand is used for any shape, and Original always means the whole photo', () => {
+  const cropBox = { x: 0.1, y: 0.2, w: 0.5, h: 0.4 };
+  assert.deepEqual(editStateFromDoc({ ...START_DOC, crop: 'free', cropBox }, []).crop, cropBox);
+  assert.deepEqual(editStateFromDoc({ ...START_DOC, crop: '1:1', cropBox }, []).crop, cropBox);
+  assert.equal(editStateFromDoc({ ...START_DOC, crop: 'original', cropBox }, []).crop, null);
+  assert.equal(restoreDoc({ crop: '1:1' }).cropBox, null, 'a project saved before the crop box');
+  assert.deepEqual(restoreDoc({ crop: 'free', cropBox }).cropBox, cropBox);
+});

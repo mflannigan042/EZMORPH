@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-n
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { readCurrentPhoto } from '@/features/current/currentPhoto';
+import { isLocked, isPremiumTool } from '@/features/editor/tools';
 import { videoToolAvailable } from '@/features/video/resizeVideo';
 import { useSession } from '@/lib/session';
 
@@ -11,6 +12,8 @@ import { currentProps } from '../a11y';
 import { Icon, type IconName } from '../Icon';
 import { GlowOverlay } from '../GlowOverlay';
 import { HoverPressable } from '../HoverPressable';
+import { usePremiumPrompt } from '../PremiumPrompt';
+import { PremiumMark, premiumLabel } from '../PremiumMark';
 import { Wordmark } from '../ui';
 import '../focusRing';
 import { railWidthFor } from './layoutMode';
@@ -39,20 +42,25 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
   const pathname = usePathname();
   const current = useGlobalSearchParams<{ project?: string }>().project;
   const { width } = useWindowDimensions();
-  const owner = useSession().user?.id ?? null;
+  const { user, isPaid } = useSession();
+  const askForPlan = usePremiumPrompt();
+  const owner = user?.id ?? null;
   const railWidth = railWidthFor(width);
   const wide = railWidth === 232;
 
   const item = ({ id, label, icon }: Item) => {
     const on = id === active;
+    const premium = isPremiumTool(id);
+    const locked = isLocked(id, isPaid);
     return (
       <HoverPressable
         key={id}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={premiumLabel(label, premium, locked)}
         hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
+          if (locked) return askForPlan(id);
           // Away from the editor, a tool opens on the current photo instead of asking for a new one.
           const photo = project ?? readCurrentPhoto(owner);
           const action = railAction(pathname, current, id, photo);
@@ -66,8 +74,11 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
         {({ pressed }) => (
           <>
             {pressed && !on ? <GlowOverlay radius={Radius.md} /> : null}
-            <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
-            {wide ? <Text style={[styles.label, { color: on ? Colors.cream : Colors.muted }]}>{label}</Text> : null}
+            <View style={locked && styles.locked}>
+              <Icon name={icon} size={22} color={on ? Colors.cream : Colors.muted} />
+            </View>
+            {wide ? <Text style={[styles.label, { color: on ? Colors.cream : locked ? Colors.control : Colors.muted }]}>{label}</Text> : null}
+            {premium ? <PremiumMark locked={locked} size={wide ? 16 : 12} corners={!wide} style={wide && styles.mark} /> : null}
           </>
         )}
       </HoverPressable>
@@ -114,5 +125,7 @@ const styles = StyleSheet.create({
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
   itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
   label: { ...Type.small, fontSize: 14 },
+  locked: { opacity: 0.5 },
+  mark: { marginLeft: 'auto' },
   bottom: { padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },
 });

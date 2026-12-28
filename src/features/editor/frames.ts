@@ -1,10 +1,12 @@
 /**
  * Twenty border styles drawn in the border band (the strip between the edge of the
- * picture and the photo). Plain data, no Skia: each style is a list of SVG paths,
+ * picture and the photo). With a background shape the band runs along the shape's outline instead (`track`). Plain data, no Skia: each style is a list of SVG paths,
  * and every measurement is a fraction of the border width `t`, so the preview and
  * the full-size export look the same. The art is original to EZMorph.
  */
-import { THEMED_FRAMES } from './themedFrames.ts';
+import type { BgShapeId } from '../background/shape.ts';
+import { trackFor, type Track } from '../background/shapeTrack.ts';
+import { THEMED_FRAMES, cornerIn } from './themedFrames.ts';
 
 export type FrameShape = {
   /** SVG path data. */
@@ -19,7 +21,7 @@ export type FrameShape = {
   color?: string;
 };
 
-type Geo = { W: number; H: number; t: number };
+type Geo = { W: number; H: number; t: number; track?: Track | null };
 type Edge = { x0: number; y0: number; x1: number; y1: number };
 
 const f = (n: number) => n.toFixed(2);
@@ -65,15 +67,18 @@ function pointsAlong(edges: Edge[], step: number): { x: number; y: number }[] {
   });
 }
 
+/** Even points along the line `o` in from the edge, about `step` apart. */
+const dotsAt = (g: Geo, o: number, step: number) => g.track?.spots(o, step) ?? pointsAlong(ring(g, o), step);
+
 /** A solid border band (the whole strip) as one path, with room to cut holes using reversed shapes. */
-const band = ({ W, H, t }: Geo) => rectD(0, 0, W, H) + rectD(t, t, W - 2 * t, H - 2 * t, 0, true);
+const band = ({ W, H, t, track }: Geo) => track?.band(t) ?? rectD(0, 0, W, H) + rectD(t, t, W - 2 * t, H - 2 * t, 0, true);
 
 const stroke = (d: string, width: number, extra: Partial<FrameShape> = {}): FrameShape => ({ d, mode: 'stroke', width, ...extra });
 const fill = (d: string, extra: Partial<FrameShape> = {}): FrameShape => ({ d, mode: 'fill', ...extra });
 
-/** A rectangle outline `o` in from the edge. */
+/** An outline `o` in from the edge. */
 const outline = (g: Geo, o: number, width: number, r = 0, extra: Partial<FrameShape> = {}) =>
-  stroke(rectD(o, o, g.W - 2 * o, g.H - 2 * o, r), width, extra);
+  stroke(g.track?.line(o) ?? rectD(o, o, g.W - 2 * o, g.H - 2 * o, r), width, extra);
 
 const rotated = (cx: number, cy: number, w: number, h: number, deg: number): [number, number][] => {
   const a = (deg * Math.PI) / 180;
@@ -82,6 +87,89 @@ const rotated = (cx: number, cy: number, w: number, h: number, deg: number): [nu
     ([x, y]) => [cx + x * c - y * s, cy + x * s + y * c] as [number, number],
   );
 };
+
+/** The styles made of straight sides or corners, drawn again for an outline of any shape. */
+const ON_TRACK: Record<string, (g: Geo & { track: Track }) => FrameShape[]> = {
+  brackets: ({ t, track }) => [stroke(track.corners.map((c) => cornerPiece(track, c, t * 1.9 + track.room(c, t * 0.35), t * 0.35)).join(''), t * 0.1)],
+  ticks: (g) => [
+    outline(g, g.t * 0.5, g.t * 0.04),
+    stroke(
+      g.track.corners
+        .flatMap((c) => [-1, 1].map((s) => spoke(g.track, c + s * Math.max(g.t * 1.5, g.track.room(c, g.t * 0.8) + g.t * 0.5), g.t * 0.2, g.t * 0.8)))
+        .join(''),
+      g.t * 0.08,
+    ),
+  ],
+  film: (g) => {
+    const [w, h] = [g.t * 0.3, g.t * 0.22];
+    return [
+      outline(g, g.t * 0.08, g.t * 0.04),
+      fill(g.track.spots(g.t * 0.5, g.t * 0.6).map((p) => polyD(rotated(p.x, p.y, w, h, p.turn))).join('')),
+      outline(g, g.t * 0.92, g.t * 0.04),
+    ];
+  },
+  ticket: (g) => [fill(band(g) + g.track.spots(0, g.track.length / 12).map((p) => circleD(p.x, p.y, g.t * 0.42, true)).join(''))],
+  scallop: ({ t, track }) => {
+    const pts = track.spots(t * 0.55, t * 0.8);
+    const arcs = pts.map((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      const r = Math.hypot(q.x - p.x, q.y - p.y) / 2;
+      return `A${f(r)} ${f(r)} 0 0 1 ${f(q.x)} ${f(q.y)}`;
+    });
+    return [stroke(pts.length ? `M${f(pts[0].x)} ${f(pts[0].y)}${arcs.join('')}Z` : '', t * 0.07)];
+  },
+  zigzag: ({ t, track }) => {
+    const pts = track.spots(t * 0.5, t * 0.225, true).map((p, i): [number, number] => {
+      const [a, o] = [(p.turn * Math.PI) / 180, i % 2 ? t * 0.22 : -t * 0.22];
+      return [p.x + Math.sin(a) * o, p.y - Math.cos(a) * o];
+    });
+    return [stroke(pts.length ? polyD(pts) : '', t * 0.06)];
+  },
+  notched: ({ t, track }) => {
+    // The line steps in around each corner.
+    const reach = Math.max(t * 1.5, track.room(track.corners[0], t * 0.85) + t * 0.6);
+    const near = (u: number) => track.corners.some((c) => Math.min(Math.abs(u - c), track.length - Math.abs(u - c)) < reach);
+    return [stroke(track.run(0, track.length, (u) => (near(u) ? t * 0.85 : t * 0.4)), t * 0.07)];
+  },
+  tape: ({ t, track }) => [
+    fill(
+      track.corners
+        .map((c) => {
+          const [a, b] = [track.at(c - t * 0.8, 0), track.at(c + t * 0.8, 0)];
+          const m = cornerIn(track, c, t * 0.45);
+          return polyD(rotated(m.x, m.y, t * 2.6, t * 0.75, (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI));
+        })
+        .join(''),
+      { alpha: 0.9 },
+    ),
+  ],
+  sunburst: ({ t, track }) => [
+    stroke(
+      track.corners
+        .map((c) => {
+          const o = track.at(c, 0);
+          const [a, b] = [track.at(c - t, 0), track.at(c + t, 0)];
+          const [from, wide] = [Math.atan2(b.y - o.y, b.x - o.x), Math.atan2(a.y - o.y, a.x - o.x)];
+          const spread = (((wide - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          return Array.from({ length: 7 }, (_, i) => {
+            const angle = from + (spread * (i + 0.5)) / 7;
+            return polyD([[o.x, o.y], [o.x + Math.cos(angle) * t * 2, o.y + Math.sin(angle) * t * 2]], false);
+          }).join('');
+        })
+        .join(''),
+      t * 0.05,
+    ),
+  ],
+};
+
+/** The line `depth` in, `reach` to each side of corner `c`. */
+const cornerPiece = (track: Track, c: number, reach: number, depth: number) => track.run(c - reach, c + reach, () => depth);
+
+/** A short line across the band. */
+function spoke(track: Track, u: number, from: number, to: number): string {
+  const [a, b] = [track.at(u, from), track.at(u, to)];
+  return polyD([[a.x, a.y], [b.x, b.y]], false);
+}
 
 type Style = { id: string; name: string; shapes: (g: Geo) => FrameShape[] };
 
@@ -105,7 +193,7 @@ export const FRAME_STYLES: Style[] = [
   {
     id: 'dotted',
     name: 'Dotted',
-    shapes: (g) => [fill(pointsAlong(ring(g, g.t * 0.5), g.t * 0.2).map((p) => circleD(p.x, p.y, g.t * 0.05)).join(''))],
+    shapes: (g) => [fill(dotsAt(g, g.t * 0.5, g.t * 0.2).map((p) => circleD(p.x, p.y, g.t * 0.05)).join(''))],
   },
   {
     id: 'brackets',
@@ -163,7 +251,7 @@ export const FRAME_STYLES: Style[] = [
     id: 'stamp',
     name: 'Stamp edge',
     shapes: (g) => {
-      const holes = pointsAlong(ring(g, 0), g.t * 0.5).map((p) => circleD(p.x, p.y, g.t * 0.2, true));
+      const holes = dotsAt(g, 0, g.t * 0.5).map((p) => circleD(p.x, p.y, g.t * 0.2, true));
       return [fill(band(g) + holes.join(''))];
     },
   },
@@ -218,14 +306,14 @@ export const FRAME_STYLES: Style[] = [
   {
     id: 'beads',
     name: 'Bead chain',
-    shapes: (g) => [fill(pointsAlong(ring(g, g.t * 0.5), g.t * 0.45).map((p) => circleD(p.x, p.y, g.t * 0.17)).join(''))],
+    shapes: (g) => [fill(dotsAt(g, g.t * 0.5, g.t * 0.45).map((p) => circleD(p.x, p.y, g.t * 0.17)).join(''))],
   },
   {
     id: 'diamonds',
     name: 'Diamonds',
     shapes: (g) => {
       const r = g.t * 0.2;
-      const d = pointsAlong(ring(g, g.t * 0.5), g.t * 0.7)
+      const d = dotsAt(g, g.t * 0.5, g.t * 0.7)
         .map((p) => polyD([[p.x, p.y - r], [p.x + r, p.y], [p.x, p.y + r], [p.x - r, p.y]]))
         .join('');
       return [fill(d), outline(g, g.t * 0.5, g.t * 0.025, 0, { alpha: 0.7 })];
@@ -289,8 +377,31 @@ export const FRAME_STYLES: Style[] = [
   },
 ];
 
-/** The shapes for a style on a `width` × `height` picture with a border `pad` pixels wide. Nothing for 'none', an unknown id or no border. */
-export function frameShapes(id: string, width: number, height: number, pad: number): FrameShape[] {
+/**
+ * The shapes for a style on a `width` × `height` picture with a border `pad` pixels wide, along the outline of the
+ * background `shape` (the canvas edge when it is full). Nothing for 'none', an unknown id or no border.
+ */
+export function frameShapes(id: string, width: number, height: number, pad: number, shape: BgShapeId = 'full'): FrameShape[] {
   const style = FRAME_STYLES.find((s) => s.id === id) ?? THEMED_FRAMES.find((s) => s.id === id);
-  return style && pad > 0 ? style.shapes({ W: width, H: height, t: pad }) : [];
+  if (!style || pad <= 0) return [];
+  const track = trackFor(shape, width, height);
+  if (!track) return style.shapes({ W: width, H: height, t: pad });
+  const key = `${id} ${width} ${height} ${pad} ${shape}`;
+  let made = recent.get(key);
+  if (!made) {
+    const g = { W: width, H: height, t: pad, track };
+    made = (ON_TRACK[id]?.(g) ?? style.shapes(g)).filter((s) => s.d !== '');
+    if (recent.size > 12) recent.clear();
+    recent.set(key, made);
+  }
+  return made;
 }
+
+/** The last borders worked out along a shape: the picture is drawn many times while something else is changed. */
+const recent = new Map<string, FrameShape[]>();
+
+/** What a border along a shape may cover: themed pictures keep to the band, so none lands on the photo. */
+export const frameClip = (id: string, width: number, height: number, pad: number, shape: BgShapeId): string | null => {
+  const track = trackFor(shape, width, height);
+  return track && (THEMED_FRAMES.some((s) => s.id === id) ? track.band(pad) : track.line(0));
+};

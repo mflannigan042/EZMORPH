@@ -9,6 +9,7 @@ import { pressedProps } from '@/components/a11y';
 import { Icon } from '@/components/Icon';
 import { HoverPressable } from '@/components/HoverPressable';
 import { IconButton } from '@/components/IconButton';
+import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { Workspace } from '@/components/layout/Workspace';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
@@ -66,7 +67,7 @@ const BACKGROUNDS = ['#FFFFFF', Colors.ink, Colors.panel, Colors.cream, Colors.e
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 3;
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-const PREVIEW_PAD = 16;
+const PREVIEW_PAD = { phone: 6, desktop: 16 };
 
 type Slot = CellView & { id: string; uri: string; name: string; image: SkImage | null };
 
@@ -173,7 +174,8 @@ function CollagePreview({
   onFill: (id: string) => void;
   onLayer: (id: string, step: 1 | -1) => void;
 }) {
-  const scale = Math.min((box.w - 2 * PREVIEW_PAD) / shape.width, (box.h - 2 * PREVIEW_PAD) / shape.height);
+  const pad = PREVIEW_PAD[useLayoutMode()];
+  const scale = Math.min((box.w - 2 * pad) / shape.width, (box.h - 2 * pad) / shape.height);
   const pw = Math.floor(shape.width * scale);
   const ph = Math.floor(shape.height * scale);
   const frameRef = useRef<ComponentRef<typeof View>>(null);
@@ -229,7 +231,7 @@ function CollagePreview({
     <View style={[styles.stage, ownsTouch]}>
       <View ref={frameRef} style={{ width: pw, height: ph }}>
         <Canvas style={{ width: pw, height: ph }}>
-          {state.backdrop?.kind === 'transparent' || shapeOf(state.backdrop?.bgShape) !== 'full' ? <Checkerboard width={pw} height={ph} /> : null}
+          {state.backdrop?.kind === 'transparent' ? <Checkerboard width={pw} height={ph} /> : null}
           <CollageScene images={images} width={pw} height={ph} state={state} />
           {selectedPath ? (
             <>
@@ -289,11 +291,6 @@ function CollagePreview({
           onResponderRelease={endDrag}
           onResponderTerminate={endDrag}
         />
-        {sel && slots[selected].image ? (
-          <ZoomBadge zoom={slots[selected].zoom} left={sel.x + Spacing.xs} top={sel.y + Spacing.xs} />
-        ) : images.some(Boolean) ? (
-          <ZoomBadge zoom={1} hintOnly />
-        ) : null}
         {sel && slots[selected].image && !lifted ? (
           <View
             style={[
@@ -719,6 +716,8 @@ export default function Collage() {
             (d) => ({
               ...(color ? { background: color } : null),
               ...(Object.keys(patch).length ? { backdrop: { ...d.backdrop, ...patch } } : null),
+              // A JPG can't be see-through, and nothing should show outside a shape.
+              ...(d.format === 'jpg' && patch.bgShape && patch.bgShape !== 'full' ? { format: 'png' as const } : null),
             }),
             key,
           )
@@ -816,7 +815,12 @@ export default function Collage() {
         }
         specBar={
           hasCollage ? (
-            <SpecBar width={shape.width} height={shape.height} format={format} quality={EXPORT_FORMATS[format].lossy ? quality : null} bytes={null} />
+            <View style={styles.specRow}>
+              {zoomSlot ? <ZoomBadge zoom={zoomSlot.zoom} /> : null}
+              <View style={{ flex: 1 }}>
+                <SpecBar width={shape.width} height={shape.height} format={format} quality={EXPORT_FORMATS[format].lossy ? quality : null} bytes={null} />
+              </View>
+            </View>
           ) : null
         }
         panel={panel}
@@ -845,6 +849,7 @@ function discard(made: { photo: PickedPhoto; image: SkImage | null }[]) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: Colors.ink },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  specRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg },
   layerButtons: {
     position: 'absolute',
     width: LAYER_BUTTONS_W,

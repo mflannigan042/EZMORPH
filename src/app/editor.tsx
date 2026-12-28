@@ -28,9 +28,10 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
 import { shapeOf, shapeRoom } from '@/features/background/shape';
-import { CropGrid } from '@/features/editor/CropGrid';
+import { turnBox } from '@/features/editor/cropBox';
+import { CropStage } from '@/features/editor/CropStage';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
-import { START_DOC, cropRatio, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
+import { START_DOC, cropOf, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import {
   EditorProvider,
   isResizeSub,
@@ -43,14 +44,14 @@ import {
 import { FONT_SOURCES } from '@/features/editor/fonts';
 import { clamp01, hitTest, moveLayer, type Layer, type TextLayer } from '@/features/editor/layers';
 import { buildMatrix, type Adjustments } from '@/features/editor/looks';
-import { waterFor } from '@/features/editor/underwater';
+import { effectFor } from '@/features/editor/effects';
 import { canCopyImage, copyImage, saveAndShare, saveAndShareMany } from '@/features/editor/saveImage';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
 import { ExportCanceled, ExportError, describeExportError } from '@/features/editor/exportErrors';
 import { MAX_CUSTOM_KB, MIN_CUSTOM_KB, describeEstimate, describeExport, formatBytes } from '@/features/sizes/targetSize';
 import { fitLayout, croppedSize, panFromDrag, pinchZoom } from '@/features/editor/fit';
 import { useHistory } from '@/features/editor/useHistory';
-import { isToolId, type ToolId } from '@/features/editor/tools';
+import { isLocked, isToolId, type ToolId } from '@/features/editor/tools';
 import { fileBytes } from '@/features/editor/fileSize';
 import { useSizeEstimate } from '@/features/editor/useSizeEstimate';
 import { FilterDrawer } from '@/features/editor/panels/FilterDrawer';
@@ -96,8 +97,8 @@ const AI_SEND_PX = 2048;
 const SAVE_DELAY_MS = 600;
 /** Longest side of a project's preview thumbnail, in pixels. */
 const THUMB_PX = 360;
-/** Space kept clear around the preview inside the canvas area. */
-const STAGE_MARGIN = 16;
+/** Space kept clear around the preview inside the canvas area. A phone has none to spare: the photo is what matters. */
+const STAGE_MARGIN = { phone: 4, desktop: 16 };
 
 /** The current time, read only inside event handlers (not while rendering). */
 const nowMs = () => Date.now();
@@ -128,16 +129,17 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
+  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
-  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), water: waterFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
+  const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), effect: effectFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
   const fullW = preset.width * slides;
 
   // Fit the chosen output shape (all slides of a carousel) inside the space available for the preview.
   const ratio = fullW / preset.height;
-  const aw = Math.max(0, Math.floor(box.w - 2 * STAGE_MARGIN));
-  const ah = Math.max(0, Math.floor(box.h - 2 * STAGE_MARGIN));
+  const margin = STAGE_MARGIN[useLayoutMode()];
+  const aw = Math.max(0, Math.floor(box.w - 2 * margin));
+  const ah = Math.max(0, Math.floor(box.h - 2 * margin));
   const pw = aw && ah ? Math.min(aw, ah * ratio) : 0;
   const ph = pw / ratio;
 
@@ -207,13 +209,11 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }]}>
+      <View style={[styles.frame, { width: pw, height: ph }, shapeOf(shown.bgShape, shown.background) !== 'full' && styles.clear]}>
         <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
-        {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
-        {image && zoomable ? <ZoomBadge zoom={doc.zoom} /> : null}
         {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo. */}
         <View
           ref={overlayRef}
@@ -369,9 +369,11 @@ export default function Editor() {
 
   // Which tool is open, and Size or Crop inside Resize. They follow the address (the rail changes it) and
   // the dock changes both, so a reload or a shared link opens the same tool.
-  const paramTool = isToolId(params.tool) ? params.tool : null;
+  // On Free a paid tool never opens, even from a typed address.
+  const paramTool = isToolId(params.tool) && !isLocked(params.tool, isPaid) ? params.tool : null;
   const paramSub = isResizeSub(params.sub) ? params.sub : null;
-  const [tool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
+  const [openTool, setToolState] = useState<ToolId>(paramTool ?? 'resize');
+  const tool = isLocked(openTool, isPaid) ? 'resize' : openTool;
   const [sub, setSub] = useState<ResizeSub>(paramSub ?? 'size');
   const [seen, setSeen] = useState({ tool: paramTool, sub: paramSub });
   if (seen.tool !== paramTool || seen.sub !== paramSub) {
@@ -456,7 +458,7 @@ export default function Editor() {
   const matrix = useMemo(() => buildMatrix(doc.look, adj, doc.lookStrength), [doc.look, adj, doc.lookStrength]);
   // The photo's own output size, for the Original size choice. Not known until the photo is decoded.
   // Match size has no shape to follow here, so it crops nothing.
-  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, cropRatio(doc.crop), MAX_OUTPUT_PIXELS) : null;
+  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, cropOf(doc), MAX_OUTPUT_PIXELS) : null;
   const preset: SizePreset = resolvePreset(doc, original);
   const slides = doc.slides;
   const fullW = preset.width * slides;
@@ -501,7 +503,9 @@ export default function Editor() {
   /** Turns the photo as it looks now. With one flip on, the stored rotation runs the other way. */
   const rotateBy = (delta: 90 | -90) => {
     const turn = doc.flipH !== doc.flipV ? -delta : delta;
-    edit({ rotation: ((((doc.rotation + turn) % 360) + 360) % 360) as Rotation }, `rotate-${Date.now()}`);
+    // A box drawn by hand stays on the same part of the photo. Turned, it no longer has the shape it was named after.
+    const box = doc.cropBox ? { cropBox: turnBox(doc.cropBox, delta), crop: doc.crop === '1:1' ? doc.crop : 'free' } : null;
+    edit({ rotation: ((((doc.rotation + turn) % 360) + 360) % 360) as Rotation, ...box }, `rotate-${Date.now()}`);
   };
 
   // Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl+Y to redo on the web (not while typing).
@@ -767,7 +771,7 @@ export default function Editor() {
 
   const openPlans = () => router.push('/paywall');
 
-  // The AI tools are paid. Free sees "See paid plans" instead, so there is no allowance to read.
+  // The AI tools are paid and locked on Free, so there is no allowance to read there.
   useEffect(() => {
     if ((tool !== 'ai' && tool !== 'upscale') || !isPaid) return;
     getAiUsage()
@@ -810,7 +814,7 @@ export default function Editor() {
       setAiResult(afterSource);
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
-        { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 },
+        { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropBox: null, cropX: 0, cropY: 0, panX: 0, panY: 0 },
         'ai-reset',
       );
       setUpscaleRun({ beforeSource: before.source, beforeW: before.w, beforeH: before.h, afterSource });
@@ -870,6 +874,7 @@ export default function Editor() {
           flipH: false,
           flipV: false,
           crop: 'original',
+          cropBox: null,
           cropX: 0,
           cropY: 0,
           panX: 0,
@@ -981,6 +986,7 @@ export default function Editor() {
   const specBar = (
     <View>
       <View style={styles.specRow}>
+        {image && tool === 'resize' && sub === 'size' ? <ZoomBadge zoom={doc.zoom} /> : null}
         <View style={styles.specText}>
           {/* A size is shown only when it was measured for these settings; a carousel's line is per slide, so it has none. */}
           <SpecBar
@@ -1107,7 +1113,11 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={box} onTouching={setTouchingPhoto} />
+          {tool === 'resize' && sub === 'crop' && image ? (
+            <CropStage box={box} onTouching={setTouchingPhoto} />
+          ) : (
+            <Stage box={box} onTouching={setTouchingPhoto} />
+          )}
         </View>
         {tool === 'filter' && <FilterDrawer />}
       </View>
@@ -1181,6 +1191,8 @@ const styles = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   waiting: { color: Colors.muted, fontSize: 15, fontWeight: '600' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
+  /** Around a shaped background there is nothing, not even the frame. */
+  clear: { borderRadius: 0, backgroundColor: 'transparent' },
   slideLine: {
     position: 'absolute',
     top: 0,

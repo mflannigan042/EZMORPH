@@ -32,16 +32,17 @@ import {
 import { useMemo, type ReactNode } from 'react';
 
 import { Backdrop } from '@/features/background/Backdrop';
-import { shapeOf, shapeRoom } from '@/features/background/shape';
+import { shapeOf, shapeRoom, type BgShapeId } from '@/features/background/shape';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
 import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
+import { boxOf, type Crop } from '@/features/editor/cropBox';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
-import { frameShapes } from '@/features/editor/frames';
+import { frameClip, frameShapes } from '@/features/editor/frames';
 import { type Adjustments } from '@/features/editor/looks';
-import { WATER_SKSL, waterUniforms, type Water } from '@/features/editor/underwater';
+import { effectSource, effectUniforms, type Effect } from '@/features/editor/effects';
 
 /** `transparent` draws nothing behind the photo. JPG can't hold it, so a JPG export flattens it to white first. */
 export type Background = BackgroundKind;
@@ -63,7 +64,7 @@ export type EditState = BackdropSettings & {
   frame: string; // border style id from frames.ts, or 'none'
   frameColor: string;
   matrix: number[]; // color matrix from the look + adjustments
-  water: Water | null; // the water of an Underwater filter, which then colors the photo instead of `matrix`
+  effect: Effect | null; // a filter drawn by a shader, which then colors the photo instead of `matrix`
   vignette: number; // 0..100
   sharpen: number; // 0..100
   clarity: number; // -100..100: local contrast in the mid-tones (negative softens)
@@ -72,8 +73,8 @@ export type EditState = BackdropSettings & {
   rotation: Rotation; // clockwise
   flipH: boolean;
   flipV: boolean;
-  crop: number | null; // width / height of the crop, or null for the whole photo
-  cropX: number; // -100..100: where the crop sits horizontally in the photo
+  crop: Crop; // the shape (width / height) or box to crop to, or null for the whole photo
+  cropX: number; // -100..100: where a crop with only a shape sits horizontally in the photo
   cropY: number; // -100..100: where the crop sits vertically
   slides: number; // 1 for a single photo; 2..10 splits the canvas into equal carousel slides
   adj: Adjustments;
@@ -97,8 +98,9 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   const oh = turned ? iw : ih;
 
   const { w: cw, h: ch } = croppedSize(iw, ih, st.rotation, st.crop);
-  const cx = ((ow - cw) / 2) * (1 + st.cropX / 100);
-  const cy = ((oh - ch) / 2) * (1 + st.cropY / 100);
+  const box = boxOf(ow, oh, st.crop, st.cropX, st.cropY);
+  const cx = box.x * ow;
+  const cy = box.y * oh;
 
   // Maps source pixels into the oriented frame: rotation first, then flips.
   const rotate: Transforms3d =
@@ -203,10 +205,10 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
           </RoundedRect>
         ) : null}
         <Group clip={rrect(rect(bx, by, bw, bh), r, r)}>
-          {state.water ? (
-            // The water bends the photo, so it draws the photo itself instead of going over it.
+          {state.effect ? (
+            // An effect can bend and blur the photo, so it draws the photo itself instead of going over it.
             <Rect x={bx} y={by} width={bw} height={bh}>
-              <Shader source={waterEffect()} uniforms={waterUniforms(state.water, { x: bx, y: by, w: bw, h: bh })}>
+              <Shader source={effectShader(state.effect)} uniforms={effectUniforms(state.effect, { x: bx, y: by, w: bw, h: bh })}>
                 {detailed ? (
                   <Shader source={detailEffect()} uniforms={detailUniforms} transform={place}>
                     <ImageShader {...whole} />
@@ -276,16 +278,19 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       <Layers layers={state.layers.filter((l) => l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
-      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} />
+      <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shapeOf(state.bgShape, state.background)} />
     </Group>
   );
 }
 
-/** The chosen border style, drawn over the border band (see frames.ts). */
-function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number }) {
-  const shapes = frameShapes(props.style, props.width, props.height, props.pad);
+/** The chosen border style, drawn over the border band (see frames.ts). Along a background shape, nothing goes outside it. */
+function FrameArt(props: { style: string; color: string; width: number; height: number; pad: number; shape: BgShapeId }) {
+  const shapes = frameShapes(props.style, props.width, props.height, props.pad, props.shape);
+  if (!shapes.length) return null;
+  const inside = frameClip(props.style, props.width, props.height, props.pad, props.shape);
+  const clip = inside ? Skia.Path.MakeFromSVGString(inside) : null;
   return (
-    <Group>
+    <Group clip={clip ?? undefined}>
       {shapes.map((s, i) => {
         const path = Skia.Path.MakeFromSVGString(s.d);
         if (!path) return null;
@@ -355,7 +360,7 @@ half4 main(float2 p) {
 
 let detail: SkRuntimeEffect | null = null;
 let grain: SkRuntimeEffect | null = null;
-let water: SkRuntimeEffect | null = null;
+const shaders = new Map<string, SkRuntimeEffect>();
 /** Built on first use: on web, CanvasKit is not loaded when this module is imported. */
 function detailEffect(): SkRuntimeEffect {
   detail ??= Skia.RuntimeEffect.Make(DETAIL_SKSL);
@@ -368,19 +373,24 @@ function grainEffect(): SkRuntimeEffect {
   return grain;
 }
 
-function waterEffect(): SkRuntimeEffect {
-  water ??= Skia.RuntimeEffect.Make(WATER_SKSL);
-  if (!water) throw new Error('Water shader failed to compile');
-  return water;
+function effectShader(effect: Effect): SkRuntimeEffect {
+  const source = effectSource(effect);
+  let made = shaders.get(source) ?? null;
+  if (!made) {
+    made = Skia.RuntimeEffect.Make(source);
+    if (!made) throw new Error('Filter shader failed to compile');
+    shaders.set(source, made);
+  }
+  return made;
 }
 
-/** One square photo with several waters, side by side: the Underwater thumbnails in one drawing. */
-export function WaterStrip({ image, waters, cell }: { image: SkImage; waters: Water[]; cell: number }) {
+/** One square photo with several filters, side by side: the thumbnails in one drawing. */
+export function EffectStrip({ image, effects, cell }: { image: SkImage; effects: Effect[]; cell: number }) {
   return (
     <Group>
-      {waters.map((w, i) => (
+      {effects.map((w, i) => (
         <Rect key={w.id} x={i * cell} y={0} width={cell} height={cell}>
-          <Shader source={waterEffect()} uniforms={waterUniforms(w, { x: i * cell, y: 0, w: cell, h: cell })}>
+          <Shader source={effectShader(w)} uniforms={effectUniforms(w, { x: i * cell, y: 0, w: cell, h: cell })}>
             <ImageShader image={image} x={i * cell} y={0} width={cell} height={cell} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />
           </Shader>
         </Rect>
@@ -681,7 +691,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
   const pad = 6;
   return (
     <Canvas style={{ width: scene.width, height: scene.height }}>
-      {scene.state.background === 'transparent' || shapeOf(scene.state.bgShape) !== 'full' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
+      {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} />
       {selected ? (
         <Group transform={rotateAbout(selected.cx, selected.cy, selected.rotation)}>

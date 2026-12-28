@@ -21,7 +21,7 @@ import { releaseUri } from '@/features/batch/releaseUri';
 import { runBatch, type BatchOutput, type BatchSettings } from '@/features/batch/runBatch';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
-import { LOOKS, looksIn } from '@/features/editor/looks';
+import { LOOKS } from '@/features/editor/looks';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { Card, SizeInput, styles as shared } from '@/features/editor/panels/shared';
 import { saveAndShare, saveZip } from '@/features/editor/saveImage';
@@ -50,9 +50,6 @@ const STATUS_COLOR: Record<BatchItem['status'], string> = {
 };
 
 const MEMORY_SKIP = 'Not run: memory limit reached';
-
-/** None, then the Classic looks. The full set of looks is in the editor. */
-const LOOK_CHOICES = [LOOKS[0], ...looksIn('Classic').filter((l) => l.id !== 'original')];
 
 const START_SETTINGS: BatchSettings = {
   presetId: 'original',
@@ -450,7 +447,7 @@ export default function Batch() {
 
             <Card title="Look (optional)">
               <ChipRow>
-                {LOOK_CHOICES.map((l) => (
+                {LOOKS.map((l) => (
                   <Chip
                     key={l.id}
                     label={l.id === 'original' ? 'None' : l.name}

@@ -34,7 +34,7 @@ Slogan: "Easy Editing. Extraordinary Results." US only, English.
 
 ### User flow
 
-Onboarding, sign-in, editor. The plans screen (`/paywall`) is optional.
+Onboarding (its last step offers the plans, with Continue for free), sign-in, editor. The plans screen (`/paywall`) is optional.
 
 ### Plans
 
@@ -208,7 +208,7 @@ Tone of our copy: plain, specific, no hype; written through the `human-writing` 
 **Journey A, first launch, web (EZMorph).**
 1. Open the app. First-run screens say what it does and what it costs.
 2. Sign in with Google, email or phone.
-3. The plans screen (from Settings or the AI tab) shows the three paid plans and the date of the first charge before payment (Stripe checkout on web, the store's sheet on Android). A person can stay on Free.
+3. The plans screen (from Settings or Home, or after a paid choice in onboarding) shows the three paid plans and the date of the first charge before payment (Stripe checkout on web, the store's sheet on Android). A person can stay on Free.
 4. In the editor, pick a photo (file picker, drag, paste, camera, share into the app). Nothing uploads.
 5. Choose a size from the 12 tabs or type exact pixels. Choose Fit (blurred or colour background) or Fill (crop with pan and zoom).
 6. Optional: border, looks, text, stickers, adjustments, carousel, AI tools.
@@ -216,7 +216,7 @@ Tone of our copy: plain, specific, no hype; written through the `human-writing` 
 
 **Journey B, phone app.** Same flow. Photo from the library or camera; share sheet at the end; saved projects on the Projects screen.
 
-**Journey C, limits and billing (Decision).** A Free user has no AI edits and sees an upgrade prompt in the AI tab; a paid user has the monthly allowance and the at-once limit of their plan (Plans, section 2). When the allowance runs out the app says what the limit is, when it resets (the 1st, UTC) and how to upgrade, with one close button. Settings shows the plan and AI edits used, and "Manage subscription" opens the Stripe portal on web. We never take a card ourselves.
+**Journey C, limits and billing (Decision).** A Free user has no AI edits; the AI and Upscale buttons are starred and locked, and Home links to the plans; a paid user has the monthly allowance and the at-once limit of their plan (Plans, section 2). When the allowance runs out the app says what the limit is, when it resets (the 1st, UTC) and how to upgrade, with one close button. Settings shows the plan and AI edits used, and "Manage subscription" opens the Stripe portal on web. We never take a card ourselves.
 
 **Journey D, sign-in methods (Decision).** Release 1: Google, email and phone. Release 2 adds Apple. There is no guest path.
 
@@ -259,7 +259,7 @@ These IDs are Part B's feature IDs. Part A has its own FR-1 to FR-12 (access, bi
 | FR-4 | Fit modes | **Fill** (crop, with pan, pinch/scroll zoom and a one-tap centre anchor), **Fit** (whole photo inside, background = blurred copy, colour, transparent for PNG/WebP), **Stretch** (off by default, labelled). Blur is a clean Gaussian, not a rippled one. Test: portrait photo into 1:1 at each mode shows no distortion except Stretch. | C | Reviews: no centred anchoring, ugly rippled blur. Original blur via `ctx.filter` with a downsample fallback (`93346`). |
 | FR-5 | Border and frame | Solid, gradient, thickness and corner radius, optional inner photo scale, with 20 hand-made styles. Test: 40 px border changes content area and export size stays exact. | C | Reviews: borders loved; white border removed on Android. |
 | FR-6 | Text | Add text with 8 open fonts, size, colour, alignment, outline and shadow, drag/rotate/pinch. Test: text stays inside the exported frame at the same relative position. | S | Original has text layers (`265246`). |
-| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 94 original filters in 13 families plus 12 one-tap styles (hand-written colour maths, no copied LUTs), and exposure, tint, clarity, fade and grain. Test: values round-trip and export matches preview within tolerance. | C | Play listing "130+ filters"; reviewers like filters. |
+| FR-7 | Adjust and filters | Brightness, contrast, saturation, warmth, sharpness, vignette; 21 original filters in 5 families (hand-written shaders, no copied LUTs), and exposure, tint, clarity, fade and grain. Test: values round-trip and export matches preview within tolerance. | C | Play listing "130+ filters"; reviewers like filters. |
 | FR-8 | Export | Format JPG, PNG, WebP. Quality slider. **Target file size** ("under N KB") using a quality search that lowers quality in steps until under the limit. If the limit still cannot be met, the picture is never shrunk: the app keeps the exact size and says how small it got (DECISIONS). Shows final size and dimensions before saving. EXIF orientation applied; location data stripped by default. Test: "under 100 KB" returns a file under 100 KB or says exactly why not. | C | Original loop: start at preset quality, minus 8 per step, floor 40 (`00cgvv…` 3008). We add a reported failure and no dimension step. |
 | FR-9 | Save and share | Web: download. App: save to gallery, share sheet. Copy to clipboard on web. File name from original + preset. Test: file lands in gallery with correct dimensions. | C | |
 | FR-10 | Undo/redo and reset | 60-step history in memory, "reset to original" with confirm. | S | |
@@ -472,7 +472,7 @@ Sample: 50 most recent US App Store reviews (27 five-star, 20 one-star, 3 other)
 |---|---|---|
 | 1 | Core features, even a plain resize, now locked behind a paywall that used to be free (about 7 App Store reviews and most Play reviews) | Since 19 December 2026 the core editing tools, Batch, Collage and web Video are on the Free plan and stay there; only the AI tools (which cost money per use) need a paid plan, and the plans screen says so before any purchase. Never move a Free tool behind a paid plan after launch; that is the complaint. |
 | 2 | "Free 3-day trial" charged $19.99 immediately, refund denied, charged after cancel (about 5) | No trial. The charge date and price are shown before payment; a one-tap "Manage subscription" link; card details stay with Stripe and the stores. |
-| 3 | Upgrade pop-ups on every action; close button hard to find (about 4) | No pop-ups while editing; the plans screen is opened by the person (Settings, or the AI tab's upgrade button). AI limit messages state the limit and the reset date, with one clear close. (The original's modal in `546038` can turn the whole card into a store link with no close button.) |
+| 3 | Upgrade pop-ups on every action; close button hard to find (about 4) | No pop-ups while editing; the plans screen is opened by the person (Settings, or See plans on Home). AI limit messages state the limit and the reset date, with one clear close. (The original's modal in `546038` can turn the whole card into a store link with no close button.) |
 | 4 | Crash on open or stuck on a purchase screen (about 4) | A billing or entitlement-check failure shows a plain error with Retry, never a blank or frozen screen. Crash-free sessions are a release gate. |
 | 5 | Web-to-app hand-off broken; web said free, app wanted payment | Web and app say the same thing: paid, with the same editor, the same presets, one account and one `pro` entitlement. Nothing is sent to the app except an optional link after export. |
 | 6 | No manual pixel input; no centred anchoring; ugly rippled blur background | FR-3 and FR-4. |

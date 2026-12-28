@@ -161,27 +161,68 @@ const CLASSIC_LOOKS: Omit<Look, 'category'>[] = [
   { id: 'retro', name: 'Retro', matrix: chain(lift(0.06), warmth(0.07), saturate(0.75), contrast(1.06)) },
 ];
 
+/** The families of the filters offered before 28 December 2026. They are only drawn in projects saved with one. */
+type OldCategory =
+  | 'Classic'
+  | 'Warm'
+  | 'Cool'
+  | 'Black & white'
+  | 'Duotone'
+  | 'Film'
+  | 'Cinematic'
+  | 'Bright & soft'
+  | 'Vivid'
+  | 'Vintage'
+  | 'Creative'
+  | 'Time of day'
+  | 'Everyday';
+
 /** The filter families, in the order the Filter tab shows them. */
-export const LOOK_CATEGORIES = [
-  'Classic',
-  'Warm',
-  'Cool',
-  'Black & white',
-  'Duotone',
-  'Film',
-  'Cinematic',
-  'Bright & soft',
-  'Vivid',
-  'Vintage',
-  'Creative',
-  'Time of day',
-  'Everyday',
-  'Underwater',
-] as const;
+export const LOOK_CATEGORIES = ['None', 'Color', 'Black & white', 'Film', 'Effects', 'Underwater'] as const;
 export type LookCategory = (typeof LOOK_CATEGORIES)[number];
 
-/** Every look after the classics, as [name, recipe] under its family. All original; no filter is copied from another app. */
-const FAMILIES: Record<Exclude<LookCategory, 'Classic'>, [string, Recipe][]> = {
+/**
+ * The filters a person can choose, as [name, stand-in recipe]. The real drawing is a shader, found by the same id
+ * (effects.ts, underwater.ts); the recipe is only its rough color, for a photo background and while thumbnails load.
+ * Keep the list short and every filter plainly different from the rest: draw them side by side before adding one.
+ */
+const OFFERED: Record<Exclude<LookCategory, 'None'>, [string, Recipe][]> = {
+  Color: [
+    ['Bright Pop', { e: 0.2, c: 1.25, s: 1.4, w: -0.03 }],
+    ['Golden Sun', { e: 0.15, w: 0.12, s: 1.1 }],
+    ['Clean Air', { e: 0.28, c: 0.88, s: 0.72, l: 0.06 }],
+    ['Big Screen', { c: 1.2, s: 1.1, g: [1.08, 1, 0.9], o: [-0.03, 0.01, 0.05] }],
+    ['Dark Moss', { e: -0.42, c: 1.08, s: 0.5, g: [0.98, 1.03, 0.86], l: 0.06 }],
+    ['Blue Chill', { e: -0.15, c: 1.1, s: 0.62, g: [0.72, 0.93, 1.2], o: [-0.02, 0, 0.05] }],
+  ],
+  'Black & white': [
+    ['Black & White', { s: 0, c: 1.1, e: 0.08 }],
+    ['Midnight Noir', { s: 0, c: 1.55, e: -0.3 }],
+  ],
+  Film: [
+    ['Old Photo', { e: 0.1, c: 0.84, s: 0.55, g: [1.08, 0.99, 0.8], l: 0.15 }],
+    ['Light Leak', { s: 1.08, g: [1.12, 0.98, 0.9], l: 0.06 }],
+  ],
+  Effects: [
+    ['Dream Glow', { e: 0.25, s: 1.05, c: 0.92, g: [1.05, 0.98, 1.03] }],
+    ['Drama', { c: 1.3, s: 1.05 }],
+    ['Party Flash', { c: 1.25, s: 1.15, e: -0.2 }],
+    ['Tape 88', { c: 0.95, s: 1.3, g: [1.04, 0.96, 1.06], l: 0.07 }],
+    ['Zoom Rush', { c: 1.1, s: 1.2 }],
+    ['Neon Night', { c: 1.2, d: ['#050f3d', '#f58cc8'] }],
+    ['Comic Dots', { c: 1.3, s: 1.8, e: 0.1 }],
+    ['Pencil Sketch', { s: 0, c: 1.2, e: 0.5 }],
+  ],
+  Underwater: [
+    ['Deep Dive', { k: 0.7, s: 0.9, c: 1.12, g: [0.74, 0.95, 0.98], o: [-0.03, 0.02, 0.05] }],
+    ['Reef Light', { k: 0.8, s: 0.9, c: 1.12, g: [0.7, 1, 0.95], o: [0.01, 0.03, 0.06] }],
+    ['Bubble Burst', { k: 1.4, s: 0.9, c: 1.02, e: 0.08, g: [0.62, 0.96, 1.04], o: [0.01, 0.06, 0.16] }],
+  ],
+};
+
+
+/** The old filters after the classics, as [name, recipe] under their family. */
+const FAMILIES: Record<Exclude<OldCategory, 'Classic'>, [string, Recipe][]> = {
   Warm: [
     ['Amber', { w: 0.1, s: 1.15, c: 1.05 }],
     ['Honey', { w: 0.07, s: 1.1, b: 0.03, l: 0.03 }],
@@ -382,12 +423,6 @@ const FAMILIES: Record<Exclude<LookCategory, 'Classic'>, [string, Recipe][]> = {
     ['Matte Product', { l: 0.05, c: 0.98, s: 0.9, e: 0.1 }],
     ['Street Gritty', { s: 0.7, c: 1.35, e: -0.05 }],
   ],
-  // Only a stand-in tint, for a photo background and while thumbnails load. The filter itself is the water in underwater.ts, by the same ids.
-  Underwater: [
-    ['Deep Dive', { k: 0.7, s: 0.9, c: 1.12, g: [0.74, 0.95, 0.98], o: [-0.03, 0.02, 0.05] }],
-    ['Reef Light', { k: 0.8, s: 0.9, c: 1.12, g: [0.7, 1, 0.95], o: [0.01, 0.03, 0.06] }],
-    ['Bubble Burst', { k: 1.4, s: 0.9, c: 1.02, e: 0.08, g: [0.62, 0.96, 1.04], o: [0.01, 0.06, 0.16] }],
-  ],
 };
 
 const slug = (text: string) =>
@@ -396,60 +431,27 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-/**
- * Filters taken out of the picker on 27 December 2026 because they looked almost the same as one that stayed.
- * Their recipes stay above and `buildMatrix` still draws them, so saved projects that use one open the same.
- */
-const RETIRED = new Set([
-  // Warm
-  'amber', 'terracotta', 'sunbaked', 'copper', 'marmalade', 'cider', 'biscuit', 'saffron', 'toasted', 'low-embers',
-  'warm-glow',
-  // Cool
-  'glacier', 'harbor', 'arctic', 'mist', 'deep-water', 'seafoam',
-  // Black & white
-  'silver', 'graphite', 'pearl', 'newsprint', 'coal', 'platinum', 'studio-mono', 'soft-mono', 'silent-reel',
-  // Duotone
-  'rose-ash', 'sepia-ink', 'brass', 'ocean-ink', 'forest-ink', 'steel-blue', 'clay', 'sandstone', 'pine',
-  'copper-duo', 'frost-duo', 'redwood',
-  // Film
-  'matinee', 'drive-in', 'cellar-door', 'candid', 'contact-sheet', 'slow-shutter', 'pocket-camera', 'disposable',
-  'expired', 'roll-400', 'cross-street', 'silver-halide',
-  // Cinematic
-  'overcast-drama', 'blockbuster', 'heist', 'last-light', 'iron-sky', 'trailer',
-  // Bright & soft
-  'cloud', 'daylight', 'linen', 'milk', 'blush', 'petal', 'cotton', 'bright-studio', 'whisper',
-  // Vivid
-  'pop', 'punch', 'tropic', 'electric', 'fresh', 'summer', 'full-colour', 'jewel', 'bloom',
-  // Vintage
-  'family-album', 'yearbook', 'snapshot-78', 'nineties', 'amber-print', 'old-paper', 'dime-store', 'lost-slide',
-  // Creative
-  'cross-process',
-  // Time of day
-  'high-sun', 'overcast', 'twilight', 'candlelight',
-  // Everyday
-  'skin-soft', 'profile-pro', 'fresh-plate', 'cafe-table', 'alpine', 'desert-road', 'coastline', 'catalog',
-  'matte-product',
-]);
-
-/** Every look ever offered, retired ones included. Only for drawing a saved project. */
-const ALL_LOOKS: Look[] = [
-  ...CLASSIC_LOOKS.map((l) => ({ ...l, category: 'Classic' })),
-  ...(Object.entries(FAMILIES) as [Exclude<LookCategory, 'Classic'>, [string, Recipe][]][]).flatMap(([category, list]) =>
-    list.map(([name, recipe]) => ({ id: slug(name), name, matrix: fromRecipe(recipe), category })),
-  ),
-];
+const toLooks = ([category, list]: [string, [string, Recipe][]]): Look[] =>
+  list.map(([name, recipe]) => ({ id: slug(name), name, matrix: fromRecipe(recipe), category }));
 
 /** The looks a person can choose from. */
-export const LOOKS: Look[] = ALL_LOOKS.filter((l) => !RETIRED.has(l.id));
+export const LOOKS: Look[] = [{ id: 'original', name: 'Original', matrix: IDENTITY, category: 'None' }, ...Object.entries(OFFERED).flatMap(toLooks)];
+
+/** Every look ever offered. The old ones are only for drawing a project that was saved with one. */
+const ALL_LOOKS: Look[] = [
+  ...LOOKS,
+  ...CLASSIC_LOOKS.filter((l) => l.id !== 'original').map((l) => ({ ...l, category: 'Classic' })),
+  ...Object.entries(FAMILIES).flatMap(toLooks),
+];
 
 /** The looks in one family, in the order they are listed. */
 export function looksIn(category: string): Look[] {
   return LOOKS.filter((l) => l.category === category);
 }
 
-/** The family a look belongs to ("Classic" for an unknown id). */
+/** The family a look belongs to ("None" for an unknown id). */
 export function categoryOfLook(id: string): string {
-  return ALL_LOOKS.find((l) => l.id === id)?.category ?? 'Classic';
+  return ALL_LOOKS.find((l) => l.id === id)?.category ?? 'None';
 }
 
 /** Magenta (positive) or green (negative) tint. */
@@ -514,21 +516,3 @@ export function buildMatrix(lookId: string, adj: Adjustments, strength = 100): n
     lift(adj.fade / 650),
   );
 }
-
-/** A finished style: one look plus slider settings, applied in one tap. */
-export type StylePreset = { id: string; name: string; look: string; strength: number; adj: Partial<Adjustments> };
-
-export const STYLE_PRESETS: StylePreset[] = [
-  { id: 'clean-product', name: 'Clean product', look: 'clean-white', strength: 100, adj: { sharpen: 20, clarity: 15 } },
-  { id: 'golden-portrait', name: 'Golden portrait', look: 'natural-glow', strength: 100, adj: { vignette: 15, clarity: -10 } },
-  { id: 'moody-street', name: 'Moody street', look: 'street-gritty', strength: 100, adj: { vignette: 30, grain: 35, clarity: 25 } },
-  { id: 'dreamy', name: 'Dreamy', look: 'gauze', strength: 100, adj: { clarity: -25, vignette: 10 } },
-  { id: 'crisp-landscape', name: 'Crisp landscape', look: 'vista', strength: 100, adj: { clarity: 30, sharpen: 25 } },
-  { id: 'film-grain', name: 'Film grain', look: 'parlor', strength: 100, adj: { grain: 45, vignette: 20 } },
-  { id: 'night-out', name: 'Night out', look: 'night', strength: 100, adj: { grain: 20, vignette: 25, clarity: 15 } },
-  { id: 'food-warm', name: 'Food warm', look: 'appetite', strength: 100, adj: { clarity: 20, sharpen: 15 } },
-  { id: 'mono-drama', name: 'Mono drama', look: 'ink', strength: 100, adj: { clarity: 35, grain: 25, vignette: 25 } },
-  { id: 'sunset-glow', name: 'Sunset glow', look: 'golden-hour', strength: 100, adj: { vignette: 20, fade: 10 } },
-  { id: 'retro-print', name: 'Retro print', look: 'faded-postcard', strength: 100, adj: { grain: 30, vignette: 20 } },
-  { id: 'clean-selfie', name: 'Clean selfie', look: 'studio-skin', strength: 100, adj: { sharpen: 10, clarity: -5 } },
-];

@@ -6,6 +6,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS, MAIN_PLATFORMS, sizesIn, type SizePreset } from '@/constants/presets';
 import { Spacing } from '@/constants/theme';
+import { MIN_SIDE, flipBox, parseBox, type CropBox } from '@/features/editor/cropBox';
 import { CROPS, originalSizePatch } from '@/features/editor/doc';
 import { useEditor, type ResizeSub } from '@/features/editor/EditorContext';
 import { DPI_OPTIONS, SIZE_UNITS, setSide, swapSize } from '@/features/sizes/customSize';
@@ -19,6 +20,8 @@ const SUBS: { id: ResizeSub; label: string }[] = [
   { id: 'size', label: 'Size' },
   { id: 'crop', label: 'Crop' },
 ];
+/** Where Freeform starts: a little inside the photo, so the box and its corners are plain to see. */
+const FIRST_BOX: CropBox = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
 const FITS: { id: 'contain' | 'cover'; label: string }[] = [
   { id: 'contain', label: 'Fit' },
   { id: 'cover', label: 'Fill' },
@@ -227,42 +230,74 @@ function SizeView() {
   );
 }
 
+/** Where a box sits across the room it has, as the -100..100 the sliders use. */
+const place = (start: number, side: number) => (side >= 1 ? 0 : Math.round((start / ((1 - side) / 2) - 1) * 100));
+const placed = (v: number, side: number) => ((1 - side) / 2) * (1 + v / 100);
+
 function CropView() {
-  const { doc, edit, rotateBy } = useEditor();
+  const { doc, edit, rotateBy, original, preset } = useEditor();
+  const box = doc.crop === 'original' ? null : doc.cropBox;
+  const setBox = (patch: Partial<CropBox>, key: string) => box && edit({ cropBox: parseBox({ ...box, ...patch }) }, key);
   return (
     <>
       <Card title="Crop photo">
+        <Text style={styles.hint}>Drag the corners or sides of the box to crop any way you like. Drag inside it to move it.</Text>
+        {doc.crop !== 'original' && doc.presetId !== 'original' && original ? (
+          <View>
+            <Chip
+              label="Save just the cropped part"
+              sublabel={`${original.width} × ${original.height} px`}
+              selected={false}
+              action
+              onPress={() => edit({ ...originalSizePatch(doc), zoom: 1, panX: 0, panY: 0 }, `crop-size-${Date.now()}`)}
+              style={local.selfStart}
+            />
+            <Text style={[styles.hint, local.hintTop, { paddingBottom: Spacing.sm }]}>
+              Now it goes inside the {preset.width} × {preset.height} size you picked.
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.row}>
           {CROPS.map((c) => (
-            <Chip key={c.id} label={c.label} selected={doc.crop === c.id} onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0 }, 'crop')} />
+            <Chip
+              key={c.id}
+              label={c.label}
+              selected={doc.crop === c.id}
+              onPress={() => edit({ crop: c.id, cropX: 0, cropY: 0, cropBox: c.id === 'free' ? (box ?? FIRST_BOX) : null }, `crop-${Date.now()}`)}
+            />
           ))}
         </View>
+        {doc.crop === 'free' && box ? (
+          <>
+            <SliderRow label="Crop width" value={box.w * 100} min={MIN_SIDE * 100} max={100} unit="%" onChange={(v) => setBox({ w: v / 100 }, 'crop-w')} />
+            <SliderRow label="Crop height" value={box.h * 100} min={MIN_SIDE * 100} max={100} unit="%" onChange={(v) => setBox({ h: v / 100 }, 'crop-h')} />
+          </>
+        ) : null}
         {doc.crop !== 'original' && (
           <>
             <SliderRow
               label="Move left / right"
-              value={doc.cropX}
+              value={box ? place(box.x, box.w) : doc.cropX}
               min={-100}
               max={100}
-              onChange={(cropX) => edit({ cropX }, 'crop-x')}
+              onChange={(v) => (box ? setBox({ x: placed(v, box.w) }, 'crop-x') : edit({ cropX: v }, 'crop-x'))}
             />
             <SliderRow
               label="Move up / down"
-              value={doc.cropY}
+              value={box ? place(box.y, box.h) : doc.cropY}
               min={-100}
               max={100}
-              onChange={(cropY) => edit({ cropY }, 'crop-y')}
+              onChange={(v) => (box ? setBox({ y: placed(v, box.h) }, 'crop-y') : edit({ cropY: v }, 'crop-y'))}
             />
           </>
         )}
-        <ZoomSlider />
       </Card>
       <Card title="Rotate and flip">
         <View style={styles.row}>
           <Chip label="Rotate left" selected={false} action onPress={() => rotateBy(-90)} />
           <Chip label="Rotate right" selected={false} action onPress={() => rotateBy(90)} />
-          <Chip label="Flip horizontally" selected={doc.flipH} onPress={() => edit({ flipH: !doc.flipH }, `flip-${Date.now()}`)} />
-          <Chip label="Flip vertically" selected={doc.flipV} onPress={() => edit({ flipV: !doc.flipV }, `flip-${Date.now()}`)} />
+          <Chip label="Flip horizontally" selected={doc.flipH} onPress={() => edit({ flipH: !doc.flipH, cropBox: doc.cropBox && flipBox(doc.cropBox, 'h') }, `flip-${Date.now()}`)} />
+          <Chip label="Flip vertically" selected={doc.flipV} onPress={() => edit({ flipV: !doc.flipV, cropBox: doc.cropBox && flipBox(doc.cropBox, 'v') }, `flip-${Date.now()}`)} />
         </View>
         <View style={[styles.row, styles.gapTop]}>
           <Chip
@@ -271,7 +306,7 @@ function CropView() {
             action
             onPress={() =>
               edit(
-                { rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0 },
+                { rotation: 0, flipH: false, flipV: false, crop: 'original', cropBox: null, cropX: 0, cropY: 0 },
                 `reset-crop-${Date.now()}`,
               )
             }

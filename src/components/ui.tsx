@@ -71,10 +71,12 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   label: string;
   variant?: 'primary' | 'secondary' | 'ghost';
   icon?: ReactNode;
+  /** Shorter, with smaller text, for a quiet second choice. Still 44 px to touch. */
+  small?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, variant = 'primary', icon, style, disabled, ...rest }: ButtonProps) {
+export function Button({ label, variant = 'primary', icon, small, style, disabled, ...rest }: ButtonProps) {
   return (
     <HoverPressable
       accessibilityRole="button"
@@ -82,6 +84,7 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
       hoverGlowRadius={Radius.pill}
       style={({ pressed }) => [
         styles.button,
+        small && styles.buttonSmall,
         variant === 'primary' && emberGradient,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
@@ -94,7 +97,7 @@ export function Button({ label, variant = 'primary', icon, style, disabled, ...r
         <>
           {pressed ? <GlowOverlay radius={Radius.pill} /> : null}
           {icon}
-          <Text style={[styles.buttonText, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
+          <Text style={[styles.buttonText, small && styles.buttonTextSmall, variant === 'primary' && { color: Colors.onEmber }]}>{label}</Text>
         </>
       )}
     </HoverPressable>
@@ -207,6 +210,8 @@ const styles = StyleSheet.create({
   },
   buttonSecondary: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
   buttonGhost: { backgroundColor: 'transparent' },
+  buttonSmall: { minHeight: 44, paddingHorizontal: Spacing.md },
+  buttonTextSmall: { fontSize: 13, fontWeight: '500' },
   buttonText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
   chip: {
     minHeight: 44,

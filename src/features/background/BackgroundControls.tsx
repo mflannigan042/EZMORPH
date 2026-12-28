@@ -63,7 +63,7 @@ export function BackgroundControls({
             ))}
           </View>
           {shapeOf(value.bgShape) !== 'full' ? (
-            <Text style={styles.hint}>Outside the shape is see-through in PNG and WebP. A JPG fills it white, or dark if your background color is very light.</Text>
+            <Text style={styles.hint}>Outside the shape is clear. Save as PNG or WebP to keep it clear: a JPG can’t be see-through, so it fills with a plain color.</Text>
           ) : null}
         </>
       ) : null}

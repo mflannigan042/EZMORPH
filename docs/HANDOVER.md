@@ -1,5 +1,47 @@
 # Handover
 
+## Borders follow the background shape (28 December 2026)
+
+- Rectangle is gone from the background shapes (Full, Circle, Square, Triangle, Star, Heart stay). A project saved with it opens with a full background. Collage's own rectangle photo shape is separate and stays.
+- With a shape chosen, all 39 borders run along the shape's outline. `src/features/background/shapeTrack.ts` (pure, tested) turns the outline into a track; `frames.ts` and `themedFrames.ts` draw on it, and `ON_TRACK` holds the styles that needed their own version for corners. Full backgrounds are drawn as before.
+- Outside the shape there is nothing: no checkerboard, no glow, no frame in the preview, and see-through pixels in PNG and WebP. Choosing a shape while JPG is selected switches the format to PNG, because a JPG can't be see-through.
+
+## 28 December 2026 (crop box moved by hand)
+
+- Resize & crop > Crop shows the whole photo with a crop box (`CropStage.tsx`): drag a corner or side to size it, the middle to move it. Freeform is a new crop shape; a fixed shape such as Square keeps its proportions while it is resized. Dragging the box in Original or Match size switches to Freeform. Sliders do the same for keyboard and screen reader users.
+- Saved as `doc.cropBox`, shares of the photo as shown (turned and flipped); null means the largest box of the chosen shape, so older projects open the same. `cropOf` decides, `cropBox.ts` holds the maths (pure, tested), and `EditState.crop` may now be a box. Turning and flipping carry the box along.
+- The Crop tab no longer has the photo zoom, which belongs to the framed view in Size. "Save just the cropped part" switches a set size to the crop's own pixels. `CropGrid.tsx` is gone.
+- Checked in Chrome with a mouse and with touch at phone size: sizing, moving, undo, turning, Square, export. Not checked: a real Android phone.
+
+## 28 December 2026 (new filters)
+
+- The owner found the filters too many and too alike, and asked for the kinds popular apps offer. All 94 older ones left the picker. It now has 21: Color (Bright Pop, Golden Sun, Clean Air, Big Screen, Dark Moss, Blue Chill), Black & white (Black & White, Midnight Noir), Film (Old Photo, Light Leak), Effects (Dream Glow, Drama, Party Flash, Tape 88, Zoom Rush, Neon Night, Comic Dots, Pencil Sketch) and the three Underwater ones.
+- Styles were chosen from what Instagram, VSCO, Snapseed, CapCut, Picsart and Prequel describe publicly. The names, numbers and code are ours; nothing was copied.
+- They looked alike because each was only a color matrix. Each is now a row of settings for one shader in `src/features/editor/effects.ts` (color grading plus glow, grit, leak, flash, tape, zoom blur, dots, pencil). `effectFor` also finds the Underwater ones; `EditState.effect` replaced `water`; shared shader pieces are in `shaderParts.ts`. The recipes in `looks.ts` are stand-in colors for a photo background and while thumbnails load.
+- Old recipes stay in `looks.ts`, never offered, so a project saved with one still draws the same. The unused `STYLE_PRESETS` were removed. Batch offers every filter now.
+- Checked in Chrome: all 22 thumbnails, preview and export (about 2 s without a graphics card), phone size, a see-through turned photo, an old project, Batch. Drawn on animal photos and a drawn face. NOT checked: Android speed, a real photo of a person.
+
+## 28 December 2026 (website plans work in the Android app)
+
+- The phone app asked only RevenueCat, so a plan bought on the website showed as Free there. It now also reads `entitlements/{uid}` over Firestore's REST API with the person's own sign-in (`readPlanRecord` in `src/lib/account.ts`; no new native module, rules unchanged, no deploy): at sign-in, when the app comes back to the front, before a purchase (so nobody pays twice) and on Restore. `combined` in `src/lib/billing/serverEntitlement.ts` picks the plan: the higher one, the store's on a tie, and the server's copy of a store purchase only while the store can't be asked.
+- Checked by running the real `billing/index.ts` in Node with a stand-in store against the Firestore emulator and our rules: website plan, no plan, ended plan, both plans, store down, offline then online, buying after paying on the web, someone else's record (403). Not checked: a real phone.
+- A website plan bought in Stripe test mode unlocks the app's buttons, but the server still refuses it AI unless the account is in `AI_TEST_USERS`.
+
+## 27 December 2026 (bigger photo on phones, arrows on the tool strip)
+
+- Owner's request for Android; the phone web layout shares the code. The photo is the biggest thing on screen: a new edit starts with no border (`START_DOC.padding` 0, was 6; this also changes the export of a new edit, on every platform), the preview margin on phones is 4 px (was 16), and the tool panel is at most 21% of the window (was 30%), so more of it scrolls. On a 390 x 844 screen a landscape photo went from 228 to 353 px wide.
+- The phone tool strip has an arrow at each end that turns to more tools and dims at the end; it opens scrolled to the current tool (`ToolDock.tsx`).
+- The zoom sign (pinch icon and percent) moved off the photo to the line under it, in the editor and Collage. Pinching the photo still zooms it in Resize & crop.
+- Driven in Chrome at phone sizes (390 x 844, 360 x 640, 412 x 915) and desktop. Not checked: a real Android phone; needs a new APK.
+
+## 27 December 2026 (plans in onboarding, stars and locks)
+
+- Onboarding has a fourth step, Choose your plan: the three paid plans, a note naming the paid-only tools, a small Continue for free at the lower left and Choose (plan). Buying needs an account, so a paid choice is kept on the device (`src/lib/billing/wantedPlan.ts`) and the plans screen opens with it chosen right after sign-in, once.
+- Upscale and AI edits carry a gold star on Home, the side rail and the phone dock, for everyone. On Free they also show a padlock and never open: a press shows a small message with See plans and Not now (`PremiumPrompt.tsx`, owner's choice; only a press on a locked tool may open it). A typed `?tool=ai` opens Resize instead (`isPremiumTool`, `isLocked` in `src/features/editor/tools.ts`; `PremiumMark`). Home shows "Paid plans only, See plans" under the tools.
+- "Everything in Free" is gone from Pro's list. "Everything in Pro" and "Everything in Ultimate" stay: they are what says the AI tools are included.
+- Driven in Chrome with a stand-in account, Free and Pro, phone, narrow and wide. Not checked: Android, a real checkout after onboarding.
+- Open: Pro's list promises background removal, but the AI tab has no button for it (`cutout` works in code; `AiPanel.tsx` lists only Expand, Swap background and Remove object).
+
 ## 27 December 2026 (Underwater filters)
 
 - Three filters in a new Underwater family, matched to reference photos the owner sent (used for the look only, not in the repo): Deep Dive, Reef Light, Bubble Burst. Aqua Pool and Sunlit Pool were made too and removed the same day at the owner's request, before any release, so no saved project uses them; Bubble Burst got many more bubbles, small and big. The older Underwater filter in Creative is unchanged.

@@ -13,7 +13,7 @@ Android buys Pro, Ultimate and Max (monthly, no free trial) through Google Play 
 | Restore | The plans screen and Settings call `billing.restore()` which is `Purchases.restorePurchases()`. It never charges |
 | Cancel | Settings, Manage subscription opens RevenueCat's management link, else `https://play.google.com/store/account/subscriptions?package=com.ezmorph.app` |
 
-The app reads the plan from RevenueCat, so it unlocks the moment Google confirms the payment, even offline. After a purchase, a restore, or an app start with Pro on, it calls `syncPlayEntitlement`, which asks RevenueCat for the customer's current state and writes `entitlements/{uid}`. The `revenuecatWebhook` does the same on every renewal, cancellation, expiry and refund. Neither trusts what the app or the event says: both re-read RevenueCat, so a replayed or late event can't leave a wrong answer.
+The app reads the plan from RevenueCat (and a plan bought on the website from `entitlements/{uid}`), so a Play purchase unlocks the moment Google confirms the payment, even offline. After a purchase, a restore, or an app start with Pro on, it calls `syncPlayEntitlement`, which asks RevenueCat for the customer's current state and writes `entitlements/{uid}`. The `revenuecatWebhook` does the same on every renewal, cancellation, expiry and refund. Neither trusts what the app or the event says: both re-read RevenueCat, so a replayed or late event can't leave a wrong answer.
 
 If a user has both a web (Stripe) and a Play subscription, each store can only switch off a plan that it granted itself (`shouldWriteEntitlement`). A lapsed Play plan does not cancel a live web plan, and the other way round.
 

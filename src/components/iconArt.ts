@@ -44,6 +44,7 @@ export const ICON_ART = {
   undo: (c, a) => `<path d="M8 4L3.5 8.5 8 13" stroke="${a}" stroke-width="2.4"/><path d="M4 8.5h10a5.5 5.5 0 010 11H8"/>`,
   redo: (c, a) => `<path d="M16 4l4.5 4.5L16 13" stroke="${a}" stroke-width="2.4"/><path d="M20 8.5H10a5.5 5.5 0 000 11h6"/>`,
   back: (c, a) => `<path d="M11 5l-7 7 7 7" stroke="${a}" stroke-width="2.4"/><path d="M5 12h15"/>`,
+  next: (_c, a) => `<path d="M9 4.500l7.500 7.500L9 19.500" stroke="${a}" stroke-width="3"/>`,
   close: (c) => `<path d="M6 6l12 12M18 6L6 18"/>`,
   clearText: (c, a) =>
     `<path d="M9 5h11a1.5 1.5 0 011.5 1.5v11A1.5 1.5 0 0120 19H9l-6.5-7z"/><path d="M11.5 9l6 6M17.5 9l-6 6" stroke="${a}" stroke-width="2.2"/>`,
@@ -62,6 +63,9 @@ export const ICON_ART = {
   pinch: (c, a) =>
     `<path d="M10 14l-6 6M4 14.500V20h5.500"/><path d="M14 10l6-6M14.500 4H20v5.500" stroke="${a}"/>`,
   trash: (c, a) => `<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6" stroke="${a}"/>`,
+  star: (c) =>
+    `<path d="M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450-5.800-3.050-5.800 3.050 1.100-6.450-4.700-4.600 6.500-.950z" fill="${c}" stroke="${c}"/>`,
+  lock: (c) => `<rect x="4.500" y="10.500" width="15" height="10.500" rx="2" fill="${c}"/><path d="M8 10.500V7.500a4 4 0 018 0v3" stroke-width="2.4"/>`,
 } satisfies Record<string, Art>;
 
 export type IconName = keyof typeof ICON_ART;

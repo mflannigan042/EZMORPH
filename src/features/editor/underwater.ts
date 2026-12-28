@@ -6,6 +6,7 @@
  * so the numbers can be tested.
  */
 import { NO_ADJUSTMENTS, buildMatrix, type Adjustments } from './looks.ts';
+import { NOISE_SKSL, PHOTO_SKSL, PHOTO_UNIFORMS, photoUniforms, type Area } from './shaderParts.ts';
 
 /** `matrix` holds the person's own adjustments; the water makes its own tint. */
 export type Water = { id: string; strength: number; matrix: number[] };
@@ -50,19 +51,11 @@ export function waterFor(lookId: string, strength = 100, adj: Adjustments = NO_A
   return Object.hasOwn(WATER, lookId) && s > 0 ? { id: lookId, strength: s, matrix: buildMatrix('original', adj) } : null;
 }
 
-type Area = { x: number; y: number; w: number; h: number };
-
 /** The shader's inputs for a photo box, by name. Sizes are relative to the box, so preview and export match. */
 export function waterUniforms(water: Water, box: Area) {
   const r = WATER[water.id];
-  // Red, green and blue rows of the 4x5 color matrix. The photo's own alpha is kept, so that column is left out.
-  const row = (i: number) => [0, 1, 2, 4].map((c) => water.matrix[i * 5 + c]);
   return {
-    origin: [box.x, box.y],
-    size: [box.w, box.h],
-    toRed: row(0),
-    toGreen: row(1),
-    toBlue: row(2),
+    ...photoUniforms(water.matrix, box),
     shallow: [...r.shallow],
     deep: [...r.deep],
     depth: r.depth,
@@ -85,12 +78,7 @@ export const waterUniformList = (water: Water, box: Area): number[] => Object.va
 
 /** Draws the photo (`image`, in the same coordinates as the box) with the water in it. Lengths are in short sides. */
 export const WATER_SKSL = `
-uniform shader image;
-uniform float2 origin;
-uniform float2 size;
-uniform float4 toRed;
-uniform float4 toGreen;
-uniform float4 toBlue;
+${PHOTO_UNIFORMS}
 uniform float3 shallow;
 uniform float3 deep;
 uniform float depth;
@@ -108,25 +96,7 @@ uniform float strength;
 
 const float SEED = 2.7;
 
-float hash1(float2 q) {
-  float3 a = fract(q.xyx * 0.1031);
-  a += dot(a, a.yzx + 33.33);
-  return fract((a.x + a.y) * a.z);
-}
-float2 hash2(float2 q) {
-  float3 a = fract(q.xyx * float3(0.1031, 0.1030, 0.0973));
-  a += dot(a, a.yzx + 33.33);
-  return fract((a.xx + a.yz) * a.zy);
-}
-float noise(float2 q) {
-  float2 i = floor(q);
-  float2 f = fract(q);
-  float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  return mix(mix(hash1(i), hash1(i + float2(1, 0)), u.x),
-             mix(hash1(i + float2(0, 1)), hash1(i + float2(1, 1)), u.x), u.y);
-}
-float fbm(float2 q) { return 0.55 * noise(q) + 0.28 * noise(q * 2.03 + 17.1) + 0.17 * noise(q * 4.1 + 5.3); }
-
+${NOISE_SKSL}
 // Height of the water surface. Where it curves, it gathers sunlight into bright folds.
 float wave(float2 q) { return noise(q) + 0.42 * noise(float2(q.x * 1.9 + q.y * 0.6, q.y * 1.9 - q.x * 0.5) + 9.7); }
 float gather(float2 q, float k) {
@@ -139,12 +109,7 @@ float gather(float2 q, float k) {
   return min(1.0 / (abs(det) + 0.13), 6.0);
 }
 
-// The photo with the person's adjustments. Color is premultiplied, so see-through edges blur cleanly.
-float4 photo(float2 at) {
-  float4 c = float4(image.eval(origin + clamp(at, float2(0.002), float2(0.998)) * size));
-  float4 rgb1 = float4(c.rgb / max(c.a, 0.001), 1.0);
-  return float4(clamp(float3(dot(toRed, rgb1), dot(toGreen, rgb1), dot(toBlue, rgb1)), 0.0, 1.0) * c.a, c.a);
-}
+${PHOTO_SKSL}
 float4 soft(float2 at, float2 r) {
   float4 s = photo(at) * 2.0;
   for (int i = 0; i < 12; i++) {
