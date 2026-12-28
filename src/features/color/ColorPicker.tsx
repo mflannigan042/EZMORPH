@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     paddingHorizontal: 0,
   },
-  fieldLabel: { ...Type.label, fontSize: 10, color: Colors.muted },
+  fieldLabel: { ...Type.label, fontSize: 12, color: Colors.white },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: Colors.line, paddingTop: Spacing.sm },
   swatchHit: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: Colors.muted, alignItems: 'center', justifyContent: 'center' },

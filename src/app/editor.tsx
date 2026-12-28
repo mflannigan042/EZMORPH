@@ -24,7 +24,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SpecBar } from '@/components/SpecBar';
 import { Button, Chip } from '@/components/ui';
 import type { SizeGroup, SizePreset } from '@/constants/presets';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
 import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
@@ -1234,7 +1234,7 @@ const styles = StyleSheet.create({
   specText: { flex: 1, minWidth: 0 },
   resetBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
-  resetLink: { color: Colors.cream, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+  resetLink: { ...Type.button, textDecorationLine: 'underline' },
   resetConfirm: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1243,7 +1243,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
-  resetText: { color: Colors.cream, fontSize: 13, flexShrink: 1 },
+  resetText: { color: Colors.white, fontSize: 14, fontWeight: '700', flexShrink: 1 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   secondary: { flex: 1, minHeight: 44, paddingHorizontal: Spacing.md },
   dropZone: {

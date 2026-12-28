@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isSettled, springStep, waveOffset, type Spring } from './wave.ts';
+import { isSettled, springStep, waveOffset, type Spring, nearness } from './wave.ts';
 
 test('buttons stay between 0 and the reach, and neighbors sit at different places', () => {
   for (let phase = 0; phase < 12; phase += 0.7) {
@@ -18,4 +18,11 @@ test('the spring reaches its goal and stops, also after a long pause between fra
     for (let i = 0; i < 120; i++) s = springStep(s, 16, frame);
     assert.ok(isSettled(s, 16), `${frame}`);
   }
+});
+
+test('the button under the mouse grows most, its neighbors a little and the rest not at all', () => {
+  assert.equal(nearness(0), 1);
+  assert.ok(nearness(48) > 0.3 && nearness(48) < 0.7 && nearness(48) === nearness(-48));
+  assert.equal(nearness(96), 0);
+  assert.equal(nearness(400), 0);
 });

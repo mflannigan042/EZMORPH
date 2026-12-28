@@ -6,7 +6,7 @@ import { pressedProps } from '@/components/a11y';
 import { selectionGlow } from '@/components/gradient';
 import { IconButton } from '@/components/IconButton';
 import { Chip } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
 import { EffectThumb } from '@/features/editor/EditorCanvas';
@@ -17,7 +17,7 @@ import { drawImage } from '@/lib/drawImage';
 
 /** Thumbnail pixels (drawn at half that, so it stays sharp on dense screens). */
 const THUMB_PX = 128;
-const ITEM_W = 72;
+const ITEM_W = 92;
 const HOVER_MS = 120;
 const COUNT = LOOKS.length;
 /** The list repeats, so it can be scrolled round and round; it is put back in the middle copy when it stops. */
@@ -244,6 +244,6 @@ const styles = StyleSheet.create({
   thumb: { width: 60, height: 60, borderRadius: Radius.sm, borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.raised, overflow: 'hidden' },
   thumbOn: { ...selectionGlow, borderColor: Colors.chipOn },
   picture: { width: '100%', height: '100%' },
-  label: { color: Colors.cream, fontSize: 11, maxWidth: ITEM_W - 4 },
-  labelOn: { color: Colors.chipOn, fontWeight: '700' },
+  label: { ...Type.button, fontSize: 13, maxWidth: ITEM_W - 4 },
+  labelOn: { color: Colors.chipOn },
 });

@@ -1,5 +1,12 @@
 # Handover
 
+## Collage starts with your photo, tools grow under the mouse, white bold names (28 December 2026)
+
+- Opening Collage now puts the photo being worked on in the first cell, drawn with its edits as an export would be (`src/features/collage/CurrentPhoto.tsx`), next to an empty cell, and asks for the others ("Choose photos"; "Add photos" in the empty cell takes several at once). While it is the only photo in, it follows later edits; a collage with other photos is never changed (`startPhoto.ts`, tested). After Clear all it comes back the next time Collage is opened.
+- In the side rail the button under the mouse grows and its neighbors a little (`useWave.ts`, `nearness` in `wave.ts`); still with reduced motion. Phones have no mouse, so the tool strip is unchanged.
+- At the owner's request, titles in both side panels, tool names, option names and the buttons over the preview are bigger, white and bold (`Colors.white`, `Type.label`, `Type.button`). Longer explanations stay blue.
+- Checked in Chrome at desktop and phone sizes; not on an Android phone.
+
 ## Faster filters, borders and shapes; the logo's light on every page (28 December 2026)
 
 - The owner reported that filters, borders and shapes lag. Cause: the preview worked out the whole filter, and blurred the background, again for every redraw, even when only the border or shape changed. Shaders were also prepared separately for thumbnails, the preview and shapes.

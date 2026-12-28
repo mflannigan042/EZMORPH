@@ -14,6 +14,7 @@ export const Colors = {
   ember: '#8299B2', // brand steel accent
   emberHot: '#8299B2', // primary action accent
   rust: '#9F5437', // brand rust
+  white: '#FFFFFF', // titles, and the names of tools and buttons
   cream: '#8CC8FF', // brighter blue primary text
   muted: '#6EA6E6', // brighter blue secondary text
   onEmber: '#080C12', // text on steel-primary buttons
@@ -88,7 +89,9 @@ export const Type = {
   hero: { fontSize: 34, fontWeight: '700' as const, letterSpacing: -0.5 },
   title: { fontSize: 22, fontWeight: '700' as const, letterSpacing: -0.2 },
   body: { fontSize: 16, fontWeight: '400' as const },
-  label: { fontSize: 12, fontWeight: '700' as const, letterSpacing: 1.4 },
+  label: { fontSize: 15, fontWeight: '800' as const, letterSpacing: 0.6 },
+  /** The name on a button over the preview. Add no color: it is white. */
+  button: { fontSize: 15, fontWeight: '700' as const, color: '#FFFFFF' },
   small: { fontSize: 13, fontWeight: '500' as const },
 } as const;
 

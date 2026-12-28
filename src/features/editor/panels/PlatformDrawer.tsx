@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: Colors.edge },
   list: { gap: Spacing.lg, paddingBottom: Spacing.sm },
   section: { gap: Spacing.sm },
-  sectionName: { ...Type.label, color: Colors.muted, textTransform: 'uppercase' },
+  sectionName: { ...Type.label, color: Colors.white, textTransform: 'uppercase' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   tile: {
     flexBasis: '47%',

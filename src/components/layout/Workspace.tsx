@@ -54,7 +54,7 @@ export function Workspace(p: WorkspaceProps) {
         <IconButton icon="back" label="Back" caption="Back" onPress={p.onBack} />
         {p.onUndo ? <IconButton icon="undo" label="Undo" caption="Undo" disabled={p.undoDisabled} onPress={p.onUndo} /> : null}
       </View>
-      <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>
+      <Text numberOfLines={mode === 'phone' ? 2 : 1} accessibilityRole="header" style={[styles.title, mode === 'phone' && styles.titlePhone]}>
         {p.title}
       </Text>
       <View style={styles.right}>{p.headerRight}</View>
@@ -134,10 +134,12 @@ const styles = StyleSheet.create({
   side: { width: Layout.panelWidth, backgroundColor: Colors.panel, borderLeftWidth: 1, borderLeftColor: Colors.line },
   sideScroll: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },
-  title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.cream, fontSize: 18 },
-  // Both sides are as wide as two captioned buttons and the gap (48 + 8 + 48), so the title stays centred when Undo appears.
-  left: { minWidth: 104, flexDirection: 'row', gap: Spacing.sm },
-  right: { minWidth: 104, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
+  title: { ...Type.title, flex: 1, textAlign: 'center', color: Colors.white, fontSize: 20 },
+  // Little room between the buttons, so a long name takes two lines instead of being cut off.
+  titlePhone: { fontSize: 17, lineHeight: 20 },
+  // Both sides are as wide as two captioned buttons and the gap (52 + 8 + 52), so the title stays centred when Undo appears.
+  left: { minWidth: 112, flexDirection: 'row', gap: Spacing.sm },
+  right: { minWidth: 112, flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
   canvas: { flex: 1, minHeight: 0 },
   actionsPhone: { paddingVertical: Spacing.xs },
   panelPhone: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, paddingBottom: Spacing.md, gap: Spacing.md },

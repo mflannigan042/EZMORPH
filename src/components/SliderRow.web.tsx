@@ -60,5 +60,5 @@ export function SliderRow({
 const styles = StyleSheet.create({
   row: { marginTop: Spacing.lg },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  value: { color: Colors.cream, fontSize: 13, fontVariant: ['tabular-nums'] },
+  value: { color: Colors.white, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

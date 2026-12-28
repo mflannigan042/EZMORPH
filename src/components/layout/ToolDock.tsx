@@ -152,9 +152,9 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
                   <Lift on={on}>
                     <View style={locked && styles.locked}>
                       {on ? <View style={styles.halo} /> : null}
-                      <Icon name={t.icon} size={22} color={on ? Colors.cream : Colors.muted} />
+                      <Icon name={t.icon} size={22} color={on ? Colors.white : Colors.muted} />
                     </View>
-                    <Text numberOfLines={1} style={[styles.label, { color: on ? Colors.cream : locked ? Colors.control : Colors.muted }]}>
+                    <Text numberOfLines={1} style={[styles.label, locked && styles.locked]}>
                       {t.label}
                     </Text>
                   </Lift>
@@ -192,6 +192,6 @@ const styles = StyleSheet.create({
   item: { width: ITEM_W, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   content: { alignItems: 'center', gap: 2 },
   halo: { position: 'absolute', left: 9, top: 9, width: 4, height: 4, borderRadius: 2, boxShadow: `0px 0px 14px 9px ${GlassColors.halo}` },
-  label: { ...Type.small, fontSize: 12 },
-  locked: { opacity: 0.5 },
+  label: { ...Type.small, fontSize: 13, fontWeight: '700', color: Colors.white },
+  locked: { opacity: 0.7 },
 });

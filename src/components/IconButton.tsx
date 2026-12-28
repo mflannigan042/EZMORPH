@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Type } from '@/constants/theme';
 
 import './focusRing';
 import { Icon, type IconName } from './Icon';
@@ -51,7 +51,7 @@ export function IconButton({
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   captioned: { height: undefined, minWidth: 48 },
-  caption: { color: Colors.muted, fontSize: 11 },
+  caption: { ...Type.button, fontSize: 14 },
   button: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   raised: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },
 });
