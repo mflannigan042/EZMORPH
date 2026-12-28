@@ -5,10 +5,12 @@ import type { Background, EditState, FitMode, Rotation } from './EditorCanvas.ts
 import { layersFromSaved, type Layer } from './layers.ts';
 import { NO_ADJUSTMENTS, type Adjustments } from './looks.ts';
 import { effectFor } from './effects.ts';
+import { parseBox, type Crop, type CropBox } from './cropBox.ts';
 import type { ToolId } from './tools.ts';
 
 /** Saved projects store the id, so none of these may be renamed. `output` ("Match size") has no fixed ratio: it follows the output shape. */
 export const CROPS: { id: string; label: string; ratio: number | null }[] = [
+  { id: 'free', label: 'Freeform', ratio: null },
   { id: 'original', label: 'Original', ratio: null },
   { id: 'output', label: 'Match size', ratio: null },
   { id: '1:1', label: 'Square', ratio: 1 },
@@ -34,6 +36,10 @@ export function cropRatio(id: string, outputRatio: number | null = null): number
   if (id === 'output') return outputRatio;
   return CROPS.find((c) => c.id === id)?.ratio ?? null;
 }
+
+/** What the photo is cropped to: the box drawn by hand if there is one, else the chosen shape. */
+export const cropOf = (doc: Pick<Doc, 'crop' | 'cropBox'>, outputRatio: number | null = null): Crop =>
+  doc.crop === 'original' ? null : (doc.cropBox ?? cropRatio(doc.crop, outputRatio));
 
 /** The crops worth offering for an output: Original size has no frame to match, so no "Match size". */
 export const cropChoices = (presetId: string) => (presetId === 'original' ? CROPS.filter((c) => c.id !== 'output') : CROPS);
@@ -74,6 +80,8 @@ export type Doc = BackdropSettings & {
   flipH: boolean;
   flipV: boolean;
   crop: string;
+  /** The crop box drawn by hand, or null for the largest one of the chosen shape (see cropBox.ts). */
+  cropBox: CropBox | null;
   cropX: number;
   cropY: number;
   /** 1 for a single photo; 2..10 for a carousel of that many slides. */
@@ -107,6 +115,7 @@ export const START_DOC: Doc = {
   flipH: false,
   flipV: false,
   crop: 'original',
+  cropBox: null,
   cropX: 0,
   cropY: 0,
   slides: 1,
@@ -117,7 +126,7 @@ export function restoreDoc(saved: unknown): Doc {
   if (!saved || typeof saved !== 'object') return START_DOC;
   // Projects saved before text layers had a single `caption`; layersFromSaved turns it into a layer.
   const { caption: _old, ...s } = saved as Partial<Doc> & { caption?: unknown };
-  return { ...START_DOC, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, layers: layersFromSaved(saved as never) };
+  return { ...START_DOC, ...s, adj: { ...NO_ADJUSTMENTS, ...s.adj }, cropBox: parseBox(s.cropBox), layers: layersFromSaved(saved as never) };
 }
 
 /**
@@ -154,7 +163,7 @@ export function editStateFromDoc(doc: Doc, matrix: number[], outputRatio: number
     rotation: doc.rotation,
     flipH: doc.flipH,
     flipV: doc.flipV,
-    crop: cropRatio(doc.crop, outputRatio),
+    crop: cropOf(doc, outputRatio),
     cropX: doc.cropX,
     cropY: doc.cropY,
     slides: doc.slides,

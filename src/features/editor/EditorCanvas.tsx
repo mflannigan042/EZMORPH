@@ -38,6 +38,7 @@ import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
 import { SHAPES, type Box, type EmojiLayer, type Layer, type ShapeId, type TextBorder, type TextLayer } from '@/features/editor/layers';
 import { layoutWord, splitLetters } from '@/features/editor/wordShapes';
+import { boxOf, type Crop } from '@/features/editor/cropBox';
 import { croppedSize, fitLayout, type FitKind } from '@/features/editor/fit';
 import { frameShapes } from '@/features/editor/frames';
 import { type Adjustments } from '@/features/editor/looks';
@@ -72,8 +73,8 @@ export type EditState = BackdropSettings & {
   rotation: Rotation; // clockwise
   flipH: boolean;
   flipV: boolean;
-  crop: number | null; // width / height of the crop, or null for the whole photo
-  cropX: number; // -100..100: where the crop sits horizontally in the photo
+  crop: Crop; // the shape (width / height) or box to crop to, or null for the whole photo
+  cropX: number; // -100..100: where a crop with only a shape sits horizontally in the photo
   cropY: number; // -100..100: where the crop sits vertically
   slides: number; // 1 for a single photo; 2..10 splits the canvas into equal carousel slides
   adj: Adjustments;
@@ -97,8 +98,9 @@ function orient(iw: number, ih: number, st: EditState): Oriented {
   const oh = turned ? iw : ih;
 
   const { w: cw, h: ch } = croppedSize(iw, ih, st.rotation, st.crop);
-  const cx = ((ow - cw) / 2) * (1 + st.cropX / 100);
-  const cy = ((oh - ch) / 2) * (1 + st.cropY / 100);
+  const box = boxOf(ow, oh, st.crop, st.cropX, st.cropY);
+  const cx = box.x * ow;
+  const cy = box.y * oh;
 
   // Maps source pixels into the oriented frame: rotation first, then flips.
   const rotate: Transforms3d =

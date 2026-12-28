@@ -28,9 +28,10 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
 import { shapeOf, shapeRoom } from '@/features/background/shape';
-import { CropGrid } from '@/features/editor/CropGrid';
+import { turnBox } from '@/features/editor/cropBox';
+import { CropStage } from '@/features/editor/CropStage';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
-import { START_DOC, cropRatio, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
+import { START_DOC, cropOf, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import {
   EditorProvider,
   isResizeSub,
@@ -128,7 +129,7 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, sub, hoverLookId } = useEditor();
+  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
   const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), effect: effectFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
@@ -213,7 +214,6 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
-        {tool === 'resize' && sub === 'crop' ? <CropGrid /> : null}
         {/* Press a text or sticker to select it, then drag to move it. Elsewhere, drag moves the photo. */}
         <View
           ref={overlayRef}
@@ -458,7 +458,7 @@ export default function Editor() {
   const matrix = useMemo(() => buildMatrix(doc.look, adj, doc.lookStrength), [doc.look, adj, doc.lookStrength]);
   // The photo's own output size, for the Original size choice. Not known until the photo is decoded.
   // Match size has no shape to follow here, so it crops nothing.
-  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, cropRatio(doc.crop), MAX_OUTPUT_PIXELS) : null;
+  const original = image ? originalOutputSize(image.width(), image.height(), doc.rotation, cropOf(doc), MAX_OUTPUT_PIXELS) : null;
   const preset: SizePreset = resolvePreset(doc, original);
   const slides = doc.slides;
   const fullW = preset.width * slides;
@@ -503,7 +503,9 @@ export default function Editor() {
   /** Turns the photo as it looks now. With one flip on, the stored rotation runs the other way. */
   const rotateBy = (delta: 90 | -90) => {
     const turn = doc.flipH !== doc.flipV ? -delta : delta;
-    edit({ rotation: ((((doc.rotation + turn) % 360) + 360) % 360) as Rotation }, `rotate-${Date.now()}`);
+    // A box drawn by hand stays on the same part of the photo. Turned, it no longer has the shape it was named after.
+    const box = doc.cropBox ? { cropBox: turnBox(doc.cropBox, delta), crop: doc.crop === '1:1' ? doc.crop : 'free' } : null;
+    edit({ rotation: ((((doc.rotation + turn) % 360) + 360) % 360) as Rotation, ...box }, `rotate-${Date.now()}`);
   };
 
   // Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl+Y to redo on the web (not while typing).
@@ -812,7 +814,7 @@ export default function Editor() {
       setAiResult(afterSource);
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
-        { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropX: 0, cropY: 0, panX: 0, panY: 0 },
+        { ...originalSizePatch(doc), rotation: 0, flipH: false, flipV: false, crop: 'original', cropBox: null, cropX: 0, cropY: 0, panX: 0, panY: 0 },
         'ai-reset',
       );
       setUpscaleRun({ beforeSource: before.source, beforeW: before.w, beforeH: before.h, afterSource });
@@ -872,6 +874,7 @@ export default function Editor() {
           flipH: false,
           flipV: false,
           crop: 'original',
+          cropBox: null,
           cropX: 0,
           cropY: 0,
           panX: 0,
@@ -983,7 +986,7 @@ export default function Editor() {
   const specBar = (
     <View>
       <View style={styles.specRow}>
-        {image && tool === 'resize' ? <ZoomBadge zoom={doc.zoom} /> : null}
+        {image && tool === 'resize' && sub === 'size' ? <ZoomBadge zoom={doc.zoom} /> : null}
         <View style={styles.specText}>
           {/* A size is shown only when it was measured for these settings; a carousel's line is per slide, so it has none. */}
           <SpecBar
@@ -1110,7 +1113,11 @@ export default function Editor() {
     return (
       <View style={{ flex: 1, width: '100%' }}>
         <View style={{ flex: 1 }}>
-          <Stage box={box} onTouching={setTouchingPhoto} />
+          {tool === 'resize' && sub === 'crop' && image ? (
+            <CropStage box={box} onTouching={setTouchingPhoto} />
+          ) : (
+            <Stage box={box} onTouching={setTouchingPhoto} />
+          )}
         </View>
         {tool === 'filter' && <FilterDrawer />}
       </View>

@@ -1,5 +1,12 @@
 # Handover
 
+## 28 December 2026 (crop box moved by hand)
+
+- Resize & crop > Crop shows the whole photo with a crop box (`CropStage.tsx`): drag a corner or side to size it, the middle to move it. Freeform is a new crop shape; a fixed shape such as Square keeps its proportions while it is resized. Dragging the box in Original or Match size switches to Freeform. Sliders do the same for keyboard and screen reader users.
+- Saved as `doc.cropBox`, shares of the photo as shown (turned and flipped); null means the largest box of the chosen shape, so older projects open the same. `cropOf` decides, `cropBox.ts` holds the maths (pure, tested), and `EditState.crop` may now be a box. Turning and flipping carry the box along.
+- The Crop tab no longer has the photo zoom, which belongs to the framed view in Size. "Save just the cropped part" switches a set size to the crop's own pixels. `CropGrid.tsx` is gone.
+- Checked in Chrome with a mouse and with touch at phone size: sizing, moving, undo, turning, Square, export. Not checked: a real Android phone.
+
 ## 28 December 2026 (new filters)
 
 - The owner found the filters too many and too alike, and asked for the kinds popular apps offer. All 94 older ones left the picker. It now has 21: Color (Bright Pop, Golden Sun, Clean Air, Big Screen, Dark Moss, Blue Chill), Black & white (Black & White, Midnight Noir), Film (Old Photo, Light Leak), Effects (Dream Glow, Drama, Party Flash, Tape 88, Zoom Rush, Neon Night, Comic Dots, Pencil Sketch) and the three Underwater ones.

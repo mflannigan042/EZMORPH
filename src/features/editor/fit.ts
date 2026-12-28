@@ -1,3 +1,5 @@
+import { isBox, type Crop } from './cropBox.ts';
+
 /**
  * Where the photo sits in the frame. Pure maths (no Skia, no React) so the
  * preview, the export and the touch handling all agree and can be tested.
@@ -15,13 +17,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 /**
  * Size of the photo after rotation and crop, in source pixels. `crop` is the
- * wanted width / height, or null for the whole photo.
+ * wanted width / height, a box the person drew, or null for the whole photo.
  */
-export function croppedSize(iw: number, ih: number, rotation: number, crop: number | null): { w: number; h: number } {
+export function croppedSize(iw: number, ih: number, rotation: number, crop: Crop): { w: number; h: number } {
   const turned = rotation === 90 || rotation === 270;
   const ow = turned ? ih : iw;
   const oh = turned ? iw : ih;
   if (!crop) return { w: ow, h: oh };
+  if (isBox(crop)) return { w: ow * crop.w, h: oh * crop.h };
   return ow / oh > crop ? { w: oh * crop, h: oh } : { w: ow, h: ow / crop };
 }
 
