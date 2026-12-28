@@ -29,6 +29,8 @@ export type EditorApi = {
   doc: Doc;
   edit: (patch: Partial<Doc>, key: string) => void;
   image: SkImage | null;
+  /** The photo to draw on screen: `image`, or a smaller copy of a large one. Exports and sizes use `image`. */
+  preview: SkImage | null;
   preset: SizePreset;
   /** "IG Portrait", or "IG Portrait · 3 slides". */
   label: string;

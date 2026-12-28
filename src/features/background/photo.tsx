@@ -1,7 +1,8 @@
-import { Image, ImageFormat, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
+import { Image, ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
 
 import { checkSize } from '@/features/import/limits';
 import { pickPhotos } from '@/features/import/pickPhotos';
+import { drawImage } from '@/lib/drawImage';
 
 /** Longest side kept for a background photo. It is stored inside the edit, so it stays small. */
 const MAX_PX = 1600;
@@ -34,7 +35,7 @@ export async function pickBackground(): Promise<string | null> {
     const k = Math.min(1, MAX_PX / Math.max(image.width(), image.height()));
     const width = Math.max(1, Math.round(image.width() * k));
     const height = Math.max(1, Math.round(image.height() * k));
-    const small = await drawAsImage(<Image image={image} x={0} y={0} width={width} height={height} fit="fill" />, { width, height });
+    const small = await drawImage(<Image image={image} x={0} y={0} width={width} height={height} fit="fill" />, { width, height });
     if (!small) throw new Error('That photo couldn’t be opened.');
     return `data:image/jpeg;base64,${small.encodeToBase64(ImageFormat.JPEG, 82)}`;
   } finally {

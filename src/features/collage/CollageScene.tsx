@@ -1,4 +1,4 @@
-import { Group, Image, Path, Rect as SkRect, Skia, drawAsImage, type SkImage } from '@shopify/react-native-skia';
+import { Group, Image, Path, Rect as SkRect, Skia, type SkImage } from '@shopify/react-native-skia';
 
 import { Backdrop } from '@/features/background/Backdrop';
 import { shapeOf, shapeRoom } from '@/features/background/shape';
@@ -8,6 +8,7 @@ import { fitLayout } from '@/features/editor/fit';
 import { drawOrder, placeRect, type Placement } from './cellMovement';
 import { photoShapeBounds, photoShapePath, type PhotoShapeId } from './photoShapes';
 import { cellRects, pickLayout } from './layouts';
+import { drawImage } from '@/lib/drawImage';
 
 /** Gap, margin and corner radius are set at this canvas width and scale with it. */
 const REFERENCE_WIDTH = 1080;
@@ -101,7 +102,7 @@ export function CollageScene({ images, width, height, state }: SceneProps) {
 
 /** The collage drawn at exactly `width` x `height` pixels. */
 export async function renderCollage({ images, width, height, state }: SceneProps): Promise<SkImage> {
-  const img = await drawAsImage(<CollageScene images={images} width={width} height={height} state={state} />, { width, height });
+  const img = await drawImage(<CollageScene images={images} width={width} height={height} state={state} />, { width, height });
   if (!img) throw new Error('Rendering failed');
   return img;
 }

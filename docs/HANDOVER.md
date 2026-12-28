@@ -1,5 +1,13 @@
 # Handover
 
+## Faster sliders and filters (28 December 2026)
+
+- Cause: every step of an Adjust slider redrew and re-encoded all the filter thumbnails, and Skia's `drawAsImage` opens a new WebGL context each time and never closes it. Past about 16 the browser closed the one on screen, so the preview could go blank.
+- `src/lib/drawImage` replaces `drawAsImage` everywhere: on web it keeps one shared off-screen context. Don't call `drawAsImage` directly.
+- Large photos are drawn on screen from a copy of at most 2048 px (`usePreviewCopy`, `preview` in `EditorContext`), unless zoomed or cropped far in. Exports, AI and size measurements still use `image`, the real photo.
+- Filter thumbnails are made once per photo, three at a time, and no longer show the adjustments. Each filter's shader leaves out the parts it doesn't use (`effectSource`). The glow behind the picture is drawn at a quarter size.
+- Measured in Chrome without a graphics chip, 12 MP photo: a Brightness step 1,347 ms -> 67 ms, border width 88 -> 51 ms, Filters first pictures 1.4 -> 0.8 s (55 ms the second time). Exports of all 21 filters are pixel-identical to before. Not measured on Windows or an Android phone.
+
 ## Bigger photo on shaped backgrounds (28 December 2026)
 
 - The owner found the photo too small once a background shape was chosen. In the editor the photo now fits nearly the whole shape (`photoRoom`) and the shape's edge, less the border, trims it. Dragging moves it a little further than before (`photoSlack`) to choose what shows. Triangle, star and heart get a thinner border for the same Border width (`borderPad`).

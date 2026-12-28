@@ -1,7 +1,6 @@
 import {
   Image as SkiaImage,
   ImageFormat,
-  drawAsImage,
   useFonts,
   useImage,
   type SkImage,
@@ -9,12 +8,13 @@ import {
 } from '@shopify/react-native-skia';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CompareImages } from '@/components/CompareSlider';
 import { IconButton } from '@/components/IconButton';
 import { HoverPressable } from '@/components/HoverPressable';
+import { drawImage } from '@/lib/drawImage';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ToolDock } from '@/components/layout/ToolDock';
 import { ownsTouch } from '@/components/touch';
@@ -30,6 +30,8 @@ import { Ambience } from '@/features/background/Ambience';
 import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
+import { usePreviewCopy } from '@/features/editor/usePreviewCopy';
+import { copyIsSharp } from '@/features/editor/previewPhoto';
 import { EditorCanvas, photoForBackdrop, placeLayers, type EditState, type Rotation } from '@/features/editor/EditorCanvas';
 import { START_DOC, cropOf, editStateFromDoc, originalSizePatch, restoreDoc, startDocFor, type Doc } from '@/features/editor/doc';
 import {
@@ -129,7 +131,7 @@ async function makeThumb(
  * Lives in its own component because the workspace shell measures the space and hands it in.
  */
 function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching: (on: boolean) => void }) {
-  const { doc, edit, image, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
+  const { doc, edit, image, preview, preset, state, fonts, selected, setSelectedId, updateLayer, setTool, tool, hoverLookId } = useEditor();
   // A filter being pointed at is tried on the preview only; the saved edit and the export don't change.
   const shown = hoverLookId ? { ...state, matrix: buildMatrix(hoverLookId, doc.adj, doc.lookStrength), effect: effectFor(hoverLookId, doc.lookStrength, doc.adj) } : state;
   const { layers, slides } = doc;
@@ -173,6 +175,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       })
     : null;
   const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
+  const drawn = image && fitted && copyIsSharp(image.width(), image.height(), fitted.s * PixelRatio.get()) ? preview : image;
   const photoDrag = useRef<{ x: number; y: number; panX: number; panY: number; dist: number; zoom: number } | null>(null);
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
   const zoomNow = useRef(doc.zoom);
@@ -215,7 +218,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
       <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear]}>
-        <EditorCanvas image={image} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
+        <EditorCanvas image={drawn} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />
         ))}
@@ -367,6 +370,7 @@ export default function Editor() {
   // The image that was showing when a new photo was chosen. Until a different one
   // has loaded, autosave waits, so a new project never gets the old photo's thumbnail.
   const [staleImage, setStaleImage] = useState<SkImage | null>(null);
+  const preview = usePreviewCopy(image);
   const imageReady = image !== null && image !== staleImage;
   useEffect(() => {
     if (imageReady) lastGood.current = { source, projectId };
@@ -639,7 +643,7 @@ export default function Editor() {
     const run = () => {
       pendingSave.current = null;
       lastSaved.current = json;
-      makeThumb(image, fullW, preset.height, state, fonts)
+      makeThumb(preview ?? image, fullW, preset.height, state, fonts)
         .catch(() => null)
         .then((thumb) => saveProject(owner, projectId, { doc, label, ...(thumb ? { thumb } : {}) }))
         .then((saved) => {
@@ -864,7 +868,7 @@ export default function Editor() {
       const k = Math.min(1, AI_SEND_PX / Math.max(image.width(), image.height()));
       const w = Math.max(1, Math.round(image.width() * k));
       const h = Math.max(1, Math.round(image.height() * k));
-      const small = await drawAsImage(<SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill" />, {
+      const small = await drawImage(<SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill" />, {
         width: w,
         height: h,
       });
@@ -918,6 +922,7 @@ export default function Editor() {
     doc,
     edit,
     image,
+    preview,
     preset,
     label,
     state,
@@ -1154,7 +1159,7 @@ export default function Editor() {
           )}
           renderAmbience={(box) =>
             image ? (
-              <Ambience {...state} kind={state.background} current={photoForBackdrop(image, state)} width={box.w} height={box.h} />
+              <Ambience {...state} kind={state.background} current={photoForBackdrop(preview ?? image, state)} width={box.w} height={box.h} />
             ) : null
           }
           specBar={specBar}

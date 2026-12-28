@@ -1,12 +1,12 @@
 import {
   ImageFormat,
-  drawAsImage,
   type SkImage,
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
 
 import { EXPORT_FORMATS, type ExportFormat } from '@/features/editor/exportFormat';
 import { EditorScene, SlideScene, type EditState } from '@/features/editor/EditorCanvas';
+import { drawImage } from '@/lib/drawImage';
 
 type RenderArgs = {
   image: SkImage;
@@ -22,7 +22,7 @@ export const skiaEncoder = (img: SkImage) => (format: ExportFormat, quality: num
 
 /** The whole edit drawn at exactly `width` x `height`. */
 export async function renderEdit({ image, width, height, state, fonts }: RenderArgs): Promise<SkImage> {
-  const img = await drawAsImage(<EditorScene image={image} width={width} height={height} state={state} fonts={fonts} />, {
+  const img = await drawImage(<EditorScene image={image} width={width} height={height} state={state} fonts={fonts} />, {
     width,
     height,
   });
@@ -40,7 +40,7 @@ export async function renderSlide({
   index,
   fullWidth,
 }: RenderArgs & { index: number; fullWidth: number }): Promise<SkImage> {
-  const img = await drawAsImage(
+  const img = await drawImage(
     <SlideScene index={index} image={image} width={fullWidth} height={height} state={state} fonts={fonts} />,
     { width, height },
   );
