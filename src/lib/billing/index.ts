@@ -1,4 +1,4 @@
-import { Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import Purchases, {
   PURCHASES_ERROR_CODE,
   STORE_REPLACEMENT_MODE,
@@ -7,11 +7,12 @@ import Purchases, {
   type PurchasesPackage,
 } from 'react-native-purchases';
 
-import { callFunction } from '@/lib/account';
+import { AccountError, callFunction, readPlanRecord } from '@/lib/account';
 import { reportError } from '@/lib/monitoring';
 
 import { changeKind, currentProductId, entitlementFromCustomerInfo, managementUrl } from './customerInfo';
 import { BillingError } from './errors';
+import { combined, entitlementFromData } from './serverEntitlement';
 import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
 
 export * from './errors';
@@ -25,12 +26,18 @@ export * from './types';
  * - The same entitlement reaches Firestore `entitlements/{uid}` through the `revenuecatWebhook`
  *   Cloud Function, and `syncPlayEntitlement` is called after a purchase or restore so the AI
  *   functions see it straight away.
+ * - A plan bought on the website is in Firestore only, so that record is read too (at sign-in, whenever the app comes
+ *   back to the front, and before a purchase, so nobody pays twice). `combined` decides which plan counts.
  * - With no RevenueCat key, a release build can't sell anything. Only a development build
  *   (`__DEV__`) falls back to a PREVIEW unlock that is never charged, so the stub can't ship.
  */
 const API_KEY = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
 const LIVE = Boolean(API_KEY);
 const PREVIEW = !LIVE && __DEV__;
+/** How long to wait before asking the server again after it couldn't be reached. */
+const SERVER_RETRY_MS = 30_000;
+/** The longest the app waits for the plan checks before it opens. */
+const START_WAIT_MS = 6_000;
 const STORE_NAME = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
 /**
@@ -41,15 +48,37 @@ const packageFor = (offering: { availablePackages: PurchasesPackage[] } | null |
   offering?.availablePackages.find((p) => p.identifier === plan);
 
 const listeners = new Set<(e: Entitlement) => void>();
-let current: Entitlement = NO_ENTITLEMENT;
+/** What this phone's store says. `null` until it has answered. */
+let store: Entitlement | null = null;
+/** What the server says. `null` until it has answered. */
+let server: Entitlement | null = null;
+/** The signed-in person both of those belong to. */
+let owner: string | null = null;
 let latestInfo: CustomerInfo | null = null;
 let configured = false;
 
+const current = () => combined(store, server);
+const tell = () => listeners.forEach((l) => l(current()));
+
+/** Takes in the store's answer. Returns the store's own plan, which is what a purchase or restore has to check. */
 function publish(info: CustomerInfo): Entitlement {
   latestInfo = info;
-  current = entitlementFromCustomerInfo(info);
-  listeners.forEach((l) => l(current));
-  return current;
+  store = entitlementFromCustomerInfo(info);
+  tell();
+  return store;
+}
+
+/** Asks the server for this person's plan. Keeps the last answer when it can't be reached. True when it answered. */
+async function readServer(uid: string): Promise<boolean> {
+  try {
+    const next = entitlementFromData(await readPlanRecord(uid));
+    if (owner === uid) server = next;
+    return true;
+  } catch (err) {
+    // No connection is not a fault of ours; anything else is worth knowing about.
+    if (!(err instanceof AccountError && err.code === 'unavailable')) reportError(err, 'billing', { step: 'server-plan' });
+    return false;
+  }
 }
 
 /** Points RevenueCat at this Firebase user (configuring the SDK the first time) and returns their purchases. */
@@ -102,32 +131,65 @@ export const billing: BillingService = {
     Platform.OS === 'android' && e.pro && e.status === 'active' && e.renewsAt !== null && (e.source === 'play_store' || (PREVIEW && e.source === 'preview')),
 
   subscribe(uid, onChange) {
-    if (!LIVE) {
-      current = NO_ENTITLEMENT;
-      listeners.add(onChange);
-      onChange(current);
-      return () => listeners.delete(onChange);
+    if (owner !== uid) {
+      owner = uid;
+      store = LIVE ? null : NO_ENTITLEMENT;
+      server = null;
+      latestInfo = null;
     }
-
     let active = true;
+    // Held back until a plan is found or both have been asked, so a paid person never sees the tools locked for a
+    // moment. A slow connection holds the app for START_WAIT_MS at most; a later answer still arrives.
+    let ready = false;
+    const handler = (e: Entitlement) => {
+      if (e.pro) ready = true;
+      if (active && ready) onChange(e);
+    };
+    listeners.add(handler);
     const onUpdate = (info: CustomerInfo) => {
       if (active) publish(info);
     };
-    const handler = (e: Entitlement) => onChange(e);
-    listeners.add(handler);
-    identify(uid)
-      .then((info) => {
+
+    const askStore = async () => {
+      if (!LIVE) return;
+      try {
+        const info = await identify(uid);
         if (!active) return;
         Purchases.addCustomerInfoUpdateListener(onUpdate);
         if (publish(info).pro) void syncServer();
-      })
-      .catch((err) => {
+      } catch (err) {
+        // An unreachable store must not keep the app loading; the server's record still counts.
         reportError(err, 'billing', { step: 'identify' });
-        // An unreachable store is treated as "no plan found" so the app can open the paywall instead of loading forever.
-        if (active) onChange(NO_ENTITLEMENT);
-      });
+      }
+    };
+
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const askServer = async () => {
+      clearTimeout(retry);
+      const answered = await readServer(uid);
+      if (!active) return;
+      if (answered) tell();
+      else retry = setTimeout(askServer, SERVER_RETRY_MS);
+    };
+
+    const start = () => {
+      clearTimeout(waited);
+      if (ready) return;
+      ready = true;
+      handler(current());
+    };
+    const waited = setTimeout(start, START_WAIT_MS);
+    void Promise.all([askStore(), askServer()]).then(start);
+    // Back from the browser, perhaps with a plan just bought or canceled on the website.
+    const front = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void askServer();
+    });
+
     return () => {
       active = false;
+      clearTimeout(retry);
+      clearTimeout(waited);
+      front.remove();
       listeners.delete(handler);
       if (configured) Purchases.removeCustomerInfoUpdateListener(onUpdate);
     };
@@ -135,12 +197,23 @@ export const billing: BillingService = {
 
   async purchase(plan: PlanId) {
     if (PREVIEW) {
-      current = { ...NO_ENTITLEMENT, pro: true, plan, status: 'preview', source: 'preview' };
-      listeners.forEach((l) => l(current));
+      store = { ...NO_ENTITLEMENT, pro: true, plan, status: 'preview', source: 'preview' };
+      tell();
       return 'unlocked';
     }
     if (!LIVE || !configured) {
       throw new BillingError('Purchases aren’t available in this version of the app yet. Please try again later.', 'not-configured');
+    }
+
+    // A plan already paid for on the website: turn it on instead of selling a second one. If the website's record has
+    // never been read, don't sell blind.
+    const answered = owner !== null && (await readServer(owner));
+    if (!answered && !server) {
+      throw new BillingError('Couldn’t check your account for a plan you already have. Check your connection and try again.', 'network');
+    }
+    if (current().pro) {
+      tell();
+      return 'unlocked';
     }
 
     try {
@@ -179,12 +252,12 @@ export const billing: BillingService = {
   },
 
   async changePlan(plan: PlanId) {
-    const from = current.plan;
+    const from = store?.plan ?? null;
     if (!from || from === plan) throw new BillingError('That is already your plan.', 'not-available');
     const kind = changeKind(from, plan);
     if (PREVIEW) {
-      current = { ...current, plan };
-      listeners.forEach((l) => l(current));
+      store = { ...(store ?? NO_ENTITLEMENT), plan };
+      tell();
       return kind === 'upgrade' ? 'changed' : 'scheduled';
     }
     if (!LIVE || !configured) {
@@ -221,14 +294,17 @@ export const billing: BillingService = {
     await Linking.openURL(managementUrl(latestInfo, Platform.OS === 'ios' ? 'ios' : 'android'));
   },
 
-  /** Asks the store for purchases made with this Google account (a new phone, a reinstall). Never charges. */
-  async restore() {
-    // In preview there is no store to ask, so this only reports what this session already has. It never unlocks a plan.
-    if (!LIVE) return current.pro ? 'restored' : 'none';
-    if (!configured) return 'none';
-    const info = await Purchases.restorePurchases();
-    const entitlement = publish(info);
-    if (entitlement.pro) void syncServer();
-    return entitlement.pro ? 'restored' : 'none';
+  /** Asks the website's record, then the store for purchases made with this Google account (a new phone, a reinstall). Never charges. */
+  async restore(uid) {
+    const answered = await readServer(uid);
+    if (answered) tell();
+    if (current().pro) return 'restored';
+    // In preview there is no store to ask. It never unlocks a plan.
+    if (LIVE && configured && publish(await Purchases.restorePurchases()).pro) {
+      void syncServer();
+      return 'restored';
+    }
+    if (!answered) throw new BillingError('Couldn’t check your purchases. Check your connection and try again.', 'network');
+    return 'none';
   },
 };

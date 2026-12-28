@@ -1,5 +1,11 @@
 # Handover
 
+## 28 December 2026 (website plans work in the Android app)
+
+- The phone app asked only RevenueCat, so a plan bought on the website showed as Free there. It now also reads `entitlements/{uid}` over Firestore's REST API with the person's own sign-in (`readPlanRecord` in `src/lib/account.ts`; no new native module, rules unchanged, no deploy): at sign-in, when the app comes back to the front, before a purchase (so nobody pays twice) and on Restore. `combined` in `src/lib/billing/serverEntitlement.ts` picks the plan: the higher one, the store's on a tie, and the server's copy of a store purchase only while the store can't be asked.
+- Checked by running the real `billing/index.ts` in Node with a stand-in store against the Firestore emulator and our rules: website plan, no plan, ended plan, both plans, store down, offline then online, buying after paying on the web, someone else's record (403). Not checked: a real phone.
+- A website plan bought in Stripe test mode unlocks the app's buttons, but the server still refuses it AI unless the account is in `AI_TEST_USERS`.
+
 ## 27 December 2026 (bigger photo on phones, arrows on the tool strip)
 
 - Owner's request for Android; the phone web layout shares the code. The photo is the biggest thing on screen: a new edit starts with no border (`START_DOC.padding` 0, was 6; this also changes the export of a new edit, on every platform), the preview margin on phones is 4 px (was 16), and the tool panel is at most 21% of the window (was 30%), so more of it scrolls. On a 390 x 844 screen a landscape photo went from 228 to 353 px wide.
