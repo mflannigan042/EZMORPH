@@ -144,7 +144,7 @@ export function CompressPanel() {
 
 const local = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.md, paddingVertical: 2 },
-  rowLabel: { color: Colors.muted, fontSize: 13, flexShrink: 1 },
-  rowValue: { color: Colors.cream, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rowLabel: { color: Colors.muted, fontSize: 15, flexShrink: 1 },
+  rowValue: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
 });

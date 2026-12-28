@@ -33,5 +33,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
-  text: { ...Type.small, color: Colors.cream, textAlign: 'center', lineHeight: 18 },
+  text: { ...Type.small, color: Colors.cream, textAlign: 'center', lineHeight: 22 },
 });

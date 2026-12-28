@@ -33,5 +33,5 @@ export function AppError({ error, retry }: ErrorBoundaryProps) {
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'center', gap: Spacing.lg },
   title: { ...Type.title, color: Colors.cream },
-  body: { ...Type.body, color: Colors.muted, lineHeight: 24 },
+  body: { ...Type.body, color: Colors.muted, lineHeight: 26 },
 });

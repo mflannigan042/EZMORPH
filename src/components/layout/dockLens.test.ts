@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { ITEM_W, itemLeft, scrollToShow, stripWidth } from './dockLens.ts';
 
 test('a tool already in sight does not scroll the strip', () => {
-  assert.equal(scrollToShow(0, 0, 300, 10), null);
-  assert.equal(scrollToShow(2, 0, 300, 10), null);
+  assert.equal(scrollToShow(0, 0, stripWidth(3), 10), null);
+  assert.equal(scrollToShow(2, 0, stripWidth(3), 10), null);
 });
 
 test('a tool cut off at either side is brought wholly into sight, within the strip', () => {

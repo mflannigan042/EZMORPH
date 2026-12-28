@@ -220,8 +220,8 @@ export const styles = StyleSheet.create({
     borderColor: Colors.line,
     padding: Spacing.lg,
   },
-  times: { color: Colors.muted, fontSize: 18, paddingBottom: 12 },
-  hint: { color: Colors.muted, fontSize: 12, paddingBottom: 14 },
+  times: { color: Colors.muted, fontSize: 19, paddingBottom: 12 },
+  hint: { color: Colors.muted, fontSize: 14, paddingBottom: 14 },
   sizeInput: { width: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gapTop: { marginTop: Spacing.lg },
@@ -237,7 +237,7 @@ export const styles = StyleSheet.create({
   },
   stickerGlyph: { color: Colors.cream, fontSize: 22 },
   emojiGlyph: { fontSize: 26 },
-    aiText: { color: Colors.muted, lineHeight: 21 },
+  aiText: { color: Colors.muted, fontSize: 16, lineHeight: 23 },
   input: {
     minHeight: 48,
     borderRadius: Radius.md,
@@ -247,6 +247,6 @@ export const styles = StyleSheet.create({
     color: Colors.cream,
     paddingLeft: Spacing.md,
     paddingRight: Spacing.md + 40,
-    fontSize: 16,
+    fontSize: 17,
   },
 });

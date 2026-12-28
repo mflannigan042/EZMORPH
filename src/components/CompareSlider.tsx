@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  knobText: { color: Colors.onChipOn, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  knobText: { color: Colors.onChipOn, fontSize: 13, fontWeight: '700', letterSpacing: 2 },
   label: {
     position: 'absolute',
     maxWidth: '46%',
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   labelLeft: { left: Spacing.sm },
   // Teal marks the "after" side only.
   labelRight: { right: Spacing.sm, borderWidth: 1, borderColor: Colors.glow },
-  labelText: { color: Colors.cream, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  labelText: { color: Colors.cream, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.panel },
   busy: {
@@ -246,11 +246,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.scrim,
   },
-  busyText: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  busyText: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
   switchRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   switchText: { flex: 1, gap: 2 },
-  switchLabel: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
-  switchHint: { color: Colors.muted, fontSize: 12 },
+  switchLabel: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
+  switchHint: { color: Colors.muted, fontSize: 14 },
   track: {
     width: 48,
     height: 28,

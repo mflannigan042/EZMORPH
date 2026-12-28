@@ -42,7 +42,7 @@ import { GARLAND, placeGarland } from '@/features/art/artIds';
 import { trackFor } from '@/features/background/shapeTrack';
 import { Backdrop, Painted } from '@/features/background/Backdrop';
 import { backgroundImage } from '@/features/background/photo';
-import { borderPad, photoFill, photoRoom, photoSlack, shapeOf, type BgShapeId } from '@/features/background/shape';
+import { borderPad, photoRoom, photoSlack, shapeOf, type BgShapeId } from '@/features/background/shape';
 import { blurOf, type BackdropSettings, type BackgroundKind } from '@/features/background/spec';
 import { FALLBACK_FAMILIES, familyOf } from '@/features/editor/fonts';
 import { parseColor } from '@/features/color/colorMath';
@@ -186,7 +186,6 @@ function placePhoto(image: SkImage, width: number, height: number, state: EditSt
     panX: state.panX,
     panY: state.panY,
     slack: photoSlack(shape),
-    fill: photoFill(shape),
   });
   const { s, sx, sy, dw, dh } = fitted;
   const dx = room.x + fitted.dx;

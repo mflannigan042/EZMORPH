@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   },
   thumb: { width: '100%', height: '100%' },
   none: { ...Type.small, color: Colors.muted },
-  name: { ...Type.small, fontSize: 14, color: Colors.cream },
+  name: { ...Type.small, fontSize: 16, color: Colors.cream },
   date: { ...Type.small, fontWeight: '400', color: Colors.muted },
   again: { ...Type.small, fontWeight: '700', color: Colors.emberHot },
 });

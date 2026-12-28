@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BG_SHAPES, photoRoom } from './shape.ts';
+import { BG_SHAPES, shapeExtent } from './shape.ts';
 import { trackFor } from './shapeTrack.ts';
 
 test('a full background has no outline to follow', () => assert.equal(trackFor('full', 400, 400), null));
@@ -30,12 +30,12 @@ test('corners are found, and a point never crosses to the other side of a narrow
   assert.ok(Math.hypot(tip.x - deep.x, tip.y - deep.y) < 5, 'stops halfway across the tip');
 });
 
-test('the room for the photo is where each shape really is', () => {
+test('the preview closes in on where each shape really is', () => {
   for (const { id } of BG_SHAPES) {
     if (id === 'full') continue;
     const at = trackFor(id, 1000, 1000)!.line(0).match(/[\d.]+/g)!.map(Number);
     const [xs, ys] = [at.filter((_, i) => i % 2 === 0), at.filter((_, i) => i % 2 === 1)];
-    const room = photoRoom(id, 1000, 1000);
+    const room = shapeExtent(id, 1000, 1000);
     const real = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     [room.x, room.y, room.x + room.w, room.y + room.h].forEach((v, i) => assert.ok(Math.abs(v - real[i]) < 2, `${id} side ${i}: ${v} and ${real[i]}`));
   }

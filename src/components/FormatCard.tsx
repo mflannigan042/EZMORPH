@@ -82,6 +82,6 @@ const styles = StyleSheet.create({
   tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
   well: { height: FRAME_BOX.h, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
   frame: { backgroundColor: Colors.ink, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line },
-  name: { color: Colors.cream, fontSize: 13, fontWeight: '700' },
-  dims: { color: Colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  name: { color: Colors.cream, fontSize: 15, fontWeight: '700' },
+  dims: { color: Colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
 });

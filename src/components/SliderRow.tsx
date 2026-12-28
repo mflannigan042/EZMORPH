@@ -58,6 +58,6 @@ export function SliderRow({
 const styles = StyleSheet.create({
   row: { marginTop: Spacing.lg },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  value: { color: Colors.white, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  value: { color: Colors.white, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   slider: { height: 44 }, // 44 px target; the track and thumb stay centred in it
 });

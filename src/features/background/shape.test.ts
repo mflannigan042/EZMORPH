@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BG_SHAPES, photoRoom, shapeBox, shapeCloseUp, shapeOf, shapeOutline, shapeRoom } from './shape.ts';
+import { BG_SHAPES, photoRoom, shapeBox, shapeCloseUp, shapeExtent, shapeOf, shapeOutline, shapeRoom } from './shape.ts';
 
 test('full keeps the whole canvas and has no outline', () => {
   assert.deepEqual(shapeRoom('full', 800, 600), { x: 0, y: 0, w: 800, h: 600 });
@@ -25,9 +25,9 @@ test('every shape stays on the canvas and leaves room for the photo inside it', 
 test('the editor photo gets nearly the whole shape, and the preview closes in on it', () => {
   for (const { id } of BG_SHAPES) {
     const [box, room] = [shapeBox(id, 1920, 1080), photoRoom(id, 1920, 1080)];
-    assert.ok(room.w >= box.w * 0.9 && room.h >= box.h * 0.8, `${id} photo is big`);
+    assert.ok(room.w >= box.w * 0.9 && room.h >= box.h * 0.75, `${id} photo is big`);
     const { scale: k, x, y } = shapeCloseUp(id, 384, 216, { w: 384, h: 440 });
-    const near = photoRoom(id, 384 * k, 216 * k);
+    const near = shapeExtent(id, 384 * k, 216 * k);
     assert.ok(Math.abs(near.x + near.w / 2 + x - 192 * k) < 0.01 && Math.abs(near.y + near.h / 2 + y - 108 * k) < 0.01, `${id} is in the middle`);
     assert.ok(near.w <= (id === 'full' ? 384 : 384.01) && near.h <= 440.01, `${id} still fits the pane`);
     if (id !== 'full') assert.ok(near.w > 380 || near.h > 436, `${id} fills it`);

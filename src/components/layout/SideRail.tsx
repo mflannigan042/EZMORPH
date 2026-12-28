@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   inner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   itemNarrow: { justifyContent: 'center', paddingHorizontal: 0 },
   itemOn: { ...selectionGlow, backgroundColor: Colors.panel },
-  label: { fontSize: 16, fontWeight: '700', color: Colors.white },
+  label: { fontSize: 17, fontWeight: '700', color: Colors.white },
   locked: { opacity: 0.7 },
   mark: { marginLeft: 'auto' },
   bottom: { padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.line },

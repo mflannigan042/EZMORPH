@@ -151,8 +151,8 @@ type Drag = {
 /** How long a still press takes to pick a picture up, and how far a finger may drift while it does. */
 const HOLD_MS = 350;
 const HOLD_SLOP = 8;
-const LAYER_BUTTONS_W = 96;
-const LAYER_BUTTONS_H = 44;
+const LAYER_BUTTONS_W = 124;
+const LAYER_BUTTONS_H = 58;
 
 /**
  * The collage at the chosen canvas size, fitted into the box. Drag to move a photo inside its cell;
@@ -305,8 +305,8 @@ function CollagePreview({
                 top: Math.max(0, sel.y + sel.h + 4 + LAYER_BUTTONS_H <= ph ? sel.y + sel.h + 4 : Math.min(ph, sel.y + sel.h) - LAYER_BUTTONS_H - 4),
               },
             ]}>
-            <IconButton icon="moveBackward" label="Move backward" tone="ghost" disabled={order[0] === selected} onPress={() => onLayer(slots[selected].id, -1)} />
-            <IconButton icon="moveForward" label="Move forward" tone="ghost" disabled={order[order.length - 1] === selected} onPress={() => onLayer(slots[selected].id, 1)} />
+            <IconButton big icon="moveBackward" label="Move backward" tone="ghost" disabled={order[0] === selected} onPress={() => onLayer(slots[selected].id, -1)} />
+            <IconButton big icon="moveForward" label="Move forward" tone="ghost" disabled={order[order.length - 1] === selected} onPress={() => onLayer(slots[selected].id, 1)} />
           </View>
         ) : null}
         {slots.map((s, i) =>
@@ -325,7 +325,7 @@ function CollagePreview({
                 { left: rects[i].x, top: rects[i].y, width: rects[i].w, height: rects[i].h, borderRadius: Math.min(radius, rects[i].w / 2, rects[i].h / 2) },
               ]}>
               <View style={styles.addPill}>
-                <Icon name="upload" size={16} />
+                <Icon name="upload" size={22} />
                 <Text style={styles.addPillText}>Add photos</Text>
               </View>
             </HoverPressable>
@@ -912,17 +912,17 @@ const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' },
   section: { marginTop: Spacing.lg },
-  hint: { color: Colors.muted, fontSize: 13, lineHeight: 18, marginTop: Spacing.md },
+  hint: { color: Colors.muted, fontSize: 15, lineHeight: 22, marginTop: Spacing.md },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.xl },
   emptyTitle: { ...Type.title, color: Colors.white },
-  emptyText: { color: Colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 320 },
+  emptyText: { color: Colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'center', maxWidth: 320 },
   emptyCell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   addPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: Spacing.md,
+    minHeight: 52,
+    paddingHorizontal: Spacing.xl,
     borderRadius: Radius.pill,
     backgroundColor: Colors.panel,
     borderWidth: 1,

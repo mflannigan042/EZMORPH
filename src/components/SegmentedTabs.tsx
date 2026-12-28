@@ -74,6 +74,6 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, minHeight: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tabOn: { ...selectionGlow, backgroundColor: Colors.raised },
-  text: { color: Colors.muted, fontSize: 14, fontWeight: '700' },
+  text: { color: Colors.muted, fontSize: 16, fontWeight: '700' },
   textOn: { color: Colors.cream },
 });

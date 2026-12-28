@@ -1,7 +1,7 @@
 /** Where things sit in the phone's tool strip. Pure, so it can be tested. */
 
 /** Every button is this wide, so the glass keeps its shape as it slides. "Resize & crop" fits with room at the glass's rounded sides. */
-export const ITEM_W = 96;
+export const ITEM_W = 112;
 /** Room before the first button and after the last. */
 export const EDGE = 6;
 

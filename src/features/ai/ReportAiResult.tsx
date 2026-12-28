@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
-  text: { ...Type.small, color: Colors.muted, lineHeight: 20 },
+  text: { ...Type.small, color: Colors.muted, lineHeight: 23 },
   error: { ...Type.small, color: Colors.danger },
   input: {
     minHeight: 48,
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.ink,
     color: Colors.cream,
     paddingHorizontal: Spacing.md,
-    fontSize: 16,
+    fontSize: 17,
   },
   note: { minHeight: 84, paddingTop: Spacing.sm, textAlignVertical: 'top' },
 });

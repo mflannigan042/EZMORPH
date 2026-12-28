@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   dock: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },
   list: { flex: 1 },
   previous: { transform: [{ rotate: '180deg' }] },
-  row: { height: 62, width: stripWidth(TOOLS.length), paddingHorizontal: EDGE, alignItems: 'center' },
+  row: { height: 66, width: stripWidth(TOOLS.length), paddingHorizontal: EDGE, alignItems: 'center' },
   well: { position: 'absolute', left: 0, right: 0, top: 5, bottom: 5, borderRadius: 26, backgroundColor: GlassColors.well },
   // Taller than the strip it slides over, as a drop of glass would bulge. The insets are its shine and the blue it bends
   // light into at both sides.
@@ -189,9 +189,9 @@ const styles = StyleSheet.create({
     borderColor: GlassColors.rim,
     boxShadow: `inset 0px 2px 2px -1px ${GlassColors.shine}, inset 0px -2px 2px -1px ${GlassColors.rim}, inset 5px 0px 5px -4px ${GlassColors.bend}, inset -5px 0px 5px -4px ${GlassColors.bend}, 0px 4px 10px -2px ${GlassColors.shade}`,
   },
-  item: { width: ITEM_W, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  item: { width: ITEM_W, height: 56, borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   content: { alignItems: 'center', gap: 2 },
   halo: { position: 'absolute', left: 9, top: 9, width: 4, height: 4, borderRadius: 2, boxShadow: `0px 0px 14px 9px ${GlassColors.halo}` },
-  label: { ...Type.small, fontSize: 13, fontWeight: '700', color: Colors.white },
+  label: { ...Type.small, fontSize: 15, fontWeight: '700', color: Colors.white },
   locked: { opacity: 0.7 },
 });

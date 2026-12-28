@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tileWide: { alignItems: 'flex-start', justifyContent: 'flex-start', padding: Spacing.lg, gap: Spacing.sm, minHeight: 124 },
-  label: { ...Type.small, fontSize: 14, color: Colors.cream },
+  label: { ...Type.small, fontSize: 16, color: Colors.cream },
   locked: { opacity: 0.5 },
   labelLocked: { color: Colors.muted },
   markWide: { position: 'absolute', top: Spacing.lg, right: Spacing.lg },

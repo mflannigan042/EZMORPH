@@ -43,8 +43,6 @@ export type FitInput = {
   panY: number;
   /** The least the photo can move either way, as a share of its size. 0 when unset. */
   slack?: number;
-  /** With `contain`: how much bigger than wholly in view it may be to fill the frame. 1 when unset. */
-  fill?: number;
 };
 
 export type FitLayout = {
@@ -63,11 +61,10 @@ export type FitLayout = {
   overflowY: number;
 };
 
-export function fitLayout({ ow, oh, width, height, pad, fit, zoom, panX, panY, slack = 0, fill = 1 }: FitInput): FitLayout {
+export function fitLayout({ ow, oh, width, height, pad, fit, zoom, panX, panY, slack = 0 }: FitInput): FitLayout {
   const aw = width - 2 * pad;
   const ah = height - 2 * pad;
-  const [whole, full] = [Math.min(aw / ow, ah / oh), Math.max(aw / ow, ah / oh)];
-  const base = fit === 'contain' ? Math.min(full, whole * fill) : full;
+  const base = fit === 'contain' ? Math.min(aw / ow, ah / oh) : Math.max(aw / ow, ah / oh);
   const sx = (fit === 'stretch' ? aw / ow : base) * zoom;
   const sy = (fit === 'stretch' ? ah / oh : base) * zoom;
   const s = (sx + sy) / 2;

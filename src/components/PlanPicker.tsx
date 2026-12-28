@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOn: { borderColor: Colors.chipOn, backgroundColor: Colors.chipOn },
-  name: { color: Colors.cream, fontSize: 17, fontWeight: '700' },
-  note: { color: Colors.muted, fontSize: 13 },
-  price: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  name: { color: Colors.cream, fontSize: 18, fontWeight: '700' },
+  note: { color: Colors.muted, fontSize: 15 },
+  price: { color: Colors.cream, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

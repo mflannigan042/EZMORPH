@@ -1,9 +1,11 @@
 # Handover
 
-## Bigger photo in the triangle, star and heart (28 December 2026)
+## Bigger text and buttons, brighter blue, bigger shapes on screen (28 December 2026)
 
-- At the owner's request the photo now reaches every tip of these three shapes (`photoFill` in `shape.ts`: up to 1.8 times "all of it in view"; Zoom still makes it smaller), their borders are about a third thinner for the same Border width (`BORDER`), and the preview closes in on the shape itself instead of its box (`shapeCloseUp`, which also centers it). Files follow the same rules, so saved projects with these shapes look different too.
+- Owner's request: everything was hard to read. All text is 1 to 2 px bigger, the two text blues are brighter (`Colors.cream`, `Colors.muted`), and the buttons on and around the preview are bigger (`big` on `IconButton` and `Chip`; Reset is now a real button).
+- Owner's request: a shape and its photo should look bigger on screen, with the photo inside the shape left as it was. The preview closes in on the shape itself instead of its box (`shapeCloseUp`), the margins are smaller, and on desktop the size line sits under the title instead of below the preview. Around a triangle or star the buttons float in the empty corners (`clearsCorners`, `floating` on `Workspace`), so the shape gets the full height. Files are not affected.
 - Fixed: choosing None after a picture border left its wide band, which kept the photo tiny.
+- Checked in Chrome at 1280 x 800, 1366 x 650 and phone size; not on an Android phone.
 
 ## Collage starts with your photo, tools grow under the mouse, white bold names (28 December 2026)
 
