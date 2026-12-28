@@ -1,5 +1,12 @@
 # Handover
 
+## Getting ready for Google Play (28 December 2026)
+
+- **Remove background** now has its button in the AI tab, as the paid plans promise. Checked in Chrome with a stand-in for Google's reply: see-through result, PNG export, and the message when a picture can't be cut out. Not run with the real AI yet. A failed cut-out counts as one AI edit, because the AI did its part, and the message says so.
+- `.github/workflows/android-release.yml` builds the signed `.aab` Google Play needs and uploads it nowhere. It stops at once while the signing secrets are missing. Not run yet; owner steps in `docs/play-release.md`.
+- `store/play/` has the listing text, icon, banner and five phone screenshots, made by `scripts/store/make.cjs`. The screens come from the website at phone size: retake them on a phone, and confirm or replace the two public-domain animal photos, before publishing.
+- Next: Firebase App Check (needs the owner in the Firebase console first), then the "Test mode" and "Preview build" notes as each part goes live.
+
 ## Bigger text and buttons, brighter blue, bigger shapes on screen (28 December 2026)
 
 - Owner's request: everything was hard to read. All text is 1 to 2 px bigger, the two text blues are brighter (`Colors.cream`, `Colors.muted`), and the buttons on and around the preview are bigger (`big` on `IconButton` and `Chip`; Reset is now a real button).
@@ -125,7 +132,6 @@
 - Upscale and AI edits carry a gold star on Home, the side rail and the phone dock, for everyone. On Free they also show a padlock and never open: a press shows a small message with See plans and Not now (`PremiumPrompt.tsx`, owner's choice; only a press on a locked tool may open it). A typed `?tool=ai` opens Resize instead (`isPremiumTool`, `isLocked` in `src/features/editor/tools.ts`; `PremiumMark`). Home shows "Paid plans only, See plans" under the tools.
 - "Everything in Free" is gone from Pro's list. "Everything in Pro" and "Everything in Ultimate" stay: they are what says the AI tools are included.
 - Driven in Chrome with a stand-in account, Free and Pro, phone, narrow and wide. Not checked: Android, a real checkout after onboarding.
-- Open: Pro's list promises background removal, but the AI tab has no button for it (`cutout` works in code; `AiPanel.tsx` lists only Expand, Swap background and Remove object).
 
 ## 27 December 2026 (Underwater filters)
 

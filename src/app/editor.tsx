@@ -918,7 +918,7 @@ export default function Editor() {
         err instanceof AccountError
           ? err.message
           : err instanceof CutoutError
-            ? 'The background couldn’t be removed cleanly this time. Try again, or try a photo where the subject stands out more.'
+            ? 'The background couldn’t be removed cleanly this time. Try a photo where the subject stands out more. The AI did its part, so this counts as one of your AI edits.'
             : 'The AI edit didn’t work. Try again.',
       );
     } finally {
