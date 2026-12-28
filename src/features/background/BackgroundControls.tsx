@@ -5,7 +5,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Chip } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { ColorPicker } from '@/features/color/ColorPicker';
-import { SLATE_BACKGROUND, isArtBackground } from '@/features/art/artIds';
+import { ART_BACKGROUNDS, artBackground } from '@/features/art/artIds';
 
 import { pickBackground } from './photo';
 import { BG_SHAPES, shapeOf } from './shape';
@@ -32,7 +32,7 @@ export function BackgroundControls({
 }) {
   const [error, setError] = useState<string | null>(null);
   const { kind } = value;
-  const ours = isArtBackground(value.bgPhoto);
+  const ours = artBackground(value.bgPhoto) !== null;
   const blur = blurOf(kind, value.bgBlur);
   const importPhoto = () => {
     setError(null);
@@ -52,8 +52,15 @@ export function BackgroundControls({
       {kind === 'blur' ? (
         <View style={styles.row}>
           <Chip label="Current photo" selected={!value.bgPhoto} onPress={() => onChange({ bgPhoto: undefined, ...(ours ? { bgBlur: undefined } : null) }, 'bg-current')} />
-          {/* Shown sharp to begin with: its scratches are the point. */}
-          <Chip label="Dark slate" selected={ours} onPress={() => onChange({ bgPhoto: SLATE_BACKGROUND, bgBlur: 0 }, 'bg-slate')} />
+          {/* Shown sharp to begin with: the scratches and the grain are the point. */}
+          {ART_BACKGROUNDS.map((b) => (
+            <Chip
+              key={b.id}
+              label={b.name}
+              selected={value.bgPhoto === b.id}
+              onPress={() => onChange({ bgPhoto: b.id, ...(ours ? null : { bgBlur: 0 }) }, 'bg-ours')}
+            />
+          ))}
           <Chip label={value.bgPhoto && !ours ? 'Imported photo (change)' : 'Import photo'} selected={!!value.bgPhoto && !ours} onPress={importPhoto} />
         </View>
       ) : null}

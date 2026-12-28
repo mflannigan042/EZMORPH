@@ -1,10 +1,15 @@
 /** Which of the app's own pictures an edit uses, and where the flowers go. Pure, so it can be tested. */
 import { shapeBox, type BgShapeId } from '../background/shape.ts';
 
-export type ArtId = 'slate' | 'garland';
+import { ART_FRAMES, artOf, type FrameArtId } from './artFrames.ts';
 
-/** What `bgPhoto` holds for a background of ours, in place of an imported photo's data. */
-export const SLATE_BACKGROUND = 'art:slate';
+export type ArtId = 'slate' | 'planks' | 'garland' | FrameArtId;
+
+/** The backgrounds of ours. `id` is what `bgPhoto` holds, in place of an imported photo's data. */
+export const ART_BACKGROUNDS: readonly { id: string; art: ArtId; name: string }[] = [
+  { id: 'art:slate', art: 'slate', name: 'Dark slate' },
+  { id: 'art:planks', art: 'planks', name: 'Rustic planks' },
+];
 
 /** The border that is a picture lying on the photo. It takes no room from the photo; Border width is its size. */
 export const GARLAND = { id: 'garland', name: 'Flower garland' } as const;
@@ -14,10 +19,14 @@ export const GARLAND_WIDTH = 10;
 
 export type ArtUser = { frame?: string; bgPhoto?: string };
 
-export const isArtBackground = (bgPhoto: string | undefined): boolean => bgPhoto === SLATE_BACKGROUND;
+/** Which picture of ours a background is, or null for an imported photo or none. */
+export const artBackground = (bgPhoto: string | undefined): ArtId | null => ART_BACKGROUNDS.find((b) => b.id === bgPhoto)?.art ?? null;
 
 export function artIn({ frame, bgPhoto }: ArtUser): ArtId[] {
-  return [...(isArtBackground(bgPhoto) ? (['slate'] as const) : []), ...(frame === GARLAND.id ? (['garland'] as const) : [])];
+  const style = ART_FRAMES.find((s) => s.id === frame);
+  const border: ArtId[] = frame === GARLAND.id ? ['garland'] : style ? artOf(style) : [];
+  const background = artBackground(bgPhoto);
+  return background ? [background, ...border] : border;
 }
 
 /** Width / height of the drawing. */

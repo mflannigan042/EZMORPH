@@ -1,4 +1,5 @@
 import {
+  Circle,
   BlurMask,
   Canvas,
   ColorMatrix,
@@ -19,6 +20,7 @@ import {
   Skia,
   StrokeJoin,
   TextAlign,
+  Vertices,
   rect,
   rrect,
   vec,
@@ -32,6 +34,8 @@ import {
 import { useMemo, type ReactNode } from 'react';
 
 import { artImage } from '@/features/art/art';
+import { artFrame, type Strip } from '@/features/art/artFrame';
+import { ART_FRAMES } from '@/features/art/artFrames';
 import { GARLAND, placeGarland } from '@/features/art/artIds';
 import { trackFor } from '@/features/background/shapeTrack';
 import { Backdrop } from '@/features/background/Backdrop';
@@ -288,6 +292,7 @@ export function EditorScene({ image, width, height, state, fonts }: SceneProps) 
       {photo}
       <Layers layers={state.layers.filter((l) => !l.behind)} fonts={fonts} width={width} height={height} slideW={slideW} />
       {state.frame === GARLAND.id ? <Garland percent={state.padding} width={width} height={height} slides={slides} shape={shape} tick={state.artTick} /> : null}
+      {ART_FRAMES.some((s) => s.id === state.frame) ? <PictureBorder id={state.frame} width={width} height={height} pad={pad} shape={shape} tick={state.artTick} /> : null}
       <FrameArt style={state.frame} color={state.frameColor} width={width} height={height} pad={pad} shape={shape} />
     </Group>
   );
@@ -312,6 +317,56 @@ function Garland({ percent, width, height, slides, shape }: { percent: number; w
           </Group>
         </Group>
       ))}
+    </Group>
+  );
+}
+
+/** A border made of our own pictures, laid along the canvas or a background shape (see artFrame.ts). */
+function PictureBorder({ id, width, height, pad, shape }: { id: string; width: number; height: number; pad: number; shape: BgShapeId; tick?: number }) {
+  'use no memo'; // the pictures are read from a store that fills later; `tick` says when
+  const frame = artFrame(id, width, height, pad, shape);
+  if (!frame) return null;
+  const band = Skia.Path.MakeFromSVGString(frame.band);
+  const outline = frame.outline ? Skia.Path.MakeFromSVGString(frame.outline) : null;
+  if (!band) return null;
+  const [bands, loose] = [frame.strips.filter((s) => s.solid), frame.strips.filter((s) => !s.solid)];
+  const strip = (s: Strip, i: number) => {
+    const image = artImage(s.art);
+    if (!image) return null;
+    const [kx, ky] = [image.width(), image.height()];
+    return (
+      <Vertices key={i} mode="triangles" vertices={s.points} textures={s.across.map((t) => vec(t.x * kx, t.y * ky))} indices={s.indices} opacity={s.light}>
+        <ImageShader image={image} tx={s.mirror ? 'mirror' : 'repeat'} ty={s.solid ? 'clamp' : 'decal'} sampling={SMOOTH} />
+      </Vertices>
+    );
+  };
+  const surface = frame.surface && artImage(frame.surface.art);
+  return (
+    <Group clip={outline ?? undefined}>
+      {frame.base ? <Path path={band} color={frame.base} /> : null}
+      {frame.surface && surface ? (
+        <Path path={band}>
+          <ImageShader image={surface} tx="repeat" ty="repeat" sampling={SMOOTH} transform={[{ scale: frame.surface.size / surface.width() }]} />
+        </Path>
+      ) : null}
+      {bands.length ? <Group clip={band}>{bands.map(strip)}</Group> : null}
+      {loose.map(strip)}
+      {frame.rim ? <Path path={frame.rim.d} color={frame.rim.color} style="stroke" strokeWidth={frame.rim.width} strokeJoin="round" /> : null}
+      {frame.joints ? <Path path={frame.joints} color={WOOD_GAP} style="stroke" strokeWidth={pad * 0.022} /> : null}
+      {frame.nails.map((n, i) => (
+        <Group key={i}>
+          <Circle cx={n.x} cy={n.y} r={pad * 0.052} color={WOOD_NAIL} />
+          <Circle cx={n.x - pad * 0.016} cy={n.y - pad * 0.018} r={pad * 0.014} color={WOOD_SHINE} />
+        </Group>
+      ))}
+      {frame.stamps.map((s, i) => {
+        const image = artImage(s.art);
+        return image ? (
+          <Group key={i} transform={[{ translateX: s.x }, { translateY: s.y }, { rotate: (s.turn * Math.PI) / 180 }]}>
+            <Image image={image} x={-s.w / 2} y={-s.h / 2} width={s.w} height={s.h} fit="fill" sampling={SMOOTH} />
+          </Group>
+        ) : null;
+      })}
     </Group>
   );
 }
@@ -344,6 +399,11 @@ function FrameArt(props: { style: string; color: string; width: number; height: 
     </Group>
   );
 }
+
+/** The gap between boards, and the nails. Part of the picture, so not theme colors. */
+const WOOD_GAP = 'rgba(12,5,3,0.85)';
+const WOOD_NAIL = '#130B09';
+const WOOD_SHINE = 'rgba(255,225,200,0.45)';
 
 const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 

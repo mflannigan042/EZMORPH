@@ -1,5 +1,14 @@
 # Handover
 
+## Picture borders and Rustic planks (28 December 2026)
+
+- Thirteen borders laid from our own pictures: Rustic planks and Cabin wood (the owner's two wood examples), then Ornate gold, Gold flourish, Folk flowers, Painted yellow, Painted red, Paisley, Violet vine, Sun and chains, Taped photo, Rusty mesh and Molten plates (eleven more examples). **Rustic planks** is also a background (`art:planks`), in the editor and Collage; Cabin wood is a border only, as asked.
+- The examples were stock, shop and web pictures. Ours are drawn from scratch in the same styles by `scripts/art/wood.py` and `scripts/art/borders.cjs`; nothing of theirs is in the app.
+- `artFrames.ts` lists what each border is made of; `artFrame.ts` (pure, tested on every shape) bends the pictures along the canvas edge or a shape's outline as strips of triangles, with slanted corners; `PictureBorder` in `EditorCanvas.tsx` draws them. To add one: a picture in `scripts/art/borders.cjs`, its file in `art.ts`, a line in `ART_FRAMES`.
+- Flower patterns fit a whole number of flowers to each side, with one on every corner and in every dent. Detailed borders start wider (12 to 15%) so they can be made out. Gold, vine and chains lie on the background, so they look strongest on a plain color. Taped photo covers a little more of the bottom, like an instant photo.
+- Speed in Chrome without a graphics chip: 69 to 101 ms a step on Border width, the same as the older Brick and Flowers borders (82 to 95). Each border's pictures load only when it is picked.
+- Not checked on an Android phone.
+
 ## Stained Glass, Dark slate and Flower garland (28 December 2026)
 
 - **Stained Glass** is the 22nd filter (`stainedGlass.ts`): panes of bright glass between black lead, with enough of the photo showing that faces can be made out (the owner's choice of two versions).

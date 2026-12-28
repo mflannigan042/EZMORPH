@@ -4,10 +4,36 @@ import { useEffect, useState } from 'react';
 
 import { artIn, type ArtId, type ArtUser } from './artIds';
 
-/** Our own pictures, drawn by scripts/art/draw.py. They are not read until an edit uses one, so they cost nothing until then. */
+/** Our own pictures, drawn by scripts/art/. They are not read until an edit uses one, so they cost nothing until then. */
 const FILES: Record<ArtId, number> = {
   slate: require('@/assets/images/art-slate.webp'),
+  planks: require('@/assets/images/art-planks.webp'),
   garland: require('@/assets/images/art-garland.webp'),
+  'board-rustic': require('@/assets/images/art-board-rustic.webp'),
+  'board-cabin': require('@/assets/images/art-board-cabin.webp'),
+  folk: require('@/assets/images/art-folk.webp'),
+  'folk-stud': require('@/assets/images/art-folk-stud.webp'),
+  'painted-yellow': require('@/assets/images/art-painted-yellow.webp'),
+  'yellow-stud': require('@/assets/images/art-yellow-stud.webp'),
+  'painted-red': require('@/assets/images/art-painted-red.webp'),
+  'red-stud': require('@/assets/images/art-red-stud.webp'),
+  paisley: require('@/assets/images/art-paisley.webp'),
+  'paisley-stud': require('@/assets/images/art-paisley-stud.webp'),
+  'gold-bar': require('@/assets/images/art-gold-bar.webp'),
+  'gold-corner': require('@/assets/images/art-gold-corner.webp'),
+  'gold-crest': require('@/assets/images/art-gold-crest.webp'),
+  'flourish-line': require('@/assets/images/art-flourish-line.webp'),
+  'flourish-arm': require('@/assets/images/art-flourish-arm.webp'),
+  'violet-line': require('@/assets/images/art-violet-line.webp'),
+  'violet-vine': require('@/assets/images/art-violet-vine.webp'),
+  'violet-bud': require('@/assets/images/art-violet-bud.webp'),
+  'violet-root': require('@/assets/images/art-violet-root.webp'),
+  chains: require('@/assets/images/art-chains.webp'),
+  sun: require('@/assets/images/art-sun.webp'),
+  mesh: require('@/assets/images/art-mesh.webp'),
+  plates: require('@/assets/images/art-plates.webp'),
+  paper: require('@/assets/images/art-paper.webp'),
+  tape: require('@/assets/images/art-tape.webp'),
 };
 
 const ready = new Map<ArtId, SkImage>();

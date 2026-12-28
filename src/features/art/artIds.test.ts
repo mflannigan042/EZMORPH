@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { BG_SHAPES } from '../background/shape.ts';
-import { GARLAND, GARLAND_WIDTH, SLATE_BACKGROUND, artIn, placeGarland } from './artIds.ts';
+import { GARLAND, GARLAND_WIDTH, artIn, placeGarland } from './artIds.ts';
 
 test('an edit without our pictures loads none', () => {
   assert.deepEqual(artIn({ frame: 'brick', bgPhoto: 'data:image/jpeg;base64,AA' }), []);
   assert.deepEqual(artIn({ frame: 'none' }), []);
-  assert.deepEqual(artIn({ frame: GARLAND.id, bgPhoto: SLATE_BACKGROUND }), ['slate', 'garland']);
+  assert.deepEqual(artIn({ frame: GARLAND.id, bgPhoto: 'art:slate' }), ['slate', 'garland']);
+  assert.deepEqual(artIn({ frame: 'rustic-planks', bgPhoto: 'art:planks' }), ['planks', 'board-rustic']);
+  assert.deepEqual(artIn({ frame: 'cabin-wood' }), ['board-cabin']);
+  assert.deepEqual(artIn({ frame: 'sun-chains' }), ['chains', 'sun']);
 });
 
 test('the flowers grow with Border width, keep their shape and match at every size', () => {

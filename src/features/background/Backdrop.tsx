@@ -1,7 +1,7 @@
 import { Blur, ColorMatrix, Fill, Group, Image, LinearGradient, Rect, Skia, rect, vec, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
 
 import { Colors } from '@/constants/theme';
-import { isArtBackground } from '@/features/art/artIds';
+import { artBackground } from '@/features/art/artIds';
 
 import { backgroundImage } from './photo';
 import { shapeOf, shapeOutline } from './shape';
@@ -45,7 +45,7 @@ function Painted({ kind, color, current, width, height, span, ...s }: Props) {
   const blur = blurOf(kind, s.bgBlur);
   const custom = s.bgPhoto ? backgroundImage(s.bgPhoto) : null;
   // Our own background takes a moment to load. Until then a dark fill, not the photo it replaces.
-  if (kind === 'blur' && !custom && isArtBackground(s.bgPhoto)) return <Fill color={Colors.raised} />;
+  if (kind === 'blur' && !custom && artBackground(s.bgPhoto)) return <Fill color={Colors.raised} />;
   const photo: CurrentPhoto | null = custom
     ? { image: custom, w: custom.width(), h: custom.height(), transform: (x, y, k) => [{ translateX: x }, { translateY: y }, { scale: k }] }
     : current;
