@@ -1,6 +1,6 @@
 import { Platform, type ViewStyle } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, GlassColors } from '@/constants/theme';
 
 const CSS = `linear-gradient(135deg, ${Colors.emberStart}, ${Colors.emberEnd})`;
 
@@ -11,6 +11,14 @@ const CSS = `linear-gradient(135deg, ${Colors.emberStart}, ${Colors.emberEnd})`;
 export const emberGradient = Platform.select<ViewStyle>({
   web: { backgroundColor: Colors.emberHot, backgroundImage: CSS } as ViewStyle,
   default: { backgroundColor: Colors.emberHot, experimental_backgroundImage: CSS } as ViewStyle,
+}) as ViewStyle;
+
+const GLASS = `linear-gradient(180deg, ${GlassColors.top}, ${GlassColors.middle} 45%, ${GlassColors.bottom})`;
+
+/** The glass in the phone's tool strip. Without gradients it is evenly clear. */
+export const glassGradient = Platform.select<ViewStyle>({
+  web: { backgroundImage: GLASS } as ViewStyle,
+  default: { backgroundColor: GlassColors.middle, experimental_backgroundImage: GLASS } as ViewStyle,
 }) as ViewStyle;
 
 /** A translucent radial glow that fades out around the selected control's base surface. */

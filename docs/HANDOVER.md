@@ -1,5 +1,10 @@
 # Handover
 
+## Glass in the phone's tool strip (28 December 2026)
+
+- The owner asked for a "liquid glass" tab effect on the Android tool buttons and supplied a browser-only example for three tabs. `ToolDock` now has our own version in React Native: a piece of glass springs to the chosen tool, stretching a little on the way, and that tool's icon and name rise and glow. All names stay visible, unlike the example, because the strip has ten tools.
+- Every button is now 96 px wide so the glass keeps its shape (`dockLens.ts`, tested), and a tool that is partly out of sight is scrolled into view when it is chosen. With reduced motion the glass jumps instead of sliding. A phone-width website shows the same strip. Checked in Chrome only; Android older than 10 can't draw the inner shine.
+
 ## Wave in the side rail's tool buttons (28 December 2026)
 
 - The owner asked for a "wavy" list effect on the tool buttons at the left of the web app and supplied a `motion`/Tailwind example. `useWave` (maths in `wave.ts`, tested) is our own version with no new package. The Tools, Style and Create buttons sit in a gentle wave of up to 18 px, which moves on when the mouse passes over them, the rail scrolls, or another tool is chosen. Home, My images and Settings stay put.
