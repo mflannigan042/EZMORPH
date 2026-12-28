@@ -21,9 +21,9 @@ const PICTURED = [...ART_FRAMES.map((s) => ({ id: s.id, name: s.name, start: s.s
 export function BorderPanel() {
   const { doc, edit } = useEditor();
   const flowers = doc.frame === GARLAND.id;
-  // Flowers use Border width for their size, so taking them off takes the width with them.
-  const none = { frame: 'none', ...(flowers ? { padding: 0 } : null) };
   const themed = PICTURED.some((s) => s.id === doc.frame);
+  // Choosing one of these made room for it, so taking it off gives that room back to the photo.
+  const none = { frame: 'none', ...(flowers || themed ? { padding: 0 } : null) };
   return (
     <>
       <Card title="Border">

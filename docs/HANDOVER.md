@@ -1,5 +1,10 @@
 # Handover
 
+## Bigger photo in the triangle, star and heart (28 December 2026)
+
+- At the owner's request the photo now reaches every tip of these three shapes (`photoFill` in `shape.ts`: up to 1.8 times "all of it in view"; Zoom still makes it smaller), their borders are about a third thinner for the same Border width (`BORDER`), and the preview closes in on the shape itself instead of its box (`shapeCloseUp`, which also centers it). Files follow the same rules, so saved projects with these shapes look different too.
+- Fixed: choosing None after a picture border left its wide band, which kept the photo tiny.
+
 ## Collage starts with your photo, tools grow under the mouse, white bold names (28 December 2026)
 
 - Opening Collage now puts the photo being worked on in the first cell, drawn with its edits as an export would be (`src/features/collage/CurrentPhoto.tsx`), next to an empty cell, and asks for the others ("Choose photos"; "Add photos" in the empty cell takes several at once). While it is the only photo in, it follows later edits; a collage with other photos is never changed (`startPhoto.ts`, tested). After Clear all it comes back the next time Collage is opened.

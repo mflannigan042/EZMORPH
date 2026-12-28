@@ -26,13 +26,13 @@ const ROOM: Record<Exclude<BgShapeId, 'full'>, [number, number, number, number]>
   heart: [0.21, 0.205, 0.79, 0.65],
 };
 
-/** The part of the shape's box the editor's photo fits. The photo is big and the shape's own edge trims it. */
-const PHOTO_ROOM: typeof ROOM = {
+/** Where the shape itself is in its box, which is where the editor's photo goes. The shape's own edge trims it. */
+const EXTENT: typeof ROOM = {
   circle: [0, 0, 1, 1],
   square: [0, 0, 1, 1],
-  triangle: [0.02, 0.2, 0.98, 0.98],
-  star: [0.02, 0.06, 0.98, 0.94],
-  heart: [0.04, 0.04, 0.96, 0.86],
+  triangle: [0.02, 0.02, 0.98, 0.98],
+  star: [0.043, 0.02, 0.957, 0.888],
+  heart: [0.04, 0.06, 0.96, 0.9],
 };
 
 /** A saved or unknown id reads as `full`; a see-through background has no shape to see. */
@@ -52,27 +52,34 @@ export function shapeOutline(shape: BgShapeId, width: number, height: number): s
   return photoShapePath(shape, shapeBox(shape, width, height));
 }
 
-/** Where the editor's photo goes: nearly the whole shape. */
-export const photoRoom = (shape: BgShapeId, width: number, height: number): Box => roomIn(PHOTO_ROOM, shape, width, height);
+/** Where the editor's photo goes: the whole shape. */
+export const photoRoom = (shape: BgShapeId, width: number, height: number): Box => roomIn(EXTENT, shape, width, height);
+
+/**
+ * How much bigger than "all of it in view" the photo may be so that it reaches every tip of the shape. These three trim
+ * much of it anyway, and gaps in their tips made the photo look small. A very long photo stops here instead of filling.
+ */
+export const photoFill = (shape: BgShapeId): number => (shape === 'triangle' || shape === 'star' || shape === 'heart' ? 1.8 : 1);
 
 /** Where a collage's cells go. */
 export const shapeRoom = (shape: BgShapeId, width: number, height: number): Box => roomIn(ROOM, shape, width, height);
 
 /** Narrow shapes get a thinner border for the same Border width, so it doesn't use up the room for the photo. */
-const BORDER: Record<BgShapeId, number> = { full: 1, circle: 1, square: 1, heart: 0.8, triangle: 0.7, star: 0.5 };
+const BORDER: Record<BgShapeId, number> = { full: 1, circle: 1, square: 1, heart: 0.55, triangle: 0.45, star: 0.34 };
 export const borderPad = (shape: BgShapeId, short: number, percent: number): number => Math.round((short * percent * BORDER[shape]) / 100);
 
 /** How far the photo can be dragged past its usual limit, as a share of its size: a shape trims it, so people choose what shows. */
 export const photoSlack = (shape: BgShapeId): number => (shape === 'full' ? 0 : 0.3);
 
 /**
- * How much bigger the preview may be drawn so the shape, not the empty canvas around it, fills a pane.
- * `width` x `height` is the canvas as it fits the pane.
+ * How much bigger the preview may be drawn so the shape, not the empty canvas around it, fills a pane, and how far to
+ * move it (at that size) to put the shape in the middle. `width` x `height` is the canvas as it fits the pane.
  */
-export function shapeCloseUp(shape: BgShapeId, width: number, height: number, pane: { w: number; h: number }): number {
-  if (shape === 'full' || width <= 0 || height <= 0) return 1;
-  const b = shapeBox(shape, width, height);
-  return Math.max(1, Math.min(pane.w / b.w, pane.h / b.h));
+export function shapeCloseUp(shape: BgShapeId, width: number, height: number, pane: { w: number; h: number }): { scale: number; x: number; y: number } {
+  if (shape === 'full' || width <= 0 || height <= 0) return { scale: 1, x: 0, y: 0 };
+  const b = roomIn(EXTENT, shape, width, height);
+  const scale = Math.max(1, Math.min(pane.w / b.w, pane.h / b.h));
+  return { scale, x: (width / 2 - b.x - b.w / 2) * scale, y: (height / 2 - b.y - b.h / 2) * scale };
 }
 
 function roomIn(rooms: typeof ROOM, shape: BgShapeId, width: number, height: number): Box {

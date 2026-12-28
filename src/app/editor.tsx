@@ -27,7 +27,7 @@ import type { SizeGroup, SizePreset } from '@/constants/presets';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { MAX_OUTPUT_PIXELS } from '@/features/ai/upscale';
 import { Ambience } from '@/features/background/Ambience';
-import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
+import { borderPad, photoFill, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { turnBox } from '@/features/editor/cropBox';
 import { CropStage } from '@/features/editor/CropStage';
 import { useArt } from '@/features/art/art';
@@ -149,7 +149,8 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
   // Around a shaped background the canvas is empty, so the preview closes in on the shape. Text and stickers can
   // sit on that empty part, so with any of them the whole canvas stays in view.
   const bgShape = shapeOf(doc.bgShape, doc.background);
-  const pw = fitW * (layers.length || slides > 1 ? 1 : shapeCloseUp(bgShape, fitW, fitW / ratio, { w: aw, h: ah }));
+  const near = shapeCloseUp(layers.length || slides > 1 ? 'full' : bgShape, fitW, fitW / ratio, { w: aw, h: ah });
+  const pw = fitW * near.scale;
   const ph = pw / ratio;
 
   // Layer boxes at preview size, for selecting and dragging on the preview.
@@ -175,6 +176,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
         panX: doc.panX,
         panY: doc.panY,
         slack: photoSlack(bgShape),
+        fill: photoFill(bgShape),
       })
     : null;
   const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
@@ -220,7 +222,7 @@ function Stage({ box, onTouching }: { box: { w: number; h: number }; onTouching:
       }}
       onResponderRelease={() => (edgePinch.current = null)}
       onResponderTerminate={() => (edgePinch.current = null)}>
-      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear]}>
+      <View style={[styles.frame, { width: pw, height: ph }, bgShape !== 'full' && styles.clear, { transform: [{ translateX: near.x }, { translateY: near.y }] }]}>
         <EditorCanvas image={drawn} width={pw} height={ph} state={shown} fonts={fonts} selected={selectedBox} />
         {Array.from({ length: slides - 1 }, (_, i) => (
           <View key={i} pointerEvents="none" style={[styles.slideLine, { left: ((i + 1) * pw) / slides }]} />

@@ -101,3 +101,10 @@ test('slack lets a photo that fits be moved, and leaves an overflowing one alone
   assert.equal(fitLayout({ ...base, slack: 0.3 }).dx, 60);
   assert.equal(fitLayout({ ...base, zoom: 2, slack: 0.1 }).overflowX, 100);
 });
+
+test('on a shape a photo grows to fill it, but only so far', () => {
+  const frame = { width: 900, height: 900, pad: 0, fit: 'contain', zoom: 1, panX: 0, panY: 0 } as const;
+  assert.equal(fitLayout({ ...frame, ow: 1200, oh: 900 }).dh, 675);
+  assert.equal(fitLayout({ ...frame, ow: 1200, oh: 900, fill: 1.8 }).dh, 900);
+  assert.equal(Math.round(fitLayout({ ...frame, ow: 4000, oh: 1000, fill: 1.8 }).dh), 405);
+});
