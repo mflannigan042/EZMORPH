@@ -14,6 +14,11 @@ import { styles } from './shared';
 
 const AI_TOOLS: { id: AiOp; label: string; blurb: string; field?: { label: string; placeholder: string } }[] = [
   {
+    id: 'cutout',
+    label: 'Remove background',
+    blurb: 'Cuts out the people, animals or objects and leaves the rest see-through.',
+  },
+  {
     id: 'expand',
     label: 'AI Expand',
     blurb: 'Fills the whole frame by continuing your photo past its edges, instead of using a border.',
@@ -58,6 +63,7 @@ export function AiPanel() {
         })}
       </View>
       {aiOp === 'expand' && <Text style={styles.hint}>Expands to the {label} shape you picked in Resize & crop.</Text>}
+      {aiOp === 'cutout' && <Text style={styles.hint}>Export as PNG or WebP to keep it see-through, or pick a new background in Background. Bright green things may be partly removed.</Text>}
       {active?.field && (
         <View>
           <Label>{active.field.label}</Label>
@@ -107,6 +113,6 @@ const local = StyleSheet.create({
     backgroundColor: Colors.raised,
   },
   tileOn: { ...selectionGlow, backgroundColor: Colors.raised, borderColor: Colors.chipOn },
-  tileTitle: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
+  tileTitle: { color: Colors.white, fontSize: 16, fontWeight: '700' },
   tileBlurb: { color: Colors.muted, fontSize: 15, lineHeight: 22 },
 });

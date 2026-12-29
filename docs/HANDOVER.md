@@ -1,5 +1,19 @@
 # Handover
 
+## Carousel slides at full size (28 December 2026)
+
+- Owner's request: with a carousel the preview squeezed every slide onto the screen. It now shows one slide as big as any single photo (`slideView.ts`, tested), with the rest a sideways scroll away, arrows and "Slide 2 of 5". It opens on the slide the middle of the photo is on; new text and stickers land on the slide in view. The canvas stays as wide as the pane and draws the part in sight (`view` on `EditorCanvas`), because a whole strip is wider than many graphics chips can draw.
+- Dragging scrolls the slides, except in Resize & crop, where it moves the photo as before (use the arrows there). Files are not affected.
+- The Carousel choices are on the first Resize & crop panel now (`Carousel` in `ResizePanel.tsx`), not behind the size list.
+- A carousel is still one photo spread over the slides. Checked in Chrome at desktop and phone sizes; swiping has not been tried on an Android phone.
+
+## Getting ready for Google Play (28 December 2026)
+
+- **Remove background** now has its button in the AI tab, as the paid plans promise. Checked in Chrome with a stand-in for Google's reply: see-through result, PNG export, and the message when a picture can't be cut out. Not run with the real AI yet. A failed cut-out counts as one AI edit, because the AI did its part, and the message says so.
+- `.github/workflows/android-release.yml` builds the signed `.aab` Google Play needs and uploads it nowhere. It stops at once while the signing secrets are missing. Not run yet; owner steps in `docs/play-release.md`.
+- `store/play/` has the listing text, icon, banner and five phone screenshots, made by `scripts/store/make.cjs`. The screens come from the website at phone size: retake them on a phone, and confirm or replace the two public-domain animal photos, before publishing.
+- Next: Firebase App Check (needs the owner in the Firebase console first), then the "Test mode" and "Preview build" notes as each part goes live.
+
 ## Bigger text and buttons, brighter blue, bigger shapes on screen (28 December 2026)
 
 - Owner's request: everything was hard to read. All text is 1 to 2 px bigger, the two text blues are brighter (`Colors.cream`, `Colors.muted`), and the buttons on and around the preview are bigger (`big` on `IconButton` and `Chip`; Reset is now a real button).
@@ -7,9 +21,9 @@
 - Fixed: choosing None after a picture border left its wide band, which kept the photo tiny.
 - Checked in Chrome at 1280 x 800, 1366 x 650 and phone size; not on an Android phone.
 
-## Collage starts with your photo, tools grow under the mouse, white bold names (28 December 2026)
+## Tools grow under the mouse, white bold names (28 December 2026)
 
-- Opening Collage now puts the photo being worked on in the first cell, drawn with its edits as an export would be (`src/features/collage/CurrentPhoto.tsx`), next to an empty cell, and asks for the others ("Choose photos"; "Add photos" in the empty cell takes several at once). While it is the only photo in, it follows later edits; a collage with other photos is never changed (`startPhoto.ts`, tested). After Clear all it comes back the next time Collage is opened.
+- Collage briefly started with the photo being worked on. The owner asked for that to go (28 December 2026), so Collage starts empty and asks for photos, as before. Don't add it back.
 - In the side rail the button under the mouse grows and its neighbors a little (`useWave.ts`, `nearness` in `wave.ts`); still with reduced motion. Phones have no mouse, so the tool strip is unchanged.
 - At the owner's request, titles in both side panels, tool names, option names and the buttons over the preview are bigger, white and bold (`Colors.white`, `Type.label`, `Type.button`). Longer explanations stay blue.
 - Checked in Chrome at desktop and phone sizes; not on an Android phone.
@@ -125,7 +139,6 @@
 - Upscale and AI edits carry a gold star on Home, the side rail and the phone dock, for everyone. On Free they also show a padlock and never open: a press shows a small message with See plans and Not now (`PremiumPrompt.tsx`, owner's choice; only a press on a locked tool may open it). A typed `?tool=ai` opens Resize instead (`isPremiumTool`, `isLocked` in `src/features/editor/tools.ts`; `PremiumMark`). Home shows "Paid plans only, See plans" under the tools.
 - "Everything in Free" is gone from Pro's list. "Everything in Pro" and "Everything in Ultimate" stay: they are what says the AI tools are included.
 - Driven in Chrome with a stand-in account, Free and Pro, phone, narrow and wide. Not checked: Android, a real checkout after onboarding.
-- Open: Pro's list promises background removal, but the AI tab has no button for it (`cutout` works in code; `AiPanel.tsx` lists only Expand, Swap background and Remove object).
 
 ## 27 December 2026 (Underwater filters)
 

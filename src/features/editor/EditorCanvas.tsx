@@ -817,6 +817,9 @@ export function Checkerboard({ width, height }: { width: number; height: number 
   );
 }
 
+/** Many phones can't draw a picture longer than this. Only a long carousel comes near it. */
+const MOST_PX = 4096;
+
 /** The filtered photo for the screen, or undefined when there is no filter or it has to be drawn in place. */
 function useFiltered({ image, width, height, state }: SceneProps): SkImage | null | undefined {
   const { effect } = state;
@@ -825,7 +828,7 @@ function useFiltered({ image, width, height, state }: SceneProps): SkImage | nul
   if (effect && image && width > 0 && height > 0) {
     const at = placePhoto(image, width, height, state, short, shape, pad);
     const { bx, by, bw, bh, place, detailed, detailUniforms } = at;
-    const dense = PixelRatio.get();
+    const dense = Math.min(PixelRatio.get(), MOST_PX / Math.max(bw, bh));
     if (bw >= 1 && bh >= 1) {
       job = {
         key: JSON.stringify([effect, bx, by, bw, bh, place, detailed && detailUniforms]),
@@ -862,7 +865,7 @@ function useBackdrop({ image, width, height, state }: SceneProps): SkImage | nul
     const current = photoForBackdrop(image, state);
     const { color, gradientFrom, gradientTo, gradientIntensity, bgBlur, bgPhoto, bgZoom, artTick } = state;
     const dense = PixelRatio.get();
-    const scale = softScale((span / 30) * (blur / 100) * dense);
+    const scale = Math.min(softScale((span / 30) * (blur / 100) * dense), MOST_PX / (Math.max(width, height) * dense));
     const [w, h] = [Math.max(1, Math.round(Math.ceil(width * dense) * scale)), Math.max(1, Math.round(Math.ceil(height * dense) * scale))];
     job = {
       key: JSON.stringify([kind, color, gradientFrom, gradientTo, gradientIntensity, bgBlur, bgZoom, width, height, current.matrix, custom ? 0 : current.transform(0, 0, 1)]),
@@ -882,14 +885,15 @@ function useBackdrop({ image, width, height, state }: SceneProps): SkImage | nul
 }
 
 /** The live preview: the scene inside an on-screen canvas, plus a dashed outline around the selected layer. */
-export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
-  const { selected, ...scene } = props;
+export function EditorCanvas(props: SceneProps & { selected: Box | null; /** The part of a long carousel that is in sight; everything when left out. */ view?: { x: number; width: number } }) {
+  const { selected, view, ...scene } = props;
   const filtered = useFiltered(scene);
   const backdrop = useBackdrop(scene);
   if (scene.width <= 0 || scene.height <= 0) return null;
   const pad = 6;
   return (
-    <Canvas style={{ width: scene.width, height: scene.height }}>
+    <Canvas style={{ width: view?.width ?? scene.width, height: scene.height }}>
+      <Group transform={[{ translateX: -(view?.x ?? 0) }]} clip={view ? rect(0, 0, scene.width, scene.height) : undefined}>
       {scene.state.background === 'transparent' ? <Checkerboard width={scene.width} height={scene.height} /> : null}
       <EditorScene {...scene} filtered={filtered} backdrop={backdrop} />
       {selected ? (
@@ -899,6 +903,7 @@ export function EditorCanvas(props: SceneProps & { selected: Box | null }) {
           </Rect>
         </Group>
       ) : null}
+      </Group>
     </Canvas>
   );
 }
