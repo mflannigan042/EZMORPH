@@ -20,7 +20,9 @@ const files = readdirSync(js, { recursive: true, encoding: 'utf8' });
 const code = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(js, f), 'utf8'));
 const has = (pattern) => code.some((text) => pattern.test(text));
 
-const analytics = has(/["'`]phc_[A-Za-z0-9]{20,}["'`]/);
+// The value the build was given, read where the app starts its analytics. Never printed: only its shape is.
+const built = code.map((text) => /\{key:(["'`])((?:(?!\1).)*)\1,host:/.exec(text)?.[2]).find((v) => v !== undefined) ?? '';
+const analytics = /^phc_[A-Za-z0-9_-]{20,}$/.test(built);
 const errorReports = has(/https:\/\/[0-9a-f]{16,}@[a-z0-9.-]*sentry\.io\/\d+/);
 
 const problems = [];
@@ -29,6 +31,12 @@ const missing = [
   ...(analytics ? [] : ['usage statistics (EXPO_PUBLIC_POSTHOG_KEY)']),
   ...(errorReports ? [] : ['crash reports (EXPO_PUBLIC_SENTRY_DSN)']),
 ];
+if (built && !analytics) {
+  const kind = /^ph[a-z]_/.exec(built)?.[0] ?? 'something else';
+  problems.push(
+    `EXPO_PUBLIC_POSTHOG_KEY is set but is not a PostHog project key (it starts with ${kind}, has ${built.length} characters${/\s|\\[nrt]/.test(built) ? ' and holds a space or line break' : ''}). It must be the phc_ key from PostHog, Project settings.`,
+  );
+}
 if (missing.length > 0) {
   const text = `This build has no ${missing.join(' and no ')}.`;
   if (process.env.EZMORPH_ALLOW_UNMEASURED === '1') console.warn(`release-check: ${text} Allowed by EZMORPH_ALLOW_UNMEASURED.`);
