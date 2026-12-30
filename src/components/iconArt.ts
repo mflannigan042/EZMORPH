@@ -63,6 +63,7 @@ export const ICON_ART = {
   pinch: (c, a) =>
     `<path d="M10 14l-6 6M4 14.500V20h5.500"/><path d="M14 10l6-6M14.500 4H20v5.500" stroke="${a}"/>`,
   trash: (c, a) => `<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6" stroke="${a}"/>`,
+  help: (c, a) => `<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 115 1.700c-1 1.100-2.300 1.400-2.300 3" stroke="${a}" stroke-width="2.2"/><path d="M12 17.200v.1" stroke="${a}" stroke-width="2.6"/>`,
   star: (c) =>
     `<path d="M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450-5.800-3.050-5.800 3.050 1.100-6.450-4.700-4.600 6.500-.950z" fill="${c}" stroke="${c}"/>`,
   lock: (c) => `<rect x="4.500" y="10.500" width="15" height="10.500" rx="2" fill="${c}"/><path d="M8 10.500V7.500a4 4 0 018 0v3" stroke-width="2.4"/>`,

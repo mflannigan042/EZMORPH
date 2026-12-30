@@ -41,7 +41,7 @@ export function IconButton({
       disabled={disabled}
       hoverGlowRadius={big ? Radius.md : 20}
       onPress={onPress}
-      style={({ pressed }) => [styles.target, big && { width: size + 4, height: size + 4 }, caption ? styles.captioned : null, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
+      style={({ pressed }) => [styles.target, big && { width: size + 4, height: size + 4 }, caption ? [styles.captioned, { minWidth: size + 4 }] : null, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
       {({ pressed }) => (
         <>
           <View style={[styles.button, { width: size, height: size, borderRadius: size / 2 }, tone === 'raised' && styles.raised]}>
@@ -57,7 +57,7 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  captioned: { height: undefined },
+  captioned: { width: 'auto', height: 'auto' },
   caption: { ...Type.button, fontSize: 16 },
   button: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   raised: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },

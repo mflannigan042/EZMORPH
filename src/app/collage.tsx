@@ -35,6 +35,7 @@ import {
   type CellView,
   type CollageState,
 } from '@/features/collage/CollageScene';
+import { CollageGuide, guideSeen, hasMovedPhoto, markGuideSeen, markPhotoMoved } from '@/features/collage/CollageGuide';
 import { clampOffset, moveCell, moveLayer, topCellAt } from '@/features/collage/cellMovement';
 import { MAX_PHOTOS, MIN_PHOTOS, layoutName, layoutsFor, pickLayout, type Layout, type Rect } from '@/features/collage/layouts';
 import { PHOTO_SHAPES, photoShapeBounds, photoShapePath, type PhotoShapeId } from '@/features/collage/photoShapes';
@@ -142,13 +143,15 @@ type Drag = {
   dist: number;
   zoom: number;
   step: string;
+  /** It was carried somewhere, not only picked up. */
+  moved?: boolean;
 };
 
 /** How long a still press takes to pick a picture up, and how far a finger may drift while it does. */
 const HOLD_MS = 350;
 const HOLD_SLOP = 8;
-const LAYER_BUTTONS_W = 124;
-const LAYER_BUTTONS_H = 58;
+const LAYER_BUTTONS_W = 164;
+const LAYER_BUTTONS_H = 84;
 
 /**
  * The collage at the chosen canvas size, fitted into the box. Drag to move a photo inside its cell;
@@ -183,12 +186,18 @@ function CollagePreview({
   const drag = useRef<Drag | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
+  // A reminder over the preview until the person has moved a photo once.
+  const [remind, setRemind] = useState(() => !hasMovedPhoto());
   const stopHold = () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
   };
   const endDrag = () => {
     stopHold();
+    if (remind && drag.current?.mode === 'move' && drag.current.moved) {
+      markPhotoMoved();
+      setRemind(false);
+    }
     drag.current = null;
     setLifted(null);
   };
@@ -278,6 +287,7 @@ function CollagePreview({
               // One finger lifted after a pinch: carry on panning from where it is now.
               Object.assign(p, { dist: 0, x, y, panX: slots[i].panX, panY: slots[i].panY });
             } else if (p.mode === 'move') {
+              p.moved = true;
               onView(p.id, clampOffset(home[i], p.offX + (x - p.x) / pw, p.offY + (y - p.y) / ph, pw, ph), p.step);
             } else {
               if (p.mode === 'hold') {
@@ -301,8 +311,8 @@ function CollagePreview({
                 top: Math.max(0, sel.y + sel.h + 4 + LAYER_BUTTONS_H <= ph ? sel.y + sel.h + 4 : Math.min(ph, sel.y + sel.h) - LAYER_BUTTONS_H - 4),
               },
             ]}>
-            <IconButton big icon="moveBackward" label="Move backward" tone="ghost" disabled={order[0] === selected} onPress={() => onLayer(slots[selected].id, -1)} />
-            <IconButton big icon="moveForward" label="Move forward" tone="ghost" disabled={order[order.length - 1] === selected} onPress={() => onLayer(slots[selected].id, 1)} />
+            <IconButton big icon="moveBackward" label="Move behind" caption="Behind" tone="ghost" disabled={order[0] === selected} onPress={() => onLayer(slots[selected].id, -1)} />
+            <IconButton big icon="moveForward" label="Move in front" caption="In front" tone="ghost" disabled={order[order.length - 1] === selected} onPress={() => onLayer(slots[selected].id, 1)} />
           </View>
         ) : null}
         {slots.map((s, i) =>
@@ -328,6 +338,11 @@ function CollagePreview({
           ),
         )}
       </View>
+      {remind && !lifted && slots.some((s) => s.image) ? (
+        <View pointerEvents="none" style={styles.reminder}>
+          <Text style={styles.reminderText}>Press and hold a photo to move it</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -407,6 +422,7 @@ const opaqueFor = (state: CollageState, format: ExportFormat): CollageState => {
 export default function Collage() {
   const router = useRouter();
   const [selectedId, setSelectedId] = useKept<string | null>('collage.selected', null);
+  const [guide, setGuide] = useState(() => !guideSeen());
   const [moreSizes, setMoreSizes] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -694,7 +710,7 @@ export default function Collage() {
           ) : null}
         </>
       ) : (
-        <Text style={styles.hint}>Tap a photo in the preview to select it. Drag to slide it in its frame, or press and hold, then drag, to move it on the canvas.</Text>
+        <Text style={styles.hint}>Press and hold a photo, then drag, to move it. A quick drag slides it inside its frame. Tap a photo to put it in front of or behind the others.</Text>
       )}
 
       <SliderRow label="Gap" value={gap} min={0} max={40} unit=" px" onChange={setGap} />
@@ -763,7 +779,7 @@ export default function Collage() {
       <Workspace
         title="Collage"
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-        headerRight={null}
+        headerRight={<IconButton icon="help" label="How collages work" caption="Help" onPress={() => setGuide(true)} />}
         onUndo={
           history.canUndo
             ? () => {
@@ -837,6 +853,14 @@ export default function Collage() {
         }
         status={dragging ? 'Drop photos to add them' : (status ?? blocked)}
       />
+      {guide ? (
+        <CollageGuide
+          onClose={() => {
+            markGuideSeen();
+            setGuide(false);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -859,10 +883,13 @@ const styles = StyleSheet.create({
     height: LAYER_BUTTONS_H,
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: Spacing.xs,
+    alignItems: 'center',
+    gap: Spacing.md,
     backgroundColor: Colors.panel,
     borderRadius: Radius.md,
   },
+  reminder: { position: 'absolute', top: Spacing.md, alignSelf: 'center', maxWidth: '94%', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: Radius.pill, backgroundColor: Colors.veil },
+  reminderText: { ...Type.button, textAlign: 'center' },
   fill: { width: '100%', height: '100%' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' },
   section: { marginTop: Spacing.lg },

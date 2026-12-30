@@ -1,5 +1,11 @@
 # Handover
 
+## Collage guide (30 December 2026)
+
+- Owner's request: tell people how a collage works. The first time Collage opens it shows three short steps with moving drawings (`CollageGuide.tsx`): choose 2 to 9 photos, press and hold to move one, and put photos in front of or behind each other. A Help button at the top opens it again. With reduced motion the drawings stand still.
+- "Press and hold a photo to move it" stays over the preview until the person has moved one, once per device. The buttons on a chosen photo now say Behind and In front.
+- Checked in Chrome at desktop and phone sizes; not on an Android phone.
+
 ## Carousel slides at full size (28 December 2026)
 
 - Owner's request: with a carousel the preview squeezed every slide onto the screen. It now shows one slide as big as any single photo (`slideView.ts`, tested), with the rest a sideways scroll away, arrows and "Slide 2 of 5". It opens on the slide the middle of the photo is on; new text and stickers land on the slide in view. The canvas stays as wide as the pane and draws the part in sight (`view` on `EditorCanvas`), because a whole strip is wider than many graphics chips can draw.
