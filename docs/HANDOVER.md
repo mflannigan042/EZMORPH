@@ -1,5 +1,11 @@
 # Handover
 
+## Market and audience reports (30 December 2026)
+
+- New: `reports/market-and-competitor-assessment.md` and `reports/target-audience-strategy.md`, with prices in `reports/data/competitor-pricing.csv` and US search demand in `reports/data/us-search-demand.csv`. Every price has a source and the date it was read.
+- Main points for the owner: Pro at $39.99 is 2 to 4 times what comparable tools charge, the paid plans hold only AI, and online sellers look like the best first group to test. No price or app code was changed.
+- The marketing brief describes three plans with locked borders and filters; the app has four and locks only AI. Phase 3 (pricing) should settle this.
+
 ## Speed and tidying (30 December 2026)
 
 - Owner's report: the web and Android apps feel laggy. Measured: one step of a slider redrew 350 to 520 parts of the page (every chip, button and tool icon). A computer hides that; a phone can't.
