@@ -6,7 +6,7 @@
 - Free now has 10 of the 22 filters (at least one per family), every line border, 8 of the 33 themed borders and batches of 10 photos. The lists are in `src/features/editor/premium.ts`. Locked ones carry the star and explain themselves when pressed. A project that already uses one still opens and saves. These locks run on the device; the AI limits are enforced by the server.
 - The plans screen and onboarding start on Monthly, with a Monthly / Yearly choice above the plans. `entitlements/{uid}` has a new `period` field, used only to show the right price.
 - The server compares Stripe's price with its own before opening Checkout and refuses when they differ.
-- **Not live, and owner steps come first:** new Stripe prices and portal list, then functions and web app together ([web-payments.md](web-payments.md)); Google Play products and RevenueCat packages ([android-billing.md](android-billing.md)). Until then Checkout says the plan isn't available.
+- **Not live, and owner steps come first:** new Stripe prices and portal list, then functions and right after them the web app, in the same release as App Check ([web-payments.md](web-payments.md)); Google Play products and RevenueCat packages ([android-billing.md](android-billing.md)). Until then Checkout says the plan isn't available.
 - On Android, Pro and Max can be switched in the app; monthly and yearly can't.
 - Checked in Chrome with local Firebase emulators, at phone and desktop sizes: monthly and yearly on onboarding and the plans screen, locked filter and border, an 11-photo batch on Free, the same account on Pro and Max, and saving a photo with a paid border after going back to Free. **Not checked:** a purchase through Stripe or Google Play, and an Android phone.
 

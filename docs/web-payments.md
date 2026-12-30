@@ -36,17 +36,29 @@ Free ($0) has no Stripe price: signed-in people with no subscription have no `en
 
 Prices are tax-exclusive; Managed Payments adds sales tax at checkout. Someone who already has a paid plan can't start a second subscription in Checkout (the function refuses); they change plan in the Customer Portal.
 
-### Moving to the prices of 30 December 2026 (not done yet, in test or live mode)
+### Moving to the prices of 30 December 2026 (test mode; not done yet)
 
-Stripe still has the earlier prices (Pro $39.99, Ultimate $59, Max $259). A price's amount can't be edited, so new ones are needed. In the Stripe dashboard, test mode first, then live:
+Stripe still has the earlier prices (Pro $39.99, Ultimate $59, Max $259). A price's amount can't be edited, so new ones are needed. All of this happens in the Stripe sandbox "EZMORPH app sandbox"; live mode comes later ("Going live").
 
-1. On the Pro product, add two recurring USD prices, **tax-exclusive**: $12.99 every month and $79.99 every year. On the Max product: $29.99 every month and $199.99 every year.
-2. Give them the lookup keys in the table above. `ezmorph_pro_monthly` and `ezmorph_max_monthly` are on the old prices now, so choose to transfer the key when Stripe asks.
-3. Archive the old prices and the Ultimate product.
-4. Customer Portal settings: under "Customers can switch plans", list exactly the four new prices.
-5. Deploy the functions, then the web app straight after. Between steps 2 and 5 the old functions would sell the new prices behind the old plans screen, so do them together, while Checkout is still in test mode.
+1. Product catalog. There are two products called EZMorph Pro. Use the one whose price is $39.99 with the lookup key `ezmorph_pro_monthly`; the older one (Monthly, Yearly, Lifetime) isn't used by the code.
+2. Free the two keys that are still taken: edit the $39.99 price and change its lookup key to `ezmorph_pro_monthly_old`, and the $259 price on EZMorph Max to `ezmorph_max_monthly_old`.
+3. Add the four prices in the table above: flat rate, recurring, USD, tax **not** included in the price (exclusive), with exactly those lookup keys. Make the new monthly price each product's default price.
+4. Customer Portal settings, "Switch plan": take out the old prices and list exactly the four new ones. Quantities stay off, proration is invoiced immediately, and downgrades (a lower amount or a shorter period) wait for the end of the billing period. The portal can't offer two prices of one product with the same period, so the old ones must go.
+5. Archive the $39.99 and $259 prices and the EZMorph Ultimate product.
+6. Merge, then release the server and the website together (next section). Between steps 2 and 6 test checkout doesn't work or sells the new price behind the old plans screen, which is harmless in test mode only.
 
-An old test subscription (Ultimate, or a price whose lookup key was transferred) still counts as a paid plan, with the Pro limits (`plan` is empty).
+An old test subscription (Ultimate, or a price whose lookup key was changed) still counts as a paid plan, with the Pro limits (`plan` is empty). Cancel it before testing: an account with a plan can't open Checkout.
+
+### Releasing the new plans together with App Check
+
+They are safe in one release: App Check only touches `aiEdit` and `upscaleImage`, and with `APP_CHECK=log` it refuses nobody. Keep `log` in this release and change to `enforce` on its own later ([app-check.md](app-check.md)).
+
+1. Run the *Web release build* workflow on `main` and download `ezmorph-web`, so the site is ready before the server changes.
+2. Cloud Shell, in the `EZMORPH` folder: `git pull`, check that `functions/.env.ezmorph-a56a4` is there (it holds `AI_TEST_USERS`; without it test accounts lose AI), then
+   `npm --prefix functions ci && npx firebase-tools deploy --only functions --project ezmorph-a56a4`
+3. Straight after, put the downloaded site in `dist/` and run `npx firebase-tools deploy --only hosting --project ezmorph-a56a4`.
+
+**Server first, never the website first.** The old server ignores the yearly choice and would sell a monthly plan to someone who pressed Yearly. The new server handles pages from the old website: Pro and Max sell monthly, and Ultimate is refused.
 
 ## One-time setup (test mode)
 
@@ -135,6 +147,6 @@ The site lives at **https://ezmorph.app** (registered at Namecheap; email for th
 ## Going live
 
 1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
-2. In live mode, recreate the three products (same tax code), their three prices with the **same lookup keys**, the Customer Portal settings and the webhook endpoint.
+2. In live mode, turn on Managed Payments (Stripe reviews eligibility), then make the two products EZMorph Pro and EZMorph Max (tax code `txcd_10103100`), their four prices with the **same lookup keys**, the Customer Portal settings and a webhook endpoint with the same address and these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again.
 4. Remove the "Test mode" note on the plans screen.
