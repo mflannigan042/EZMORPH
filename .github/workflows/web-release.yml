@@ -38,12 +38,8 @@ jobs:
       - run: npm test
       - name: Build, upload source maps to Sentry, remove the maps from dist
         run: npm run export:web:release
-      - name: Check no source maps are left in the site
-        run: |
-          if find dist -name '*.map' | grep -q .; then
-            echo "::error::Source maps are still in dist/ and would be published."
-            exit 1
-          fi
+      - name: Check analytics and crash reports are in, and no source maps are left
+        run: node scripts/release-check.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: ezmorph-web

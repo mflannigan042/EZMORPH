@@ -34,7 +34,7 @@ Everything not listed here is **not collected**: Health and fitness, Messages (e
 | Personal info: **User IDs** | Yes | No | Required | App functionality, Account management, Analytics | Firebase uid. It is also the RevenueCat customer ID and the random account ID on crash reports. |
 | Financial info: **Purchase history** | Yes | No | Optional | App functionality, Analytics | Plan (Pro, Ultimate or Max), status and renewal dates in Firestore `entitlements/{uid}`, and RevenueCat's purchase records. Optional since 19 December 2026: a Free account can use the app without buying anything. Card details never reach the app; Google Play handles payment. Do not declare "User payment info". |
 | Photos and videos: **Photos** | Yes | No | Optional | App functionality | Only a photo the person sends to an AI tool (AI Expand, background removal, background swap, object removal, Enlarge). Answer **No** to "processed ephemerally" (see judgment calls). |
-| App activity: **App interactions** | Yes | No | Optional | Analytics | PostHog, only after the person taps Allow. Nine events, never photo data. |
+| App activity: **App interactions** | Yes | No | Optional | Analytics | PostHog, only after the person taps Allow. Twelve events, never photo data. |
 | App activity: **Other user-generated content** | Yes | No | Optional | App functionality | The note on an AI result report (`aiReports`: tool, reason, note, account ID; never the photo). |
 | App activity: **Other actions** | Yes | No | Required | App functionality | The monthly AI edit count (`aiUsage/{uid}`). |
 | App info and performance: **Crash logs** | Yes | No | Required | App functionality, Analytics | Sentry: error details, app version, device type, random account ID. |

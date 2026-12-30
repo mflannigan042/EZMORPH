@@ -1,5 +1,10 @@
 # Handover
 
+## Publishing a site that measures nothing is now blocked (30 December 2026)
+
+- The live site was built with plain `npm run export:web`, so it has no usage statistics or crash reports (read from the live files: the PostHog key is empty and the crash-report start is an empty function). `scripts/release-check.mjs` now runs before every website deploy and stops such a build; see `docs/monitoring.md`. It also writes `/build.json`, which says what the live version contains. **Owner step:** publish a build from the *Web release build* workflow.
+- Three new usage events, still only after "Allow": `plan_choice`, `lock_press` and `tool_export` (Batch, Collage, Video).
+
 ## Speed and tidying (30 December 2026)
 
 - Owner's report: the web and Android apps feel laggy. Measured: one step of a slider redrew 350 to 520 parts of the page (every chip, button and tool icon). A computer hides that; a phone can't.

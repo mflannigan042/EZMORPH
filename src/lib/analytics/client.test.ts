@@ -132,5 +132,6 @@ test('unlisted and non-plain properties are dropped, long text is cut', () => {
   });
   assert.deepEqual(props, { format: 'jpg', preset: 'x'.repeat(40), seconds_since_photo: 5 });
   assert.deepEqual(cleanProps('sign_in', { method: { evil: true } }), {});
+  assert.deepEqual(cleanProps('tool_export', { tool: 'batch', format: 'jpg', ok: true, names: ['a.jpg'] }), { tool: 'batch', format: 'jpg', ok: true });
   assert.deepEqual(cleanProps('ai_edit', { op: 'expand', ok: false }), { op: 'expand', ok: false });
 });
