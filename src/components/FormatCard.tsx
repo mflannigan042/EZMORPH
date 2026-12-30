@@ -9,6 +9,7 @@ import { selectionGlow } from './gradient';
 import { pressedProps } from './a11y';
 import { HoverPressable } from './HoverPressable';
 import './focusRing';
+import { steady } from './steady';
 
 // Two tiles must fit side by side in the 340 px side panel (307 px of content, less a scrollbar), so a tile
 // is a share of the row, not a fixed width. Its picture box stays inside the narrowest a tile gets (about 137 px).
@@ -20,7 +21,7 @@ const FRAME_BOX = { w: 104, h: 88 };
  * `W × H`. The picture is a plain image, not a Skia canvas, so a screenful of tiles stays cheap;
  * it hints at shape and fit only, not at rotation, filters or text.
  */
-export function FormatCard({
+function FormatCardFace({
   preset,
   photoUri,
   fit,
@@ -66,6 +67,8 @@ export function FormatCard({
     </HoverPressable>
   );
 }
+
+export const FormatCard = steady(FormatCardFace);
 
 const styles = StyleSheet.create({
   tile: {

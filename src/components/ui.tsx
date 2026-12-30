@@ -21,6 +21,7 @@ import './focusRing';
 import { emberGradient, selectionGlow } from './gradient';
 import { GlowOverlay } from './GlowOverlay';
 import { HoverPressable } from './HoverPressable';
+import { steady } from './steady';
 
 const logoMark = require('@/assets/images/logo-mark.png');
 
@@ -63,10 +64,6 @@ export function Wordmark({ size = 22 }: { size?: number }) {
   );
 }
 
-export function LogoMark({ size = 96 }: { size?: number }) {
-  return <Image source={logoMark} style={{ width: size * 1.25, height: size }} contentFit="contain" aria-hidden accessible={false} />;
-}
-
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   label: string;
   variant?: 'primary' | 'secondary' | 'ghost';
@@ -76,7 +73,7 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, variant = 'primary', icon, small, style, disabled, ...rest }: ButtonProps) {
+function ButtonFace({ label, variant = 'primary', icon, small, style, disabled, ...rest }: ButtonProps) {
   return (
     <HoverPressable
       accessibilityRole="button"
@@ -104,12 +101,14 @@ export function Button({ label, variant = 'primary', icon, small, style, disable
   );
 }
 
+export const Button = steady(ButtonFace);
+
 /**
  * Small selectable pill used for presets, tabs and options. A toggle or one choice among several reports
  * its state with aria-pressed. Pass `action` for a pill that just does something (Centre, Delete), which
  * has no on/off state to report. It is 44 px tall, so it needs no extra touch area.
  */
-export function Chip({
+function ChipFace({
   label,
   selected,
   onPress,
@@ -150,6 +149,8 @@ export function Chip({
     </HoverPressable>
   );
 }
+
+export const Chip = steady(ChipFace);
 
 /**
  * A row of chips. Native apps scroll it sideways with the bar hidden. A wide

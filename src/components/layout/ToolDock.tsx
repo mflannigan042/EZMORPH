@@ -17,6 +17,7 @@ import { PremiumMark, premiumLabel } from '../PremiumMark';
 import '../focusRing';
 import { EDGE, ITEM_W, itemLeft, scrollToShow, stripWidth } from './dockLens';
 import { TOOLS } from './nav';
+import { steady } from '../steady';
 
 /** The glass's spring: it runs a little past the tool and settles back in about half a second. */
 const SPRING = { stiffness: 124, damping: 12, mass: 1 };
@@ -92,7 +93,7 @@ function Lift({ on, children }: { on: boolean; children: ReactNode }) {
  * Phone tool strip: icon over label, scrolls sideways, with a piece of glass that slides to the chosen tool. The arrows
  * show there are more tools and turn to them.
  */
-export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: ToolId) => void }) {
+function ToolDockFace({ value, onChange }: { value: ToolId; onChange: (id: ToolId) => void }) {
   const { isPaid } = useSession();
   const askForPlan = usePremiumPrompt();
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -169,6 +170,8 @@ export function ToolDock({ value, onChange }: { value: ToolId; onChange: (id: To
     </View>
   );
 }
+
+export const ToolDock = steady(ToolDockFace);
 
 const styles = StyleSheet.create({
   dock: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, backgroundColor: Colors.panel, borderTopWidth: 1, borderTopColor: Colors.line },

@@ -1,5 +1,17 @@
 # Handover
 
+## Speed and tidying (30 December 2026)
+
+- Owner's report: the web and Android apps feel laggy. Measured: one step of a slider redrew 350 to 520 parts of the page (every chip, button and tool icon). A computer hides that; a phone can't.
+- `steady()` (`src/components/steady.tsx`) wraps the shared controls, so each is redrawn only when its own values change. Its handlers always call the newest function. Border width on a phone layout: 524 to 140 parts a step; Brightness 359 to 104; moving a collage photo 444 to 196. New small controls should be wrapped too. The filter strip is its own part for the same reason.
+- Phones now know when something is being moved (`markBusy` in `src/lib/busy.ts`: each touch and each edit), so the logo's light, filter thumbnails and saving wait. Saving runs once things are still, at most about 3 seconds after the last change, and at once when the app is left.
+- A project's thumbnail draws its filter the way the screen does (`renderThumb`, `filterJob`), so the graphics chip no longer prepares each filter a second time just after it is chosen.
+- `Ambience` (the soft light around the preview) follows a slider once it rests.
+- The logo's light on the web is drawn straight to the graphics chip (`GlowLines.web.tsx`): our own code at rest went from about 130 ms to 10 ms in 2 seconds. Phones keep the Skia one (`GlowLines.tsx`).
+- `firebase.json`: hashed files are kept by the browser for a year, and pages and `canvaskit.wasm` are checked on each visit, so a new version shows at once. A missing file is now a 404 instead of the home page.
+- The preview parts moved out of the two biggest pages: `src/features/editor/Stage.tsx` and `src/features/collage/CollagePreview.tsx`, unchanged.
+- Checked in Chrome at desktop and phone sizes: the same session on the version before and after gives the same pictures on screen and the same exported file. **Not checked:** an Android phone, or a computer with a slow graphics chip.
+
 ## Collage guide (30 December 2026)
 
 - Owner's request: tell people how a collage works. The first time Collage opens it shows three short steps with moving drawings (`CollageGuide.tsx`): choose 2 to 9 photos, press and hold to move one, and put photos in front of or behind each other. A Help button at the top opens it again. With reduced motion the drawings stand still.

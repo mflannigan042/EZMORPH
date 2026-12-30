@@ -6,9 +6,10 @@ import { emberGradient } from './gradient';
 import { HoverPressable } from './HoverPressable';
 import { Icon, type IconName } from './Icon';
 import { GlowOverlay } from './GlowOverlay';
+import { steady } from './steady';
 
 /** The one gradient button on a screen: the action that finishes the job (Save, Export, Run). */
-export function PrimaryButton({
+function PrimaryButtonFace({
   label,
   onPress,
   disabled,
@@ -41,6 +42,8 @@ export function PrimaryButton({
     </HoverPressable>
   );
 }
+
+export const PrimaryButton = steady(PrimaryButtonFace);
 
 const styles = StyleSheet.create({
   button: {

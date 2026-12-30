@@ -6,12 +6,13 @@ import { selectionGlow } from './gradient';
 import { GlowOverlay } from './GlowOverlay';
 import { HoverPressable } from './HoverPressable';
 import './focusRing';
+import { steady } from './steady';
 
 /**
  * Two or three tabs in one pill, with a translucent glow on the selected tab. On web the browser only
  * activates a role=tab on Enter, so Space and the left and right arrows are handled here.
  */
-export function SegmentedTabs<T extends string>({
+function SegmentedTabsFace<T extends string>({
   value,
   options,
   onChange,
@@ -62,6 +63,8 @@ export function SegmentedTabs<T extends string>({
     </View>
   );
 }
+
+export const SegmentedTabs = steady(SegmentedTabsFace) as typeof SegmentedTabsFace;
 
 const styles = StyleSheet.create({
   track: {

@@ -7,12 +7,13 @@ import { Icon, type IconName } from './Icon';
 import { GlowOverlay } from './GlowOverlay';
 import { HoverPressable } from './HoverPressable';
 import { useLayoutMode } from './layout/useLayoutMode';
+import { steady } from './steady';
 
 /**
  * A round 40 px icon button inside a 44 px touch area (react-native-web ignores hitSlop, so the
  * area is real size). `label` is what a screen reader says; `disabled` sets aria-disabled on web.
  */
-export function IconButton({
+function IconButtonFace({
   icon,
   label,
   onPress,
@@ -54,6 +55,8 @@ export function IconButton({
     </HoverPressable>
   );
 }
+
+export const IconButton = steady(IconButtonFace);
 
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

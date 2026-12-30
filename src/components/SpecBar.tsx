@@ -3,13 +3,14 @@ import { StyleSheet, Text } from 'react-native';
 import { Colors, Spacing } from '@/constants/theme';
 import type { ExportFormat } from '@/features/editor/exportFormat';
 import { specLine } from '@/features/export/spec';
+import { steady } from './steady';
 
 /**
  * The line under the preview that always says what will be saved:
  * `1080 × 1350 px · 4:5 · JPG 92% · ≈ 420 KB`. While a new size is being measured it says so
  * instead of showing the old one.
  */
-export function SpecBar({
+function SpecBarFace({
   width,
   height,
   format,
@@ -33,6 +34,8 @@ export function SpecBar({
     </Text>
   );
 }
+
+export const SpecBar = steady(SpecBarFace);
 
 const styles = StyleSheet.create({
   text: {

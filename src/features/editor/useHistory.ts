@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
+import { markBusy } from '@/lib/busy';
+
 import { applyPatch, redoStep, undoStep, type History } from './history';
 
 /** Changes from the same control within this window count as one step (a slider drag, typing). */
@@ -15,6 +17,7 @@ export function useHistory<T extends object>(initial: T) {
   const last = useRef<{ key: string; at: number } | null>(null);
 
   const update = useCallback((patch: Partial<T>, key: string) => {
+    markBusy();
     const now = Date.now();
     const merge = last.current?.key === key && now - last.current.at < MERGE_MS;
     last.current = { key, at: now };

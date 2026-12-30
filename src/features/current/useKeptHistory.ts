@@ -2,6 +2,8 @@ import { useRef } from 'react';
 
 import { applyPatch, droppedRefs, undoStep, type History } from '@/features/editor/history';
 
+import { markBusy } from '@/lib/busy';
+
 import { useKept } from './useKept';
 
 /** Changes from the same control within this window are one step, as in the editor. */
@@ -30,6 +32,7 @@ export function useKeptHistory<T extends object, R>(key: string, initial: T, ref
     canUndo: history.past.length > 0,
     /** An edit the person can undo. A patch that changes nothing records nothing. */
     change: (patch: (value: T) => Partial<T>, step: string) => {
+      markBusy();
       const now = Date.now();
       commit((h) => {
         const p = patch(h.present);

@@ -44,3 +44,24 @@ export const glowUniforms = (width: number, height: number, time: number, logo: 
 
 /** The room a flat glow takes around letters of this size. */
 export const flatGlow = (letters: number) => ({ width: Math.round(letters * 10), height: Math.round(letters * 6.4) });
+
+/** The same light for the browser's own graphics language, which counts pixels from the bottom left. */
+export const glowGlsl = (): string =>
+  `precision highp float;\nuniform float dense;${LOGO_GLOW_SKSL.replace(/\b(?:float|half)([234])\b/g, 'vec$1').replace('vec4 main(vec2 p)', 'vec4 glow(vec2 p)')}
+void main() { gl_FragColor = glow(vec2(gl_FragCoord.x / dense, size.y - gl_FragCoord.y / dense)); }`;
+
+/** Drawings a second. Plenty for slow lines, and half the work of every frame. */
+const FPS = 30;
+
+/** The light's own time. Gives the moment to draw, or null to leave the picture as it is; it rests while `busy`. */
+export function glowClock(busy: () => boolean) {
+  let last = 0;
+  let gone = 0;
+  return (now: number): number | null => {
+    if (now - last < 1000 / FPS - 2 || busy()) return null;
+    // Goes on from where it stopped, without a jump after a rest.
+    gone += Math.min(now - last, 100) / 1000;
+    last = now;
+    return STILL_TIME + gone;
+  };
+}
