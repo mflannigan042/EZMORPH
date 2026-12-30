@@ -61,7 +61,7 @@ Required vs Optional is the one place where the form offers a choice that Google
 | AI reports | `functions/src/report.ts`, Firestore `aiReports` | "AI result reports" |
 | Photos | `functions/src/ai.ts`, `functions/src/upscale.ts` | "photos sent for AI edits" |
 | Crash and diagnostics | `src/lib/monitoring/` (Sentry, `scrub.ts`) | "crash and error reports" |
-| Usage statistics | `src/lib/analytics/` (PostHog EU, consent) | "usage statistics only with your consent" |
+| Usage statistics | `src/lib/analytics/` (PostHog US, consent) | "usage statistics only with your consent" |
 | IP address | Firebase, Sentry, PostHog, RevenueCat | "technical information such as IP address" |
 
 ## Owner steps
