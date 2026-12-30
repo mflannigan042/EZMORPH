@@ -113,7 +113,7 @@ export type EditorApi = {
   // Plans
   /** On a paid plan. Free sees the AI tools as "See paid plans" (see src/constants/plans.ts). */
   isPaid: boolean;
-  /** The plan: Free, Pro, Ultimate or Max, with its AI allowance and concurrency. */
+  /** The plan: Free, Pro or Max, with its AI allowance. */
   tier: Tier;
   /** Opens the plans screen (route /paywall). */
   openPlans: () => void;

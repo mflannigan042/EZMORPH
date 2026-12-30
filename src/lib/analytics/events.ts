@@ -7,14 +7,14 @@ export type EventMap = {
   /** Finished the intro slides. */
   onboarding_done: Record<string, never>;
   /** Pressed one of the buttons on the plan step that ends onboarding. */
-  plan_choice: { plan: 'free' | 'pro' | 'ultimate' | 'max' };
+  plan_choice: { plan: 'free' | 'pro' | 'max' };
   /** A person signed in during this visit (not a returning session). */
   sign_in: { method: 'google' | 'apple' | 'email' | 'phone' };
   paywall_view: Record<string, never>;
-  checkout_start: { plan: 'pro' | 'ultimate' | 'max' };
-  /** A Free account pressed a tool that needs a paid plan. `tool` is a tool id. */
-  lock_press: { tool: string };
-  /** A paid plan turned on during this visit: the purchase went through. `plan` is pro, ultimate or max. */
+  checkout_start: { plan: 'pro' | 'max'; period: 'monthly' | 'yearly' };
+  /** A Free account pressed something that needs a paid plan: an AI tool, Upscale, a filter or a border. */
+  lock_press: { tool: 'ai' | 'upscale' | 'filter' | 'border' };
+  /** A paid plan turned on during this visit: the purchase went through. `plan` is pro or max. */
   pro_active: { plan: string; source: string };
   photo_open: Record<string, never>;
   export_done: { format: 'jpg' | 'webp' | 'png'; preset: string; seconds_since_photo: number };
@@ -32,7 +32,7 @@ export const EVENT_PROPS: { [K in EventName]: readonly (keyof EventMap[K] & stri
   plan_choice: ['plan'],
   sign_in: ['method'],
   paywall_view: [],
-  checkout_start: ['plan'],
+  checkout_start: ['plan', 'period'],
   lock_press: ['tool'],
   pro_active: ['plan', 'source'],
   photo_open: [],

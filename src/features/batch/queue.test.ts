@@ -135,6 +135,15 @@ test('The queue holds at most MAX_BATCH photos and says how many were left out',
   assert.equal(addToQueue(first.concat(more).slice(0, 50), [item('z')]).dropped, 1);
 });
 
+test('a smaller plan takes fewer photos, and never throws out ones already there', () => {
+  const some = (n: number) => Array.from({ length: n }, (_, i) => item(`c${i}`));
+  const free = addToQueue([], some(11), 10);
+  assert.deepEqual([free.items.length, free.dropped], [10, 1]);
+  const after = addToQueue(some(20), [item('z')], 10);
+  assert.deepEqual([after.items.length, after.dropped], [20, 1]);
+  assert.equal(addToQueue([], some(60), 500).items.length, MAX_BATCH);
+});
+
 test('removeFromQueue takes out one photo and leaves the rest in order', () => {
   const items = [item('a'), item('b', 'skipped'), item('c')];
   assert.deepEqual(removeFromQueue(items, 'b').map((i) => i.id), ['a', 'c']);

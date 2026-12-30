@@ -7,7 +7,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { GlowLogo } from '@/components/LogoGlow';
 import { Button, PreviewNote, Screen } from '@/components/ui';
 import { PlanPicker } from '@/components/PlanPicker';
-import { PLAN_IDS, TIERS, priceOf } from '@/constants/plans';
+import { PLAN_IDS, TIERS, priceOf, unitOf, type PlanChoice } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
 import { track } from '@/lib/analytics';
@@ -31,16 +31,16 @@ const IS_WEB = Platform.OS === 'web';
 const PLATFORM: PaywallPlatform = IS_WEB ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android';
 
 /**
- * The plans screen. Free needs no purchase; the three paid plans are monthly subscriptions with no trial.
+ * The plans screen. Free needs no purchase; Pro and Max are monthly or yearly subscriptions with no trial.
  * Names, prices and limits come from `src/constants/plans.ts`. On web the prices are Stripe prices with the
- * lookup keys ezmorph_pro_monthly, ezmorph_ultimate_monthly and ezmorph_max_monthly; on Android they are Google
- * Play products of the same names behind RevenueCat packages called pro, ultimate and max. The launch market is
- * US only, so the prices are fixed in the app.
+ * lookup keys ezmorph_pro_monthly, ezmorph_pro_yearly, ezmorph_max_monthly and ezmorph_max_yearly; on Android they are
+ * Google Play products of the same names behind RevenueCat packages called pro, pro_yearly, max and max_yearly. The
+ * launch market is US only, so the prices are fixed in the app.
  *
  * The route is still /paywall because Stripe Checkout returns people to it.
  */
 export default function Paywall() {
-  const [plan, setPlan] = useState<PlanId>(() => readWantedPlan() ?? 'pro');
+  const [choice, setChoice] = useState<PlanChoice>(() => readWantedPlan() ?? { plan: 'pro', period: 'monthly' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
@@ -67,6 +67,9 @@ export default function Paywall() {
     if (confirming && isPaid) router.replace('/home');
   }, [confirming, isPaid, router]);
 
+  /** How the plan someone already has is billed. */
+  const period = entitlement.period ?? 'monthly';
+
   /** Leaves the plans screen: back where the person came from, or Home when this was the first screen. */
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
@@ -77,9 +80,9 @@ export default function Paywall() {
       return;
     }
     setBusy(true);
-    track('checkout_start', { plan });
+    track('checkout_start', choice);
     try {
-      const result = await purchase(plan);
+      const result = await purchase(choice);
       // On web the browser is now leaving for Stripe Checkout; keep the button busy.
       if (result === 'unlocked') router.replace('/home');
       // The user closed the store's sheet. Nothing was charged and nothing went wrong.
@@ -127,7 +130,7 @@ export default function Paywall() {
     setChanging(to);
     try {
       const result = await changePlan(to);
-      if (result !== 'canceled') setNotice(changeDone(result, from, to, entitlement.renewsAt));
+      if (result !== 'canceled') setNotice(changeDone(result, from, to, period, entitlement.renewsAt));
     } catch (err) {
       reportError(err, 'billing', { step: 'change-plan' });
       setError(billingErrorMessage(err));
@@ -136,13 +139,13 @@ export default function Paywall() {
     }
   };
 
-  const charge = useMemo(() => firstCharge(plan, new Date()), [plan]);
+  const charge = useMemo(() => firstCharge(choice, new Date()), [choice]);
 
   const cta = busy
     ? IS_WEB
       ? 'Opening secure checkout…'
       : 'Opening the store…'
-    : `Get ${TIERS[plan].name} for ${priceOf(plan)}/month`;
+    : `Get ${TIERS[choice.plan].name} for ${priceOf(choice.plan, choice.period)}/${unitOf(choice.period)}`;
 
   const manageFailed = () => setError('Couldn’t open your subscription. Please try again.');
   const manage = () =>
@@ -210,7 +213,9 @@ export default function Paywall() {
             <Text style={[styles.planNote, styles.onSelected]}>{tier.tagline}</Text>
             {when && <Text style={[styles.planNote, styles.onSelected]}>{when}</Text>}
           </View>
-          <Text style={[styles.price, styles.onSelected]}>{priceOf(tier.id)} / month</Text>
+          <Text style={[styles.price, styles.onSelected]}>
+            {priceOf(tier.id, period)} / {unitOf(period)}
+          </Text>
         </View>
         <View style={styles.perks}>
           {tier.perks.map((p) => (
@@ -223,7 +228,7 @@ export default function Paywall() {
         <Text style={styles.info}>
           {note ??
             (canChange
-              ? 'Switch plans below, or open Manage subscription to cancel.'
+              ? 'Switch plans below, or open Manage subscription to cancel. To move between monthly and yearly, cancel, then choose again when your plan ends.'
               : 'To upgrade, downgrade or cancel, open Manage subscription. Changes take effect on the store’s schedule.')}
         </Text>
         {canChange && entitlement.plan && (
@@ -234,10 +239,10 @@ export default function Paywall() {
             {PLAN_IDS.filter((id) => id !== entitlement.plan).map((id) => (
               <View key={id} style={[styles.plan, styles.planStack]}>
                 <Text style={styles.planName}>
-                  {TIERS[id].name} · {priceOf(id)} / month
+                  {TIERS[id].name} · {priceOf(id, period)} / {unitOf(period)}
                 </Text>
                 <Text style={styles.planNote}>{TIERS[id].tagline}</Text>
-                <Text style={styles.planNote}>{changeNote(entitlement.plan as PlanId, id, entitlement.renewsAt)}</Text>
+                <Text style={styles.planNote}>{changeNote(entitlement.plan as PlanId, id, period, entitlement.renewsAt)}</Text>
                 <Button
                   label={changing === id ? 'Opening Google Play…' : `Switch to ${TIERS[id].name}`}
                   variant="secondary"
@@ -255,7 +260,7 @@ export default function Paywall() {
     );
   }
 
-  const chosen = TIERS[plan];
+  const chosen = TIERS[choice.plan];
   return (
     <Screen scroll style={styles.wrap}>
       <GlowLogo size={20} flat />
@@ -263,10 +268,11 @@ export default function Paywall() {
         Choose your plan
       </Text>
       <Text style={styles.info}>
-        You’re on Free: every editing tool, plus batch resize and convert. A paid plan adds the AI tools.
+        You’re on Free: core editing, {TIERS.free.batchPhotos}-photo batches, and no watermark. A paid plan adds the AI tools, every filter and border, and
+        batches of {TIERS.pro.batchPhotos}.
       </Text>
 
-      <PlanPicker value={plan} onChange={setPlan} disabled={busy} />
+      <PlanPicker value={choice} onChange={setChoice} disabled={busy} />
 
       <View style={styles.perks}>
         {chosen.perks.map((p) => (
@@ -284,7 +290,7 @@ export default function Paywall() {
 
       {status(checkout === 'canceled' ? 'Checkout canceled. You haven’t been charged.' : null)}
       <PrimaryButton label={cta} onPress={buy} disabled={busy} />
-      <Text style={styles.terms}>{termsFor(plan, PLATFORM)}</Text>
+      <Text style={styles.terms}>{termsFor(choice, PLATFORM)}</Text>
       <Button label="Continue with Free" variant="ghost" onPress={leave} disabled={busy} />
       <View style={styles.links}>
         {!IS_WEB && (

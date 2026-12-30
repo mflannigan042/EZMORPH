@@ -33,7 +33,7 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [x] Video resizing on Android (19 December): native module written and compiled, NOT run on a phone
 - [ ] Owner: make a new Android development build (the video module is native code) and try `/video` on a real phone: pick, trim, each fit, a size limit, Stop, Save video, Share; try the web version in Safari and Firefox
 - [ ] Owner: Firebase Blaze plan with a budget alert, and create the Firestore database. Blaze is on and the functions deployed on 19 December 2026; a $10-a-month budget alert was created on 27 December 2026 (emails at 50, 90 and 100%; it does not stop spending)
-- [ ] Owner: set up the four-plan pricing (19 December 2026): Stripe prices `ezmorph_pro_monthly` / `ezmorph_ultimate_monthly` / `ezmorph_max_monthly` and Customer Portal plan switching ([web-payments.md](web-payments.md)); Play subscriptions and RevenueCat entitlements `pro` / `ultimate` / `max` ([android-billing.md](android-billing.md)); then redeploy the functions, which still run the old code
+- [ ] Owner: set up the pricing of 30 December 2026: four Stripe prices (Pro and Max, monthly and yearly) and Customer Portal plan switching ([web-payments.md](web-payments.md)); Play subscriptions and RevenueCat entitlements `pro` / `max` ([android-billing.md](android-billing.md)); then redeploy the functions, which still run the old code
 - [ ] Test in-app plan changes on Android against Google Play (built, never run; see android-billing.md)
 - [ ] Owner: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then deploy functions and rules
 - [x] AI edits no longer need a `GEMINI_API_KEY`: they run on Google Cloud and are billed to the Firebase project

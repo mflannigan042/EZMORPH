@@ -10,11 +10,12 @@ Add a row when a choice is made that someone might later undo by mistake.
 | Store billing through RevenueCat on phones | Apple and Google require in-app purchase |
 | Web and Google Play first, iPhone second | Release 1 must not depend on an Apple Developer account |
 | Prices found by lookup key | Test and live Stripe need no code change |
-| Four plans from 19 December 2026: Free $0, Pro $39.99, Ultimate $59, Max $259, all monthly; no trial, yearly or lifetime | Owner decision, modelled on the shape of Instasize's tiers. Replaces the paywall-first model (Monthly $9.99 / Yearly $80 / Lifetime $150). Names, prices and limits are in `src/constants/plans.ts` and `functions/src/plans.ts` |
+| Three plans from 30 December 2026: Free $0, Pro $12.99 a month or $79.99 a year, Max $29.99 a month or $199.99 a year; no trial, no lifetime | Owner decision. Replaces the four plans of 19 December (Pro $39.99, Ultimate $59, Max $259, monthly only). Names, prices and limits are in `src/constants/plans.ts` and `functions/src/plans.ts` |
+| Free keeps 10 of 22 filters, every line border, 8 of 33 themed borders and batches of 10; no export limit and no watermark | Owner decision, 30 December 2026. Locked items explain themselves when pressed, never at export, and a project that already uses one still opens and saves |
 | Free needs a sign-in but no purchase; the AI tools are the paid line | Keeps accounts for sync and abuse control. AI edits cost real money per call, so they can't be free |
-| Entitlement field `pro` now means "has any paid plan"; `plan` says which | Renaming it would break deployed rules, functions and saved documents. `plan` is `pro`, `ultimate` or `max`; an old or missing plan name is treated as Pro |
+| Entitlement field `pro` now means "has any paid plan"; `plan` says which | Renaming it would break deployed rules, functions and saved documents. `plan` is `pro` or `max`; an old or missing plan name is treated as Pro |
 | One RevenueCat entitlement per plan, the plan is the highest active one | Keeps "check the entitlement, never product IDs"; Max's product is attached to all three entitlements |
-| "Concurrent generations" is implemented as AI edits running at once (2 / 4 / 8), plus a bigger monthly allowance (60 / 150 / 500) | The only AI work that exists is edits, so the limit applies to them. The monthly numbers are the owner-approved defaults; change them in the two `plans.ts` files. Not built, so not advertised: AI video models, AI chat editing |
+| "Concurrent generations" is implemented as AI edits running at once (2 / 8 since 30 December 2026), plus a bigger monthly allowance (75 / 200) | The only AI work that exists is edits, so the limit applies to them. The monthly numbers are the owner-approved defaults; change them in the two `plans.ts` files. Not built, so not advertised: AI video models, AI chat editing |
 | Plans screen stays at `/paywall` | Stripe Checkout's return URL is `${origin}/paywall` |
 | Entitlement rebuilt from Stripe's current state | Safe against replayed and out-of-order webhooks |
 | AI calls go through a Cloud Function | The key stays secret and allowances can't be edited by the app |

@@ -1,5 +1,7 @@
 # EZMorph PRD
 
+> **Pricing changed again on 30 December 2026.** Free $0, Pro $12.99 a month or $79.99 a year, Max $29.99 a month or $199.99 a year; Ultimate is gone, and Free has some filters, some themed borders and batches of 10. This replaces every EZMorph price, plan and AI allowance below, including the Plans tables; `docs/DECISIONS.md` has the decision.
+>
 > **Pricing changed on 19 December 2026.** EZMorph now has a Free plan and three paid monthly plans (Pro $39.99, Ultimate $59, Max $259), with no trial, yearly or lifetime plan, and sign-in is required but a purchase is not. Anything below that still describes the paywall-first model, the 3-day trial, Yearly or Lifetime is historical; the Plans table in Part A wins.
 >
 > **This is the main PRD for EZMorph.** Part A is the record of decisions already made: goals, plans, flow, build status and requirements. Part B is the research from the 17 December 2026 teardown of Instasize. It was first written for a separate prototype called "Framewell" with a free core and no account. On 18 December 2026 Part B was rewritten to the paywall-first model (sign-in, then paywall with a 3-day trial, then editor; no free tier and no guest mode), so it now describes EZMorph. Statements labelled **Observed** are still facts about Instasize and were not changed. Where Part B disagrees with Part A or `CLAUDE.md`, they win. Two differences remain:

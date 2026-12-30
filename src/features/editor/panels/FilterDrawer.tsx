@@ -5,11 +5,14 @@ import { FlatList, Image, Platform, Pressable, StyleSheet, Text, View, type Nati
 import { pressedProps } from '@/components/a11y';
 import { selectionGlow } from '@/components/gradient';
 import { IconButton } from '@/components/IconButton';
+import { PremiumMark, premiumLabel } from '@/components/PremiumMark';
+import { usePremiumPrompt } from '@/components/PremiumPrompt';
 import { steady } from '@/components/steady';
 import { Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useEditor } from '@/features/editor/EditorContext';
 import { LOOKS, NO_ADJUSTMENTS, buildMatrix, type Look } from '@/features/editor/looks';
+import { isPremiumLook } from '@/features/editor/premium';
 import { EffectThumb } from '@/features/editor/EditorCanvas';
 import { effectFor } from '@/features/editor/effects';
 import { renderEdit } from '@/features/export/render';
@@ -49,11 +52,13 @@ async function drawThumbs(base: SkImage, onReady: (uris: Map<string, string>) =>
 const Strip = steady(function Strip({
   look,
   uris,
+  isPaid,
   onChoose,
   onTry,
 }: {
   look: string;
   uris: Map<string, string> | null;
+  isPaid: boolean;
   onChoose: (id: string) => void;
   onTry: (id: string | null, wait?: number) => void;
 }) {
@@ -96,7 +101,7 @@ const Strip = steady(function Strip({
         horizontal
         data={LOOPED}
         keyExtractor={(_, i) => String(i)}
-        extraData={[look, uris]}
+        extraData={[look, uris, isPaid]}
         style={styles.list}
         showsHorizontalScrollIndicator={false}
         getItemLayout={(_, index) => ({ length: ITEM_W, offset: ITEM_W * index, index })}
@@ -112,12 +117,14 @@ const Strip = steady(function Strip({
         renderItem={({ item, index }) => {
           const on = look === item.id;
           const uri = uris?.get(item.id);
+          const premium = isPremiumLook(item.id);
+          const locked = premium && !isPaid && !on;
           // Only the middle copy is read out, so a screen reader meets each filter once.
           const copy = index < COUNT || index >= COUNT * 2;
           return (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Filter: ${item.name}`}
+              accessibilityLabel={premiumLabel(`Filter: ${item.name}`, premium, locked)}
               aria-hidden={copy}
               focusable={!copy}
               {...pressedProps(on)}
@@ -129,6 +136,7 @@ const Strip = steady(function Strip({
               style={styles.item}>
               <View style={[styles.thumb, on && styles.thumbOn]}>
                 {uri ? <Image source={{ uri }} style={styles.picture} accessibilityIgnoresInvertColors /> : null}
+                {premium ? <PremiumMark locked={locked} style={styles.mark} /> : null}
               </View>
               <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
                 {item.name}
@@ -150,7 +158,8 @@ const Strip = steady(function Strip({
  * preview; pressing it chooses it.
  */
 export function FilterDrawer() {
-  const { doc, preview: image, state, fonts, edit, setHoverLookId } = useEditor();
+  const { doc, preview: image, state, fonts, edit, setHoverLookId, isPaid } = useEditor();
+  const askForPlan = usePremiumPrompt();
   const [open, setOpen] = useState(true);
 
   // The photo cropped and turned as it is now, small and square. Filters are drawn from this.
@@ -224,6 +233,14 @@ export function FilterDrawer() {
     [setHoverLookId],
   );
 
+  /** Chooses a filter. A locked one can be tried on, not chosen; one the photo already has stays usable. */
+  const choose = (id: string) => {
+    if (isPremiumLook(id) && !isPaid && id !== doc.look) {
+      tryOn(null);
+      askForPlan('filter');
+    } else edit({ look: id }, 'look');
+  };
+
   if (!image) return null;
 
   return (
@@ -239,7 +256,7 @@ export function FilterDrawer() {
         }}
       />
       {open ? (
-        <Strip look={doc.look} uris={uris} onChoose={(id) => edit({ look: id }, 'look')} onTry={tryOn} />
+        <Strip look={doc.look} uris={uris} isPaid={isPaid} onChoose={choose} onTry={tryOn} />
       ) : null}
     </View>
   );
@@ -261,6 +278,8 @@ const styles = StyleSheet.create({
   item: { width: ITEM_W, alignItems: 'center', gap: 2, paddingVertical: 2 },
   thumb: { width: 72, height: 72, borderRadius: Radius.sm, borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.raised, overflow: 'hidden' },
   thumbOn: { ...selectionGlow, borderColor: Colors.chipOn },
+  // On its own dark patch, so the star reads on any photo.
+  mark: { position: 'absolute', top: 2, right: 2, padding: 2, borderRadius: Radius.sm, backgroundColor: Colors.scrim },
   picture: { width: '100%', height: '100%' },
   label: { ...Type.button, fontSize: 15, maxWidth: ITEM_W - 4 },
   labelOn: { color: Colors.chipOn },

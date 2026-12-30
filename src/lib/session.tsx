@@ -5,7 +5,7 @@ import { setKeptOwner } from '@/features/current/kept';
 import { track } from '@/lib/analytics';
 import { auth, type AuthUser } from '@/lib/auth';
 import { tierFor, type Tier } from '@/constants/plans';
-import { billing, NO_ENTITLEMENT, type Entitlement, type PlanId } from '@/lib/billing';
+import { billing, NO_ENTITLEMENT, type Entitlement, type PlanChoice, type PlanId } from '@/lib/billing';
 import { setMonitoringUser } from '@/lib/monitoring';
 import { readLocal, writeLocal } from '@/lib/storage';
 
@@ -15,7 +15,7 @@ import { readLocal, writeLocal } from '@/lib/storage';
  * - `user` comes from Firebase Auth (JS SDK on web, React Native Firebase on phones).
  * - `entitlement` comes from the billing service. On web it is the
  *   Firestore entitlements/{uid} document that Cloud Functions keep in step
- *   with Stripe. On iOS and Android it is built from the RevenueCat entitlements (`pro`, `ultimate`, `max`).
+ *   with Stripe. On iOS and Android it is built from the RevenueCat entitlements (`pro`, `max`).
  * - `tier` is the plan the person is on: Free when they have no paid plan.
  */
 type Session = {
@@ -23,13 +23,13 @@ type Session = {
   hasOnboarded: boolean;
   user: AuthUser | null;
   entitlement: Entitlement;
-  /** Free, Pro, Ultimate or Max. */
+  /** Free, Pro or Max. */
   tier: Tier;
-  /** True with any paid plan (Pro, Ultimate or Max); false on Free. */
+  /** True with any paid plan (Pro or Max); false on Free. */
   isPaid: boolean;
   completeOnboarding: () => void;
   /** Starts a purchase. On web this navigates away to Stripe Checkout; on phones the store's sheet opens. */
-  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  purchase: (choice: PlanChoice) => Promise<'redirected' | 'unlocked' | 'canceled'>;
   /** Moves a paid user to another plan inside the app (Android, Google Play). */
   changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;
   /** Opens where the plan is managed: the Stripe Customer Portal (web) or Google Play (Android). */
@@ -113,7 +113,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setHasOnboarded(true);
         track('onboarding_done');
       },
-      purchase: (plan) => billing.purchase(plan),
+      purchase: (choice) => billing.purchase(choice),
       changePlan: (plan) => billing.changePlan(plan),
       manageSubscription: () => billing.manage(),
       restorePurchases: async () => {

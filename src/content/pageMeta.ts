@@ -13,7 +13,7 @@ export const SITE_META = {
 export const PAGE_META = {
   '/terms': {
     title: 'Terms of Service | EZMorph',
-    description: 'The rules for using EZMorph: the Free, Pro, Ultimate and Max plans, billing and refunds, AI edits, your photos and content, and how to contact us.',
+    description: 'The rules for using EZMorph: the Free, Pro and Max plans, billing and refunds, AI edits, your photos and content, and how to contact us.',
   },
   '/privacy': {
     title: 'Privacy Policy | EZMorph',

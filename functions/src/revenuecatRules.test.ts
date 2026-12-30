@@ -14,7 +14,7 @@ const PAST = '2026-12-01T00:00:00Z';
 const FUTURE = '2027-01-18T00:00:00Z';
 const FUTURE_MS = Date.parse(FUTURE);
 
-/** A subscriber holding one plan's entitlement (pro, ultimate or max) on one product. */
+/** A subscriber holding one plan's entitlement (pro or max) on one product. */
 function subscriber(
   product: string,
   entitlement: { expires_date: string | null; grace_period_expires_date?: string | null },
@@ -42,7 +42,7 @@ test('only the plan entitlements count, whatever the product is called', () => {
 });
 
 test('the plan is the entitlement, so each plan reads back as itself', () => {
-  for (const plan of ['pro', 'ultimate', 'max'] as const) {
+  for (const plan of ['pro', 'max'] as const) {
     const e = entitlementFromSubscriber(subscriber('whatever', { expires_date: FUTURE }, { store: 'play_store' }, plan), NOW);
     assert.equal(e.pro, true);
     assert.equal(e.plan, plan);
@@ -53,12 +53,10 @@ test('when several are active (Max also unlocks the lower ones) the highest wins
   const s: RcSubscriber = {
     entitlements: {
       pro: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
-      ultimate: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
       max: { product_identifier: 'ezmorph_max_monthly:base', expires_date: FUTURE },
     },
   };
   assert.equal(entitlementFromSubscriber(s, NOW).plan, 'max');
-  assert.equal(entitlementFromSubscriber({ entitlements: { pro: s.entitlements!.pro, ultimate: s.entitlements!.ultimate } }, NOW).plan, 'ultimate');
 });
 
 test('an expired higher plan does not hide a live lower one', () => {
@@ -78,6 +76,7 @@ test('an active subscription renews at its end date', () => {
   );
   assert.equal(e.pro, true);
   assert.equal(e.plan, 'pro');
+  assert.equal(e.period, 'monthly');
   assert.equal(e.status, 'active');
   assert.equal(e.source, 'play_store');
   assert.equal(e.renewsAt, FUTURE_MS);
@@ -95,11 +94,12 @@ test('there is no trial: a store trial period reads as a normal active subscript
 
 test('a canceled subscription keeps its plan until it ends and shows an end date instead of a renewal', () => {
   const e = entitlementFromSubscriber(
-    subscriber('ezmorph_ultimate_monthly:monthly', { expires_date: FUTURE }, { store: 'play_store', unsubscribe_detected_at: PAST }, 'ultimate'),
+    subscriber('ezmorph_max_yearly:yearly', { expires_date: FUTURE }, { store: 'play_store', unsubscribe_detected_at: PAST }, 'max'),
     NOW,
   );
   assert.equal(e.pro, true);
-  assert.equal(e.plan, 'ultimate');
+  assert.equal(e.plan, 'max');
+  assert.equal(e.period, 'yearly');
   assert.equal(e.endsAt, FUTURE_MS);
   assert.equal(e.renewsAt, null);
 });

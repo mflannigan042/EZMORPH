@@ -79,7 +79,7 @@ export function settleEdit(
 export function refusalMessage(reason: 'monthly' | 'concurrent', limits: { aiEditsPerMonth: number; concurrentEdits: number }): string {
   if (reason === 'concurrent') {
     const n = limits.concurrentEdits;
-    return `Your plan runs ${n} AI edit${n === 1 ? '' : 's'} at a time. Wait for one to finish, or upgrade to run more at once.`;
+    return `Your plan runs ${n} AI edit${n === 1 ? '' : 's'} at a time. Wait for one to finish.`;
   }
   return `You’ve used all ${limits.aiEditsPerMonth} AI edits for this month. They reset on the 1st.`;
 }

@@ -2,34 +2,33 @@ import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
-import { PREMIUM_FEATURES } from '@/features/editor/tools';
+import { premiumMessage, type PremiumItem } from '@/features/editor/premium';
 import { track } from '@/lib/analytics';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
 import { Icon } from './Icon';
 import { Button } from './ui';
 
-const PromptContext = createContext<(toolId: string) => void>(() => {});
+const PromptContext = createContext<(item: PremiumItem) => void>(() => {});
 
-/** Opens the "needs a paid plan" message. Only a press on a locked tool may call it: nothing interrupts editing. */
+/** Opens the "needs a paid plan" message. Only a press on something locked may call it: nothing interrupts editing. */
 export const usePremiumPrompt = () => useContext(PromptContext);
 
-/** Holds the message a Free account sees after pressing a locked tool. The tool itself stays shut. */
+/** Holds the message a Free account sees after pressing a locked tool, filter or border. Nothing is applied. */
 export function PremiumPromptProvider({ children }: { children: ReactNode }) {
-  const [toolId, setToolId] = useState<string | null>(null);
+  const [item, setItem] = useState<PremiumItem | null>(null);
   const reduced = useReducedMotion();
-  const ask = useCallback((id: string) => {
-    track('lock_press', { tool: id });
-    setToolId(id);
+  const ask = useCallback((next: PremiumItem) => {
+    track('lock_press', { tool: next });
+    setItem(next);
   }, []);
-  const close = () => setToolId(null);
-  const title = toolId === 'upscale' ? 'Upscale needs a paid plan' : 'AI edits need a paid plan';
+  const close = () => setItem(null);
+  const { title, body } = premiumMessage(item ?? 'ai');
   return (
     <PromptContext.Provider value={ask}>
       {children}
-      {toolId ? (
+      {item ? (
         <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType={reduced ? 'none' : 'fade'} onRequestClose={close}>
           <View style={styles.screen}>
             {/* Pressing outside closes it too. Not Now says the same to a screen reader. */}
@@ -40,7 +39,7 @@ export function PremiumPromptProvider({ children }: { children: ReactNode }) {
                 {title}
               </Text>
               <Text style={styles.body}>
-                {PREMIUM_FEATURES} come with every paid plan, from {priceOf('pro')} a month. Everything else stays free.
+                {body}
               </Text>
               <View style={styles.buttons}>
                 <Button label="Not now" variant="ghost" onPress={close} style={styles.button} />

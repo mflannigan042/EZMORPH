@@ -36,7 +36,7 @@ export function stripe(): Stripe {
   return client;
 }
 
-export { PRICE_LOOKUP_KEYS, isPlanId, type PlanId } from './plans.js';
+export { PRICES, isPeriod, isPlanId, priceProblem, type PlanId } from './plans.js';
 
 /**
  * Firestore layout

@@ -30,19 +30,18 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '2. Plans and prices',
     paragraphs: [
-      'EZMorph has a Free plan and three paid plans. Free is $0 and includes core editing and batch resize. The paid plans add the AI tools. Current US prices, all billed monthly:',
+      'EZMorph has a Free plan and two paid plans, Pro and Max. A paid plan is billed monthly or yearly, as you choose. Current US prices:',
     ],
     bullets: [
-      `Free: ${priceOf('free')}. Core editing and batch resize. No AI tools.`,
-      `Pro: ${priceOf('pro')} per month. The AI tools, ${TIERS.pro.aiEditsPerMonth} AI edits a month, and up to ${TIERS.pro.concurrentEdits} running at the same time.`,
-      `Ultimate: ${priceOf('ultimate')} per month. Everything in Pro, ${TIERS.ultimate.aiEditsPerMonth} AI edits a month, and up to ${TIERS.ultimate.concurrentEdits} at the same time.`,
-      `Max: ${priceOf('max')} per month. Everything in Ultimate, ${TIERS.max.aiEditsPerMonth} AI edits a month, and up to ${TIERS.max.concurrentEdits} at the same time.`,
+      `Free: ${priceOf('free')}. Core editing, some of the filters and themed borders, and batches of up to ${TIERS.free.batchPhotos} photos. No AI tools.`,
+      `Pro: ${priceOf('pro')} per month or ${priceOf('pro', 'yearly')} per year. The AI tools with ${TIERS.pro.aiEditsPerMonth} AI edits a month, every filter and border, and batches of up to ${TIERS.pro.batchPhotos} photos.`,
+      `Max: ${priceOf('max')} per month or ${priceOf('max', 'yearly')} per year. Everything in Pro, with ${TIERS.max.aiEditsPerMonth} AI edits a month.`,
     ],
   },
   {
     paragraphs: [
-      'There is no free trial. Sales tax may be added where it applies. Paid plans renew automatically every month, at the price shown when you subscribed, until you cancel. You are charged when you subscribe and on each renewal date.',
-      'To move between paid plans, use Manage subscription in Settings (website) or your Google Play subscription settings (Android). The store or payment processor works out any change in what you owe. If you cancel, you go back to Free when the period you paid for ends.',
+      'There is no free trial. Sales tax may be added where it applies. Paid plans renew automatically, every month on a monthly plan and every year on a yearly plan, at the price shown when you subscribed, until you cancel. You are charged for the whole month or year when you subscribe and on each renewal date.',
+      'To move between paid plans, use Manage subscription in Settings (website) or the plans screen in the app (Android). The store or payment processor works out any change in what you owe. If you cancel, you go back to Free when the period you paid for ends.',
       'We may change what each plan includes, or its price, for future billing periods. We will tell you before a change affects your renewal, and you can cancel before it takes effect.',
     ],
   },
@@ -58,7 +57,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '4. AI edits',
     paragraphs: [
-      `The AI tools (such as AI Expand, background removal, background swap, object removal and enlarging a photo) are part of the paid plans and are not available on Free. Each paid plan has a monthly allowance of AI edits (${TIERS.pro.aiEditsPerMonth} on Pro, ${TIERS.ultimate.aiEditsPerMonth} on Ultimate, ${TIERS.max.aiEditsPerMonth} on Max) and a limit on how many can run at the same moment (${TIERS.pro.concurrentEdits}, ${TIERS.ultimate.concurrentEdits} and ${TIERS.max.concurrentEdits}). Unused edits don’t carry over, and an edit that fails isn’t counted. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.`,
+      `The AI tools (such as AI Expand, background removal, background swap, object removal and enlarging a photo) are part of the paid plans and are not available on Free. Each paid plan has an allowance of AI edits for each calendar month (${TIERS.pro.aiEditsPerMonth} on Pro, ${TIERS.max.aiEditsPerMonth} on Max), also when you pay yearly. To prevent misuse we also limit how many can run at the same moment. Unused edits don’t carry over, and an edit that fails isn’t counted. AI results are generated automatically and may be inaccurate, unexpected or imperfect; review them before you share them. AI edits are processed by Google’s Gemini and Vertex AI services, which may block or review requests that break Google’s usage rules. If an AI result is offensive, harmful or wrong, you can report it in the app from the AI tab; a report is text only and never includes your photo.`,
     ],
   },
   {
@@ -225,13 +224,13 @@ export const SUPPORT: LegalBlock[] = [
   {
     heading: 'What is on each plan?',
     paragraphs: [
-      `Free (${priceOf('free')}): core editing and batch resize. Pro (${priceOf('pro')} a month): the AI tools, ${TIERS.pro.aiEditsPerMonth} AI edits a month, ${TIERS.pro.concurrentEdits} at a time. Ultimate (${priceOf('ultimate')}): ${TIERS.ultimate.aiEditsPerMonth} AI edits a month, ${TIERS.ultimate.concurrentEdits} at a time. Max (${priceOf('max')}): ${TIERS.max.aiEditsPerMonth} AI edits a month, ${TIERS.max.concurrentEdits} at a time. There is no free trial. In the app, open Settings, then See paid plans.`,
+      `Free (${priceOf('free')}): core editing, some of the filters and themed borders, and batches of up to ${TIERS.free.batchPhotos} photos. Pro (${priceOf('pro')} a month or ${priceOf('pro', 'yearly')} a year): the AI tools with ${TIERS.pro.aiEditsPerMonth} AI edits a month, every filter and border, and batches of up to ${TIERS.pro.batchPhotos} photos. Max (${priceOf('max')} a month or ${priceOf('max', 'yearly')} a year): everything in Pro with ${TIERS.max.aiEditsPerMonth} AI edits a month. There is no free trial. In the app, open Settings, then See paid plans.`,
     ],
   },
   {
     heading: 'How do I change my plan?',
     paragraphs: [
-      'Website: Settings, then Manage subscription. Android: your Google Play subscription settings. Changes follow the store’s or Stripe’s billing rules.',
+      'Website: Settings, then Manage subscription. Android: open the plans screen to move between Pro and Max. To move between monthly and yearly on Android, cancel in Google Play and choose again when your plan ends. Changes follow the store’s or Stripe’s billing rules.',
     ],
   },
   {

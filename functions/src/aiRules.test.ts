@@ -18,13 +18,14 @@ import {
 import { PLAN_LIMITS, limitsFor } from './plans.js';
 
 test('each plan has its own monthly allowance and number of edits at once', () => {
-  assert.deepEqual(PLAN_LIMITS.pro, { aiEditsPerMonth: 60, concurrentEdits: 2 });
-  assert.deepEqual(PLAN_LIMITS.ultimate, { aiEditsPerMonth: 150, concurrentEdits: 4 });
-  assert.deepEqual(PLAN_LIMITS.max, { aiEditsPerMonth: 500, concurrentEdits: 8 });
+  assert.deepEqual(PLAN_LIMITS, {
+    pro: { aiEditsPerMonth: 75, concurrentEdits: 2 },
+    max: { aiEditsPerMonth: 200, concurrentEdits: 8 },
+  });
 });
 
 test('a plan we no longer sell, or none, gets the Pro limits', () => {
-  for (const old of ['monthly', 'yearly', 'lifetime', '', null, undefined]) assert.deepEqual(limitsFor(old), PLAN_LIMITS.pro);
+  for (const old of ['ultimate', 'monthly', 'yearly', 'lifetime', '', null, undefined]) assert.deepEqual(limitsFor(old), PLAN_LIMITS.pro);
   assert.deepEqual(limitsFor('max'), PLAN_LIMITS.max);
   assert.deepEqual(limitsFor('toString'), PLAN_LIMITS.pro);
 });

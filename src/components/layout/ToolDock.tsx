@@ -145,7 +145,7 @@ function ToolDockFace({ value, onChange }: { value: ToolId; onChange: (id: ToolI
               accessibilityLabel={premiumLabel(t.label, premium, locked)}
               hoverGlowRadius={!on ? Radius.pill : undefined}
               {...pressedProps(on)}
-              onPress={() => (locked ? askForPlan(t.id) : onChange(t.id))}
+              onPress={() => (locked ? askForPlan(t.id === 'upscale' ? 'upscale' : 'ai') : onChange(t.id))}
               style={styles.item}>
               {({ pressed }) => (
                 <>

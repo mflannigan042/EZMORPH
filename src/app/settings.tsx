@@ -6,7 +6,7 @@ import { IconButton } from '@/components/IconButton';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { LegalLinks } from '@/components/legal';
 import { Button, Chip, ChipRow, Label, PreviewNote, Screen } from '@/components/ui';
-import { priceOf } from '@/constants/plans';
+import { priceOf, unitOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { getAiUsage, type AiUsage } from '@/features/ai';
 import { EXPORT_FORMATS, FORMAT_ORDER, type ExportFormat } from '@/features/editor/exportFormat';
@@ -31,7 +31,7 @@ function day(ms: number): string {
 
 /** One line that explains what happens next with the user's plan. */
 function planDetail(e: Entitlement, tierName: string): string {
-  if (!e.pro) return 'Core editing and batch resize. A paid plan adds the AI tools.';
+  if (!e.pro) return 'Core editing and small batches. A paid plan adds the AI tools, every filter and border, and bigger batches.';
   if (e.status === 'preview') return 'Preview unlock (not charged)';
   if (e.status === 'past_due') return `Your last payment didn’t go through. Update your card to keep ${tierName}.`;
   if (e.endsAt) return `Canceled. ${tierName} stays on until ${day(e.endsAt)}.`;
@@ -155,11 +155,11 @@ export default function Settings() {
 
         <View style={styles.card}>
           <Label>Plan</Label>
-          <Text style={styles.value}>{isPaid ? `${tier.name} · ${priceOf(tier.id)} a month` : 'Free'}</Text>
+          <Text style={styles.value}>{isPaid ? `${tier.name} · ${priceOf(tier.id, entitlement.period ?? 'monthly')} a ${unitOf(entitlement.period ?? 'monthly')}` : 'Free'}</Text>
           <Text style={styles.sub}>{planDetail(entitlement, tier.name)}</Text>
           {isPaid && usage ? (
             <Text style={styles.sub}>
-              AI edits this month: {usage.used} of {usage.limit}. Up to {usage.concurrent} at the same time.
+              AI edits this month: {usage.used} of {usage.limit}.
             </Text>
           ) : null}
         </View>

@@ -23,14 +23,14 @@ RESIZE AND CROP
 • Make files smaller, with a size limit if you need one
 
 MAKE IT YOURS
-• 22 filters, from soft film to stained glass and underwater
+• 22 filters, from soft film to stained glass and underwater (10 free)
 • Brightness, contrast, color, sharpness and grain
 • Frames in gold, wood, painted folk patterns and more
 • Heart, star, circle and triangle shapes
 • Text and stickers
 
 DO MORE AT ONCE
-• Batch: resize up to 50 photos together
+• Batch: resize up to 10 photos together, or 50 on a paid plan
 • Collage: 2 to 9 photos in lots of layouts
 • Video: trim and resize for any platform
 
@@ -45,12 +45,11 @@ PRIVATE BY DEFAULT
 Ordinary editing happens on your phone. A photo is sent online only when you use an AI tool, and only for that edit. No ads.
 
 FREE AND PAID PLANS
-Editing, batch, collage and video are free. You need an account to sign in. Paid plans add the AI tools:
-• Pro: $39.99 a month, 60 AI edits
-• Ultimate: $59 a month, 150 AI edits
-• Max: $259 a month, 500 AI edits
+Editing, small batches, collage and video are free, with no watermark. You need an account to sign in. Paid plans add the AI tools, every filter and border, and batches of 50:
+• Pro: $12.99 a month or $79.99 a year, 75 AI edits a month
+• Max: $29.99 a month or $199.99 a year, 200 AI edits a month
 
-Subscriptions renew every month until you cancel. Cancel any time in Google Play.
+Subscriptions renew every month or year until you cancel. Cancel any time in Google Play.
 
 Terms: https://ezmorph.app/terms
 Privacy: https://ezmorph.app/privacy

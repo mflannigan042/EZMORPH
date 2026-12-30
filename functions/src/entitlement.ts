@@ -1,12 +1,12 @@
 import type Stripe from 'stripe';
 
-import { PLAN_IDS, PRICE_LOOKUP_KEYS, type PlanId } from './plans.js';
+import { choiceForKey, type Period, type PlanId } from './plans.js';
 
 /** Subscription statuses that still give access (past_due keeps access while Stripe retries the card). */
 export const ACCESS_STATUSES = new Set<Stripe.Subscription.Status>(['active', 'past_due']);
 const STATUS_RANK: Partial<Record<Stripe.Subscription.Status, number>> = { active: 2, past_due: 1 };
 /** Higher plans win when someone somehow holds two subscriptions. */
-const PLAN_RANK: Record<PlanId, number> = { pro: 1, ultimate: 2, max: 3 };
+const PLAN_RANK: Record<PlanId, number> = { pro: 1, max: 2 };
 
 /**
  * What the app and the AI functions read from `entitlements/{uid}`.
@@ -16,6 +16,8 @@ const PLAN_RANK: Record<PlanId, number> = { pro: 1, ultimate: 2, max: 3 };
 export type Entitlement = {
   pro: boolean;
   plan: PlanId | null;
+  /** How it is billed. Null when unknown. The app only shows it. */
+  period: Period | null;
   status: string | null;
   source: 'stripe' | 'play_store' | 'app_store';
   renewsAt: number | null;
@@ -25,10 +27,9 @@ export type Entitlement = {
   live: boolean;
 };
 
-export function planOf(sub: Stripe.Subscription): PlanId | null {
-  const key = sub.items.data[0]?.price.lookup_key;
-  return PLAN_IDS.find((id) => PRICE_LOOKUP_KEYS[id] === key) ?? null;
-}
+const choiceOf = (sub: Stripe.Subscription) => choiceForKey(sub.items.data[0]?.price.lookup_key);
+
+export const planOf = (sub: Stripe.Subscription): PlanId | null => choiceOf(sub)?.plan ?? null;
 
 function ms(seconds: number | null | undefined): number | null {
   return seconds ? seconds * 1000 : null;
@@ -51,6 +52,7 @@ export function entitlementFrom(subs: Stripe.Subscription[]): Entitlement {
   return {
     pro: Boolean(current),
     plan: current ? planOf(current) : null,
+    period: current ? (choiceOf(current)?.period ?? null) : null,
     status: current?.status ?? null,
     source: 'stripe',
     renewsAt: current && !endsAt ? ms(periodEnd) : null,

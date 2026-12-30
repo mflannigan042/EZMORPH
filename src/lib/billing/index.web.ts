@@ -5,7 +5,7 @@ import { FUNCTIONS_REGION, USE_EMULATORS, firebaseApp } from '@/lib/firebase-web
 
 import { BillingError } from './errors';
 import { entitlementFromData } from './serverEntitlement';
-import { NO_ENTITLEMENT, type BillingService, type PlanId } from './types';
+import { NO_ENTITLEMENT, type BillingService, type PlanChoice } from './types';
 
 export * from './errors';
 export * from './types';
@@ -17,7 +17,7 @@ if (USE_EMULATORS) {
   connectFunctionsEmulator(functions, '127.0.0.1', 5001);
 }
 
-const createCheckoutSession = httpsCallable<{ plan: PlanId; returnUrl: string }, { url: string }>(
+const createCheckoutSession = httpsCallable<PlanChoice & { returnUrl: string }, { url: string }>(
   functions,
   'createCheckoutSession',
 );
@@ -44,9 +44,9 @@ export const billing: BillingService = {
     );
   },
 
-  async purchase(plan) {
+  async purchase({ plan, period }) {
     const returnUrl = `${window.location.origin}/paywall`;
-    const { data } = await createCheckoutSession({ plan, returnUrl });
+    const { data } = await createCheckoutSession({ plan, period, returnUrl });
     window.location.assign(data.url);
     return 'redirected';
   },

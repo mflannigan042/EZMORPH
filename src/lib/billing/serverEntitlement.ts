@@ -1,4 +1,4 @@
-import { PLAN_IDS, isPlanId } from '../../constants/plans.ts';
+import { PLAN_IDS, isPeriod, isPlanId } from '../../constants/plans.ts';
 import { NO_ENTITLEMENT, type Entitlement } from './types.ts';
 
 /**
@@ -12,6 +12,8 @@ export function entitlementFromData(data: Record<string, unknown> | undefined | 
     pro: data.pro === true,
     // A plan name we no longer sell (an old test purchase) reads as no name; the app treats it as Pro.
     plan: isPlanId(data.plan) ? data.plan : null,
+    // Documents written before yearly plans existed don't say; every plan was monthly then.
+    period: isPeriod(data.period) ? data.period : null,
     status: typeof data.status === 'string' ? data.status : null,
     // Stripe wrote every document before Google Play existed, so a missing source means Stripe.
     source: data.source === 'play_store' || data.source === 'app_store' ? data.source : 'stripe',

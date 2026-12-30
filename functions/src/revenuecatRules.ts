@@ -1,4 +1,4 @@
-import { type PlanId } from './plans.js';
+import { type Period, type PlanId } from './plans.js';
 
 /**
  * Pure rules for turning a RevenueCat subscriber into the `entitlements/{uid}` document, and for
@@ -6,12 +6,12 @@ import { type PlanId } from './plans.js';
  * unit-tested. The Cloud Functions in `revenuecat.ts` do the reading and writing.
  *
  * Access is decided by RevenueCat entitlements, never by product ID. There is one entitlement per paid plan
- * (`pro`, `ultimate`, `max`); the Max product unlocks all three and the Ultimate product unlocks `ultimate`
- * and `pro`, so the person's plan is the highest entitlement that is active. Product IDs are never read.
+ * (`pro`, `max`); the Max products unlock both, so the person's plan is the highest entitlement that is active.
+ * The product ID is read for one thing only, to show whether the plan is billed monthly or yearly.
  */
 
 /** RevenueCat entitlement identifiers, highest plan first. They are the same words as the plan names. */
-export const PLAN_ENTITLEMENTS: readonly PlanId[] = ['max', 'ultimate', 'pro'];
+export const PLAN_ENTITLEMENTS: readonly PlanId[] = ['max', 'pro'];
 
 /** Where a paid plan was bought. Written into `entitlements/{uid}.source`. */
 export type EntitlementSource = 'stripe' | 'play_store' | 'app_store';
@@ -43,6 +43,7 @@ export type RcSubscriber = {
 export type PlayEntitlement = {
   pro: boolean;
   plan: PlanId | null;
+  period: Period | null;
   status: string | null;
   source: EntitlementSource;
   renewsAt: number | null;
@@ -61,6 +62,7 @@ function time(value: string | null | undefined): number | null {
 const NO_PLAN = (source: EntitlementSource): PlayEntitlement => ({
   pro: false,
   plan: null,
+  period: null,
   status: null,
   source,
   renewsAt: null,
@@ -102,7 +104,7 @@ export function entitlementFromSubscriber(subscriber: RcSubscriber | null | unde
   // Without a matching purchase, one test purchase anywhere on the account is enough to call it a test.
   const live = !(sub ? [sub] : Object.values(subscriber?.subscriptions ?? {})).some((s) => s.is_sandbox === true);
   if (ent.expires_date === null) {
-    return { pro: true, plan, status: 'active', source, renewsAt: null, endsAt: null, subscriptionId: ent.product_identifier, live };
+    return { pro: true, plan, period: null, status: 'active', source, renewsAt: null, endsAt: null, subscriptionId: ent.product_identifier, live };
   }
 
   const expires = time(ent.expires_date);
@@ -111,6 +113,7 @@ export function entitlementFromSubscriber(subscriber: RcSubscriber | null | unde
   return {
     pro: true,
     plan,
+    period: /year|annual/i.test(ent.product_identifier) ? 'yearly' : 'monthly',
     status: billingIssue ? 'past_due' : 'active',
     source,
     renewsAt: stopped ? null : expires,
