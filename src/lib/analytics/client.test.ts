@@ -11,7 +11,7 @@ function setup(opts: { key?: string; saved?: Record<string, string>; offline?: b
   const state = { offline: opts.offline ?? false, fail: opts.fail ?? false };
   const analytics = createAnalytics({
     key: opts.key ?? 'phc_test',
-    host: 'https://eu.i.posthog.com',
+    host: 'https://us.i.posthog.com',
     storage: {
       read: (k) => store.get(k) ?? null,
       write: (k, v) => void store.set(k, v),
@@ -65,7 +65,7 @@ test('after "Allow" an event goes out with an anonymous ID and no person data', 
   analytics.track('export_done', { format: 'png', preset: 'ig-portrait', seconds_since_photo: 12 });
   await analytics.flush();
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].url, 'https://eu.i.posthog.com/batch/');
+  assert.equal(sent[0].url, 'https://us.i.posthog.com/batch/');
   assert.equal(sent[0].body.api_key, 'phc_test');
   const [event] = sent[0].body.batch;
   assert.equal(event.event, 'export_done');
@@ -132,5 +132,6 @@ test('unlisted and non-plain properties are dropped, long text is cut', () => {
   });
   assert.deepEqual(props, { format: 'jpg', preset: 'x'.repeat(40), seconds_since_photo: 5 });
   assert.deepEqual(cleanProps('sign_in', { method: { evil: true } }), {});
+  assert.deepEqual(cleanProps('tool_export', { tool: 'batch', format: 'jpg', ok: true, names: ['a.jpg'] }), { tool: 'batch', format: 'jpg', ok: true });
   assert.deepEqual(cleanProps('ai_edit', { op: 'expand', ok: false }), { op: 'expand', ok: false });
 });

@@ -28,8 +28,8 @@ Both are off when empty. A Sentry DSN and a PostHog project key are not secrets.
 | `EXPO_PUBLIC_SENTRY_DSN` | Crash and error reports (Sentry) |
 | `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | Google Play purchases through RevenueCat (public SDK key, `goog_…`). A release build without it sells nothing |
 | `EXPO_PUBLIC_REVENUECAT_IOS_KEY` | Release 2: App Store purchases (public SDK key, `appl_…`) |
-| `EXPO_PUBLIC_POSTHOG_KEY` | Usage statistics (PostHog EU), behind the consent prompt |
-| `EXPO_PUBLIC_POSTHOG_HOST` | Optional. Defaults to `https://eu.i.posthog.com` |
+| `EXPO_PUBLIC_POSTHOG_KEY` | Usage statistics (PostHog US), behind the consent prompt |
+| `EXPO_PUBLIC_POSTHOG_HOST` | Optional. Defaults to `https://us.i.posthog.com` |
 | `SENTRY_AUTH_TOKEN` | Secret, for uploading source maps (`npm run export:web:release`, and an EAS variable for Android builds). Never commit it |
 
 ## Local only

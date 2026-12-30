@@ -28,6 +28,25 @@ jobs:
             fi
           done
           exit $missing
+      - name: Check the analytics key is PostHog's public one
+        run: |
+          case "$EXPO_PUBLIC_POSTHOG_KEY" in
+            ''|phc_*) ;;
+            *) echo "::error::EXPO_PUBLIC_POSTHOG_KEY must be the public key that starts with phc_. A secret key would be published inside the app."; exit 1 ;;
+          esac
+      - name: Check PostHog's US servers know the analytics key
+        # The app sends statistics to PostHog's US region. A key from an EU project looks right but nothing would arrive.
+        run: |
+          answer=$(curl -sS -m 20 --retry 2 -o /dev/null -w '%{http_code}' -X POST "https://us.i.posthog.com/flags/?v=2" \
+            -H 'content-type: application/json' \
+            -d "{\"api_key\":\"$EXPO_PUBLIC_POSTHOG_KEY\",\"distinct_id\":\"release-check\"}" || true)
+          echo "PostHog US answered $answer"
+          if [ "$answer" = 401 ]; then
+            echo "::error::PostHog's US servers do not know EXPO_PUBLIC_POSTHOG_KEY. Copy the phc_ key from Project settings on us.posthog.com."
+            exit 1
+          elif [ "$answer" != 200 ]; then
+            echo "::warning::Could not confirm the PostHog key (answer $answer)."
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -38,12 +57,8 @@ jobs:
       - run: npm test
       - name: Build, upload source maps to Sentry, remove the maps from dist
         run: npm run export:web:release
-      - name: Check no source maps are left in the site
-        run: |
-          if find dist -name '*.map' | grep -q .; then
-            echo "::error::Source maps are still in dist/ and would be published."
-            exit 1
-          fi
+      - name: Check analytics and crash reports are in, and no source maps are left
+        run: node scripts/release-check.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: ezmorph-web

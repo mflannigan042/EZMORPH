@@ -12,12 +12,12 @@ export type { Consent } from './client';
 export type { EventMap, EventName } from './events';
 
 /**
- * Usage statistics (PostHog, EU cloud), behind a consent choice. With no `EXPO_PUBLIC_POSTHOG_KEY`
+ * Usage statistics (PostHog, US cloud), behind a consent choice. With no `EXPO_PUBLIC_POSTHOG_KEY`
  * set at build time the whole thing is switched off: no prompt, no requests.
  */
 const analytics = createAnalytics({
   key: process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '',
-  host: process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://eu.i.posthog.com',
+  host: process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
   storage: { read: readLocal, write: writeLocal, remove: removeLocal },
   send: async (url, body) => {
     const response = await fetch(url, {

@@ -21,6 +21,9 @@
   },
   "hosting": {
     "public": "dist",
+    "predeploy": [
+      "node \"$PROJECT_DIR/scripts/release-check.mjs\""
+    ],
     "cleanUrls": true,
     "ignore": [
       "firebase.json",
