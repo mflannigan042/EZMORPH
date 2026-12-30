@@ -58,7 +58,7 @@ const dailyRef = (day: string) => db.collection(DAILY).doc(day);
 export async function allowanceFor(uid: string): Promise<{ limits: PlanLimits; used: number }> {
   const ent = await db.collection(ENTITLEMENTS).doc(uid).get();
   if (ent.get('pro') !== true) {
-    throw new HttpsError('permission-denied', 'AI tools need a paid EZMorph plan (Pro, Ultimate or Max).');
+    throw new HttpsError('permission-denied', 'AI tools need a paid EZMorph plan (Pro or Max).');
   }
   if (!mayUseAi(ent.get('live'), uid, parseUsers(AI_TEST_USERS.value()))) {
     logger.warn('AI refused: this plan was bought in test mode', { uid, source: ent.get('source') });

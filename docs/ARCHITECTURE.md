@@ -37,7 +37,7 @@ Files ending in `.web.ts` replace their neighbor in the web build.
 
 | Where | What | Who can touch it |
 | --- | --- | --- |
-| Firestore `entitlements/{uid}` | `pro` (true with any paid plan), `plan` (`pro`, `ultimate` or `max`), `status`, renewal and end dates. Free accounts have no document | User reads own; functions write |
+| Firestore `entitlements/{uid}` | `pro` (true with any paid plan), `plan` (`pro` or `max`), `period` (`monthly` or `yearly`), `status`, renewal and end dates. Free accounts have no document | User reads own; functions write |
 | Firestore `billing/{uid}` | Stripe customer ID | Functions only |
 | Firestore `aiUsage/{uid}` | Month, number of AI edits used, and `running` (start times of edits in flight, for the at-once limit) | Functions only |
 | The device | Projects and original photos | The app; never uploaded by editing |

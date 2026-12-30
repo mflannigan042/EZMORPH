@@ -65,7 +65,7 @@ function SideRailFace({ active, project }: { active: NavId; project?: string | n
         hoverGlowRadius={!on ? Radius.md : undefined}
         {...currentProps(on)}
         onPress={() => {
-          if (locked) return askForPlan(id);
+          if (locked) return askForPlan(id === 'upscale' ? 'upscale' : 'ai');
           // Away from the editor, a tool opens on the current photo instead of asking for a new one.
           const photo = project ?? readCurrentPhoto(owner);
           const action = railAction(pathname, current, id, photo);

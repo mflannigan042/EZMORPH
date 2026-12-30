@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { PlanPicker } from '@/components/PlanPicker';
 import { Button, Screen } from '@/components/ui';
 import { GlowLogo } from '@/components/LogoGlow';
-import { TIERS, type PlanId } from '@/constants/plans';
+import { TIERS, unitOf, type PlanChoice } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { PREMIUM_FEATURES } from '@/features/editor/tools';
 import { clearWantedPlan, writeWantedPlan } from '@/lib/billing/wantedPlan';
@@ -132,13 +132,13 @@ export default function Onboarding() {
   const { completeOnboarding } = useSession();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const [plan, setPlan] = useState<PlanId>('pro');
+  const [plan, setPlan] = useState<PlanChoice>({ plan: 'pro', period: 'monthly' });
   const choosing = index === SLIDES.length;
   const slide = SLIDES[Math.min(index, SLIDES.length - 1)];
   const scale = Math.min(1, (width - Spacing.xl * 2) / VISUAL_BASE);
 
   /** Ends onboarding. Buying needs an account, so a paid choice waits until after sign-in. */
-  const finish = (choice: PlanId | null) => {
+  const finish = (choice: PlanChoice | null) => {
     if (choice) writeWantedPlan(choice);
     else clearWantedPlan();
     completeOnboarding();
@@ -165,17 +165,18 @@ export default function Onboarding() {
           <View style={styles.paidOnly}>
             <Icon name="star" size={18} color={Colors.premium} />
             <Text style={styles.paidOnlyText}>
-              Paid plans only: {PREMIUM_FEATURES}. These tools are marked with a star and stay locked on Free.
+              Paid plans only: {PREMIUM_FEATURES}, some filters and themed borders, and batches over {TIERS.free.batchPhotos} photos. Whatever
+              has a star is locked on Free.
             </Text>
           </View>
           <Text style={styles.finePrint}>
-            Paid plans renew every month until you cancel. You sign in first, and nothing is charged until you confirm.
+            Paid plans renew every {unitOf(plan.period)} until you cancel. You sign in first, and nothing is charged until you confirm.
           </Text>
         </View>
         {dots}
         <View style={styles.choices}>
           <Button label="Continue for free" variant="ghost" small onPress={() => finish(null)} />
-          <Button label={`Choose ${TIERS[plan].name}`} onPress={() => finish(plan)} style={styles.paid} />
+          <Button label={`Choose ${TIERS[plan.plan].name}`} onPress={() => finish(plan)} style={styles.paid} />
         </View>
       </Screen>
     );

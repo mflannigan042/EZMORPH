@@ -1,20 +1,21 @@
-import type { PlanId } from '../../constants/plans.ts';
+import type { Period, PlanChoice, PlanId } from '../../constants/plans.ts';
 
-export type { PlanId };
+export type { Period, PlanChoice, PlanId };
 
 /** Where a paid plan was bought: Stripe on the web, Google Play on Android, the App Store on iPhone (release 2). */
 export type BillingSource = 'stripe' | 'app_store' | 'play_store' | 'preview';
 
 /**
- * The user's paid plan. `pro` is true when they have ANY paid plan (Pro, Ultimate or Max; the name is kept from
- * when there was one plan) and `plan` says which. On web this mirrors Firestore entitlements/{uid}, which only
+ * The user's paid plan. `pro` is true when they have ANY paid plan (Pro or Max; the name is kept from when there
+ * was one plan), `plan` says which and `period` how it is billed (null when nobody said, for example a grant). On web this mirrors Firestore entitlements/{uid}, which only
  * Cloud Functions write (from verified Stripe and RevenueCat events). On phones it is built from the RevenueCat
- * entitlements (`pro`, `ultimate`, `max`), which the same Cloud Functions mirror into Firestore.
+ * entitlements (`pro`, `max`), which the same Cloud Functions mirror into Firestore.
  * Free accounts have `pro: false`. Times are milliseconds since the epoch.
  */
 export type Entitlement = {
   pro: boolean;
   plan: PlanId | null;
+  period: Period | null;
   status: string | null;
   source: BillingSource | null;
   renewsAt: number | null;
@@ -24,6 +25,7 @@ export type Entitlement = {
 export const NO_ENTITLEMENT: Entitlement = {
   pro: false,
   plan: null,
+  period: null,
   status: null,
   source: null,
   renewsAt: null,
@@ -44,10 +46,10 @@ export interface BillingService {
    * On phones the store's own sheet opens: 'unlocked' once the plan is on, 'canceled' when the user
    * closed the sheet (not an error). Rejects with a BillingError when the store says no.
    */
-  purchase: (plan: PlanId) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  purchase: (choice: PlanChoice) => Promise<'redirected' | 'unlocked' | 'canceled'>;
   /**
-   * Moves a paid user to another plan through Google Play. 'changed': the new plan is on now (an upgrade, the
-   * difference is charged). 'scheduled': a downgrade that starts when the current month ends. 'canceled': the user
+   * Moves a paid user to another plan through Google Play, billed as often as the plan they have. 'changed': the new plan is on now (an upgrade, the
+   * difference is charged). 'scheduled': a downgrade that starts when the current period ends. 'canceled': the user
    * closed the store's sheet. Rejects with a BillingError when the store says no.
    */
   changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;

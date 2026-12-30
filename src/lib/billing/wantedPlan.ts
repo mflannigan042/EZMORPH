@@ -1,4 +1,4 @@
-import { isPlanId, type PlanId } from '@/constants/plans';
+import { choiceId, parseChoice, type PlanChoice } from '@/constants/plans';
 import { readLocal, removeLocal, writeLocal } from '@/lib/storage';
 
 /**
@@ -7,10 +7,6 @@ import { readLocal, removeLocal, writeLocal } from '@/lib/storage';
  */
 const KEY = 'ezmorph.wantedPlan';
 
-export function readWantedPlan(): PlanId | null {
-  const id = readLocal(KEY);
-  return isPlanId(id) ? id : null;
-}
-
-export const writeWantedPlan = (plan: PlanId): void => writeLocal(KEY, plan);
+export const readWantedPlan = (): PlanChoice | null => parseChoice(readLocal(KEY));
+export const writeWantedPlan = (choice: PlanChoice): void => writeLocal(KEY, choiceId(choice));
 export const clearWantedPlan = (): void => removeLocal(KEY);

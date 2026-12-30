@@ -1,6 +1,6 @@
 # Web payments (Stripe)
 
-The web app sells the three paid plans (Pro, Ultimate, Max; all monthly, no free trial) through Stripe Checkout with **Managed Payments** turned on. Stripe is the merchant of record, so it calculates and pays sales tax, screens fraud, handles disputes and sends receipts. iPhone and Android purchases will go through Apple and Google with RevenueCat instead (store rules).
+The web app sells the two paid plans (Pro and Max, monthly or yearly, no free trial) through Stripe Checkout with **Managed Payments** turned on. Stripe is the merchant of record, so it calculates and pays sales tax, screens fraud, handles disputes and sends receipts. iPhone and Android purchases will go through Apple and Google with RevenueCat instead (store rules).
 
 ## How it works
 
@@ -16,7 +16,7 @@ Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Custo
 | Piece | Where |
 | --- | --- |
 | Cloud Functions (`createCheckoutSession`, `createPortalSession`, `stripeWebhook`) | `functions/src/` |
-| Plan the app reads (`pro` = has any paid plan, `plan` = pro / ultimate / max) | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
+| Plan the app reads (`pro` = has any paid plan, `plan` = pro / max, `period` = monthly / yearly) | Firestore `entitlements/{uid}` (users can read only their own; only functions write) |
 | Stripe customer link | Firestore `billing/{uid}` (server only) |
 | Security rules | `firestore.rules` |
 | App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is RevenueCat for phones, see [android-billing.md](android-billing.md)) |
@@ -27,28 +27,32 @@ Plans are found by price **lookup key**, so test and live mode need no code chan
 | --- | --- | --- |
 | Plan | Lookup key | Price | AI edits a month | At once |
 | --- | --- | --- | --- | --- |
-| Pro | `ezmorph_pro_monthly` | $39.99 / month | 60 | 2 |
-| Ultimate | `ezmorph_ultimate_monthly` | $59 / month | 150 | 4 |
-| Max | `ezmorph_max_monthly` | $259 / month | 500 | 8 |
+| Pro, monthly | `ezmorph_pro_monthly` | $12.99 / month | 75 | 2 |
+| Pro, yearly | `ezmorph_pro_yearly` | $79.99 / year | 75 | 2 |
+| Max, monthly | `ezmorph_max_monthly` | $29.99 / month | 200 | 8 |
+| Max, yearly | `ezmorph_max_yearly` | $199.99 / year | 200 | 8 |
 
-Free ($0) has no Stripe price: signed-in people with no subscription have no `entitlements/{uid}` access and no AI tools. There is no trial, yearly or lifetime price any more. The limits are enforced by `aiEdit` and `upscaleImage` (`functions/src/plans.ts`, `aiRules.ts`).
+`createCheckoutSession` compares the Stripe price with the numbers in `functions/src/plans.ts` and refuses to open Checkout when the amount, currency or interval differs ("That plan is not available right now", with the reason in the function log). So nobody can agree to one price and be charged another.
+
+Free ($0) has no Stripe price: signed-in people with no subscription have no `entitlements/{uid}` access and no AI tools. There is no trial or lifetime price. "At once" is a guard against misuse and isn't advertised. The limits are enforced by `aiEdit` and `upscaleImage` (`functions/src/plans.ts`, `aiRules.ts`).
 
 Prices are tax-exclusive; Managed Payments adds sales tax at checkout. Someone who already has a paid plan can't start a second subscription in Checkout (the function refuses); they change plan in the Customer Portal.
 
-### Moving from the old prices (sandbox done; live still to do)
+### Moving to the prices of 30 December 2026 (not done yet, in test or live mode)
 
-The earlier test setup had one product with prices `ezmorph_monthly`, `ezmorph_yearly` and `ezmorph_lifetime`. The code no longer looks for those. In the Stripe dashboard (test mode first, then live):
+Stripe still has the earlier prices (Pro $39.99, Ultimate $59, Max $259). A price's amount can't be edited, so new ones are needed. In the Stripe dashboard, test mode first, then live:
 
-1. Create three recurring monthly prices in USD, **tax-exclusive**, on a product with an eligible tax code, with the lookup keys `ezmorph_pro_monthly` ($39.99), `ezmorph_ultimate_monthly` ($59) and `ezmorph_max_monthly` ($259). Name the products Pro, Ultimate and Max (or one product "EZMorph" with three prices).
-2. Archive the old three prices (or transfer their lookup keys away) so they can't be sold.
-3. Customer Portal settings: turn on "Customers can switch plans" and list all three new prices, so Manage subscription is where Pro, Ultimate and Max upgrade and downgrade. Proration is Stripe's setting; choose what you want.
-4. Redeploy the functions (below). Until you do, the deployed functions still run the old code and old lookup keys.
+1. On the Pro product, add two recurring USD prices, **tax-exclusive**: $12.99 every month and $79.99 every year. On the Max product: $29.99 every month and $199.99 every year.
+2. Give them the lookup keys in the table above. `ezmorph_pro_monthly` and `ezmorph_max_monthly` are on the old prices now, so choose to transfer the key when Stripe asks.
+3. Archive the old prices and the Ultimate product.
+4. Customer Portal settings: under "Customers can switch plans", list exactly the four new prices.
+5. Deploy the functions, then the web app straight after. Between steps 2 and 5 the old functions would sell the new prices behind the old plans screen, so do them together, while Checkout is still in test mode.
 
-The old product (EZMorph Pro, with the Monthly, Yearly and Lifetime prices) is still active in the sandbox; the code ignores it, and archiving it is optional. The portal does not list it, so nobody can switch onto it. None of this exists in live mode yet (see the live-mode steps below). An old test subscription on a retired price still counts as a paid plan, with the Pro limits (`plan` is empty).
+An old test subscription (Ultimate, or a price whose lookup key was transferred) still counts as a paid plan, with the Pro limits (`plan` is empty).
 
 ## One-time setup (test mode)
 
-Already done in the Stripe sandbox ("EZMORPH app sandbox", test mode): three products (EZMorph Pro, EZMorph Ultimate, EZMorph Max, tax code `txcd_10103100`) with one monthly tax-exclusive USD price each, lookup keys `ezmorph_pro_monthly` $39.99, `ezmorph_ultimate_monthly` $59 and `ezmorph_max_monthly` $259; the default Customer Portal configuration with plan switching on for those three prices (prices only, no quantity changes; upgrades are charged straight away, downgrades wait for the period end; cancelling stays at period end); and a webhook endpoint pointing at
+Done on 19 December 2026, before the new prices above. Already done in the Stripe sandbox ("EZMORPH app sandbox", test mode): three products (EZMorph Pro, EZMorph Ultimate, EZMorph Max, tax code `txcd_10103100`) with one monthly tax-exclusive USD price each, lookup keys `ezmorph_pro_monthly` $39.99, `ezmorph_ultimate_monthly` $59 and `ezmorph_max_monthly` $259; the default Customer Portal configuration with plan switching on for those three prices (prices only, no quantity changes; upgrades are charged straight away, downgrades wait for the period end; cancelling stays at period end); and a webhook endpoint pointing at
 `https://us-central1-ezmorph-a56a4.cloudfunctions.net/stripeWebhook`.
 
 Still to do in Firebase (project `ezmorph-a56a4`):

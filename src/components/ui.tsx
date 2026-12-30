@@ -21,6 +21,7 @@ import './focusRing';
 import { emberGradient, selectionGlow } from './gradient';
 import { GlowOverlay } from './GlowOverlay';
 import { HoverPressable } from './HoverPressable';
+import { PremiumMark, premiumLabel } from './PremiumMark';
 import { steady } from './steady';
 
 const logoMark = require('@/assets/images/logo-mark.png');
@@ -118,6 +119,8 @@ function ChipFace({
   style,
   action = false,
   big = false,
+  premium = false,
+  locked = false,
 }: {
   label: string;
   selected: boolean;
@@ -129,10 +132,14 @@ function ChipFace({
   action?: boolean;
   /** Bigger, for a button over or under the preview. */
   big?: boolean;
+  /** Needs a paid plan: shows a star. `locked` adds a padlock; its press should explain, not choose it. */
+  premium?: boolean;
+  locked?: boolean;
 }) {
   return (
     <HoverPressable
       accessibilityRole="button"
+      accessibilityLabel={premium ? premiumLabel(label, premium, locked) : undefined}
       hoverGlowRadius={!selected ? Radius.pill : undefined}
       {...(action ? null : pressedProps(selected))}
       onPress={onPress}
@@ -142,7 +149,10 @@ function ChipFace({
       {({ pressed }) => (
         <>
           {pressed && !selected ? <GlowOverlay radius={Radius.pill} /> : null}
-          <Text style={[styles.chipText, big && Type.button, selected && styles.chipTextSelected]}>{label}</Text>
+          <View style={styles.chipLine}>
+            <Text style={[styles.chipText, big && Type.button, selected && styles.chipTextSelected]}>{label}</Text>
+            {premium ? <PremiumMark locked={locked} /> : null}
+          </View>
           {sublabel ? <Text style={[styles.chipSub, selected && styles.chipTextSelected]}>{sublabel}</Text> : null}
         </>
       )}
@@ -229,6 +239,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  chipLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   chipBig: { minHeight: 52, paddingHorizontal: Spacing.xl },
   chipSelected: { ...selectionGlow, borderColor: Colors.chipOn, backgroundColor: Colors.raised },
   chipTextSelected: { color: Colors.white },

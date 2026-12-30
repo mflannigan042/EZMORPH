@@ -2,7 +2,7 @@
  * Rules for Batch: how big each output photo is, and how a run is summarised. Pure, no imports.
  */
 
-/** Most photos in one batch. Keeps memory and the ZIP file at a sensible size. */
+/** Most photos in one batch on any plan (`batchPhotos` in constants/plans.ts says how many each has). Keeps memory and the ZIP file at a sensible size. */
 export const MAX_BATCH = 50;
 
 export type BatchSize =

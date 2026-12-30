@@ -7,21 +7,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
 import { Workspace } from '@/components/layout/Workspace';
+import { usePremiumPrompt } from '@/components/PremiumPrompt';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SliderRow } from '@/components/SliderRow';
 import { Button, Chip, ChipRow, Label } from '@/components/ui';
 import { BORDER_COLORS, CUSTOM_MAX, CUSTOM_MIN, KB_LIMITS } from '@/constants/presets';
+import { TIERS } from '@/constants/plans';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useKept } from '@/features/current/useKept';
 import { useKeptHistory } from '@/features/current/useKeptHistory';
 import { LONGEST_SIDES, describeBatch, type BatchOutcome } from '@/features/batch/batchRules';
 import { heldBytesExceeded } from '@/features/batch/heldBytes';
-import { MAX_BATCH, addToQueue, fromPicked, percentOf, removeFromQueue, summary, type BatchItem } from '@/features/batch/queue';
+import { addToQueue, fromPicked, percentOf, removeFromQueue, summary, type BatchItem } from '@/features/batch/queue';
 import { releaseUri } from '@/features/batch/releaseUri';
 import { runBatch, type BatchOutput, type BatchSettings } from '@/features/batch/runBatch';
 import { useDropPhotos } from '@/features/batch/useDropPhotos';
 import { DEFAULT_QUALITY, EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY, type ExportFormat } from '@/features/editor/exportFormat';
 import { LOOKS } from '@/features/editor/looks';
+import { isPremiumLook } from '@/features/editor/premium';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { Card, SizeInput, styles as shared } from '@/features/editor/panels/shared';
 import { saveAndShare, saveZip } from '@/features/editor/saveImage';
@@ -32,6 +35,7 @@ import { resolvePreset } from '@/features/sizes/resolvePreset';
 import { SizePicker } from '@/features/sizes/SizePicker';
 import { formatBytes, formatKB } from '@/features/sizes/targetSize';
 import { reportError } from '@/lib/monitoring';
+import { useSession } from '@/lib/session';
 
 const STATUS_LABEL: Record<BatchItem['status'], string> = {
   queued: 'Queued',
@@ -80,6 +84,10 @@ const seq = { current: 0 };
 /** Resize or compress many photos with one set of settings, one photo at a time. Nothing is saved to My images. */
 export default function Batch() {
   const router = useRouter();
+  const { isPaid, tier } = useSession();
+  const askForPlan = usePremiumPrompt();
+  /** Photos this plan puts in one batch. */
+  const most = tier.batchPhotos;
   // The photo list and the settings are what Undo covers. An address is let go of when no step holds its photo.
   const history = useKeptHistory<BatchEdits, string>('batch.history', START_EDITS, (d) => Object.values(d.uris), releaseUri);
   const { items, uris, settings } = history.value;
@@ -91,9 +99,9 @@ export default function Batch() {
   const [zipName, setZipName] = useKept('batch.zipName', 'EZMorph-batch.zip');
   const [confirmClear, setConfirmClear] = useState(false);
   // What the async picker, the drop and the unmount cleanup need to see as it is now, not as it was at the click.
-  const latest = useRef({ items, uris, running });
+  const latest = useRef({ items, uris, running, most });
   useEffect(() => {
-    latest.current = { items, uris, running };
+    latest.current = { items, uris, running, most };
   });
   // Settings are fixed once a run starts, however a change arrives (a press, the keyboard, a typed size).
   const set = (patch: Partial<BatchSettings>) => {
@@ -105,6 +113,9 @@ export default function Batch() {
   const isOriginal = settings.presetId === 'original';
   const preset = resolvePreset(settings, null);
   const fmt = EXPORT_FORMATS[settings.format];
+
+  /** Said when a batch is full. Free says what a paid plan holds; nothing opens by itself. */
+  const fullNote = (max: number) => (isPaid ? `A batch holds up to ${max} photos.` : `On Free a batch holds ${max} photos. Pro holds ${TIERS.pro.batchPhotos}.`);
 
   /** Puts picked or dropped photos in the queue. `notOpened` counts dropped files that were never looked at. */
   const ingest = (raw: PickedPhoto[], notOpened = 0) => {
@@ -122,7 +133,7 @@ export default function Batch() {
       return;
     }
     const picked = raw.map((p) => ({ ...p, id: `b${++seq.current}` }));
-    const next = addToQueue(now.items, fromPicked(picked));
+    const next = addToQueue(now.items, fromPicked(picked), now.most);
     const kept = new Set(next.items.map((i) => i.id));
     picked.filter((p) => !kept.has(p.id)).forEach((p) => releaseUri(p.uri));
     const added = Object.fromEntries(picked.filter((p) => kept.has(p.id) && p.uri).map((p) => [p.id, p.uri]));
@@ -132,16 +143,16 @@ export default function Batch() {
     if (!now.items.length && !history.canUndo) history.amend(join);
     else history.change(join, `add-${picked[0]?.id}`);
     const left = next.dropped + notOpened;
-    setNote(left > 0 ? `Added ${picked.length - next.dropped}. ${left} didn’t fit: a batch holds up to ${MAX_BATCH}.` : null);
+    setNote(left > 0 ? `Added ${picked.length - next.dropped}. ${left} didn’t fit. ${fullNote(now.most)}` : null);
   };
 
-  const dragging = useDropPhotos(ingest, () => MAX_BATCH - latest.current.items.length);
+  const dragging = useDropPhotos(ingest, () => latest.current.most - latest.current.items.length);
 
   const add = async () => {
     if (running) return;
-    const room = MAX_BATCH - items.length;
+    const room = most - items.length;
     if (room <= 0) {
-      setNote(`A batch holds up to ${MAX_BATCH} photos. Start a new batch to add more.`);
+      setNote(`${fullNote(most)}${isPaid ? ' Start a new batch to add more.' : ''}`);
       return;
     }
     try {
@@ -321,6 +332,7 @@ export default function Batch() {
             onSave={saveOne}
             onRemove={running ? null : remove}
             web={web}
+            most={most}
           />
         )}
         specBar={
@@ -333,6 +345,9 @@ export default function Batch() {
               <Text style={styles.statusLine} accessibilityLiveRegion="polite">
                 {status}
               </Text>
+            ) : null}
+            {!isPaid && status?.endsWith(fullNote(most)) ? (
+              <Button label="See plans" variant="ghost" small onPress={() => router.push('/paywall')} style={styles.seePlans} />
             ) : null}
           </View>
         }
@@ -447,14 +462,20 @@ export default function Batch() {
 
             <Card title="Look (optional)">
               <ChipRow>
-                {LOOKS.map((l) => (
-                  <Chip
-                    key={l.id}
-                    label={l.id === 'original' ? 'None' : l.name}
-                    selected={settings.look === l.id}
-                    onPress={() => set({ look: l.id })}
-                  />
-                ))}
+                {LOOKS.map((l) => {
+                  const premium = isPremiumLook(l.id);
+                  const locked = premium && !isPaid && settings.look !== l.id;
+                  return (
+                    <Chip
+                      key={l.id}
+                      label={l.id === 'original' ? 'None' : l.name}
+                      selected={settings.look === l.id}
+                      premium={premium}
+                      locked={locked}
+                      onPress={() => (locked ? askForPlan('filter') : set({ look: l.id }))}
+                    />
+                  );
+                })}
               </ChipRow>
             </Card>
 
@@ -509,6 +530,7 @@ function PhotoList({
   onSave,
   onRemove,
   web,
+  most,
 }: {
   box: { w: number; h: number };
   items: BatchItem[];
@@ -520,6 +542,8 @@ function PhotoList({
   /** Null while a run is going, when photos can't be taken out. */
   onRemove: ((id: string) => void) | null;
   web: boolean;
+  /** Photos this plan puts in one batch. */
+  most: number;
 }) {
   const s = summary(items);
   const gap = Spacing.md;
@@ -535,7 +559,7 @@ function PhotoList({
       <View style={styles.empty}>
         <Icon name="batch" size={32} color={Colors.muted} />
         <Text style={styles.emptyText}>
-          {web ? `Drop up to ${MAX_BATCH} photos here, or choose them, then` : `Add up to ${MAX_BATCH} photos, then`} resize or compress
+          {web ? `Drop up to ${most} photos here, or choose them, then` : `Add up to ${most} photos, then`} resize or compress
           them all with the same settings. Photos stay on this device.
         </Text>
       </View>
@@ -637,6 +661,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
   },
+  seePlans: { alignSelf: 'center' },
   statusLine: { color: Colors.muted, fontSize: 15, textAlign: 'center', paddingBottom: Spacing.sm, paddingHorizontal: Spacing.lg },
   locked: { opacity: 0.5, pointerEvents: 'none' },
   hint: { paddingBottom: 0, marginTop: Spacing.sm, lineHeight: 22 },

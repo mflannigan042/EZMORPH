@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type Stripe from 'stripe';
 
 import { entitlementFrom } from './entitlement.js';
+import { PRICES, priceProblem } from './plans.js';
 
 /** Builds just the Subscription fields entitlementFrom reads. */
 function sub(over: {
@@ -33,12 +34,15 @@ test('no subscriptions means no plan', () => {
 });
 
 test('an active subscription gives its plan and renews at period end', () => {
-  for (const plan of ['pro', 'ultimate', 'max'] as const) {
-    const e = entitlementFrom([sub({ status: 'active', key: `ezmorph_${plan}_monthly`, periodEnd: 2000 })]);
-    assert.equal(e.pro, true);
-    assert.equal(e.plan, plan);
-    assert.equal(e.renewsAt, 2_000_000);
-    assert.equal(e.endsAt, null);
+  for (const plan of ['pro', 'max'] as const) {
+    for (const period of ['monthly', 'yearly'] as const) {
+      const e = entitlementFrom([sub({ status: 'active', key: `ezmorph_${plan}_${period}`, periodEnd: 2000 })]);
+      assert.equal(e.pro, true);
+      assert.equal(e.plan, plan);
+      assert.equal(e.period, period);
+      assert.equal(e.renewsAt, 2_000_000);
+      assert.equal(e.endsAt, null);
+    }
   }
 });
 
@@ -66,18 +70,19 @@ test('cancel at period end shows an end date instead of a renewal', () => {
 test('active wins over past_due, then the higher plan, then the newest', () => {
   const late = sub({ id: 'sub_late', status: 'past_due', key: 'ezmorph_max_monthly', created: 9 });
   const pro = sub({ id: 'sub_pro', status: 'active', key: 'ezmorph_pro_monthly', created: 8 });
-  const ultimate = sub({ id: 'sub_ult', status: 'active', key: 'ezmorph_ultimate_monthly', created: 1 });
-  assert.equal(entitlementFrom([late, pro, ultimate]).subscriptionId, 'sub_ult');
-  assert.equal(entitlementFrom([late, pro, ultimate]).plan, 'ultimate');
+  const max = sub({ id: 'sub_max', status: 'active', key: 'ezmorph_max_yearly', created: 1 });
+  assert.equal(entitlementFrom([late, pro, max]).subscriptionId, 'sub_max');
+  assert.equal(entitlementFrom([late, pro, max]).plan, 'max');
   const proNew = sub({ id: 'sub_pro2', status: 'active', key: 'ezmorph_pro_monthly', created: 12 });
   assert.equal(entitlementFrom([pro, proNew]).subscriptionId, 'sub_pro2');
 });
 
 test('an old or unknown price still gives access but no plan name (the AI limits fall back to Pro)', () => {
-  for (const key of ['something_else', 'ezmorph_yearly', 'ezmorph_lifetime']) {
+  for (const key of ['something_else', 'ezmorph_ultimate_monthly', 'ezmorph_yearly', 'ezmorph_lifetime']) {
     const e = entitlementFrom([sub({ status: 'active', key })]);
     assert.equal(e.pro, true);
     assert.equal(e.plan, null);
+    assert.equal(e.period, null);
   }
 });
 
@@ -87,4 +92,15 @@ test('a subscription bought in Stripe test mode is marked as not live', () => {
   assert.equal(test.pro, true);
   assert.equal(test.live, false);
   assert.equal(entitlementFrom([]).live, false);
+});
+
+test('a Stripe price is only sold when it costs what the app shows', () => {
+  const price = (unit_amount: number, interval = 'month', currency = 'usd', interval_count = 1) => ({ currency, unit_amount, recurring: { interval, interval_count } });
+  assert.equal(priceProblem(price(1299), 'pro', 'monthly'), null);
+  assert.equal(priceProblem(price(PRICES.max.yearly.cents, 'year'), 'max', 'yearly'), null);
+  assert.match(priceProblem(price(3999), 'pro', 'monthly') ?? '', /costs 3999/, 'the old price is still in Stripe');
+  assert.match(priceProblem(price(1299, 'month', 'eur'), 'pro', 'monthly') ?? '', /eur/);
+  assert.match(priceProblem(price(7999), 'pro', 'yearly') ?? '', /every year/);
+  assert.match(priceProblem(price(1299, 'month', 'usd', 3), 'pro', 'monthly') ?? '', /every month/);
+  assert.match(priceProblem({ ...price(1299), recurring: null }, 'pro', 'monthly') ?? '', /every month/);
 });

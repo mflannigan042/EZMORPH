@@ -1,11 +1,11 @@
-import { TIERS, priceOf } from '../../constants/plans.ts';
+import { TIERS, priceOf, unitOf, type Period, type PlanChoice } from '../../constants/plans.ts';
 import { changeKind } from './customerInfo.ts';
 import type { Entitlement, PlanId } from './types.ts';
 
 /**
  * The words on the plans screen that depend on the plan, the date and the platform. Kept free of React
- * so the dates and the store wording can be unit-tested. Every paid plan is a monthly subscription with
- * no free trial, so the first charge is always today.
+ * so the dates and the store wording can be unit-tested. Every paid plan is a monthly or yearly subscription
+ * with no free trial, so the first charge is always today.
  */
 export type PaywallPlatform = 'web' | 'android' | 'ios';
 
@@ -27,25 +27,25 @@ export function formatDate(date: Date): string {
  * What the user is charged and when, shown above the buy button so the first charge is never a
  * surprise. `headline` is the one line to read; `detail` says what happens next.
  */
-export function firstCharge(plan: PlanId, now: Date): { headline: string; detail: string } {
+export function firstCharge({ plan, period }: PlanChoice, now: Date): { headline: string; detail: string } {
   return {
-    headline: `${priceOf(plan)} charged today, ${formatDate(now)}.`,
-    detail: `${TIERS[plan].name} renews on ${formatDate(addMonths(now, 1))}, and every month after, until you cancel.`,
+    headline: `${priceOf(plan, period)} charged today, ${formatDate(now)}.`,
+    detail: `${TIERS[plan].name} renews on ${formatDate(addMonths(now, period === 'yearly' ? 12 : 1))}, and every ${unitOf(period)} after, until you cancel.`,
   };
 }
 
 /** The small print under the buy button. Phones name their own store; the web names Stripe. */
-export function termsFor(plan: PlanId, platform: PaywallPlatform): string {
-  const price = priceOf(plan);
+export function termsFor({ plan, period }: PlanChoice, platform: PaywallPlatform): string {
+  const price = `${priceOf(plan, period)} per ${unitOf(period)}`;
   if (platform === 'web') {
-    return `${price} per month plus any applicable tax. Renews automatically until canceled. No free trial. Cancel anytime in Settings. Secure checkout by Stripe.`;
+    return `${price} plus any applicable tax. Renews automatically until canceled. No free trial. Cancel anytime in Settings. Secure checkout by Stripe.`;
   }
   const store = platform === 'ios' ? 'your Apple ID' : 'your Google Play account';
   const cancel =
     platform === 'ios'
       ? 'Cancel anytime in your Apple ID subscription settings, or from Settings in this app.'
       : 'Cancel anytime in Google Play (profile picture, Payments & subscriptions, Subscriptions), or from Settings in this app.';
-  return `${price} per month, charged to ${store}. Renews automatically until canceled. No free trial. ${cancel}`;
+  return `${price}, charged to ${store}. Renews automatically until canceled. No free trial. ${cancel}`;
 }
 
 /**
@@ -62,17 +62,17 @@ export function manageNote(entitlement: Entitlement, platform: PaywallPlatform):
 }
 
 /** What switching from one paid plan to another does, shown under the Switch button before the store's own sheet opens. */
-export function changeNote(from: PlanId, to: PlanId, renewsAt: number | null): string {
+export function changeNote(from: PlanId, to: PlanId, period: Period, renewsAt: number | null): string {
   const date = renewsAt ? formatDate(new Date(renewsAt)) : 'your next renewal';
   if (changeKind(from, to) === 'upgrade') {
-    return `Pay the difference for the rest of this month now. ${TIERS[to].name} renews on ${date} at ${priceOf(to)}.`;
+    return `Pay the difference for the rest of this ${unitOf(period)} now. ${TIERS[to].name} renews on ${date} at ${priceOf(to, period)}.`;
   }
-  return `Starts on ${date}, when your current month ends. You keep ${TIERS[from].name} until then.`;
+  return `Starts on ${date}, when your current ${unitOf(period)} ends. You keep ${TIERS[from].name} until then.`;
 }
 
 /** The message after a plan change went through. */
-export function changeDone(result: 'changed' | 'scheduled', from: PlanId, to: PlanId, renewsAt: number | null): string {
+export function changeDone(result: 'changed' | 'scheduled', from: PlanId, to: PlanId, period: Period, renewsAt: number | null): string {
   if (result === 'changed') return `You’re on ${TIERS[to].name} now.`;
   const date = renewsAt ? formatDate(new Date(renewsAt)) : 'your next renewal';
-  return `Done. You keep ${TIERS[from].name} until ${date}, then ${TIERS[to].name} starts at ${priceOf(to)} a month.`;
+  return `Done. You keep ${TIERS[from].name} until ${date}, then ${TIERS[to].name} starts at ${priceOf(to, period)} a ${unitOf(period)}.`;
 }

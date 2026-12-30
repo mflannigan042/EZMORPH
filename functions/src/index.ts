@@ -7,13 +7,15 @@ import { customerIdFor, getOrCreateCustomer, syncEntitlement, uidForCustomer } f
 import {
   BILLING,
   ENTITLEMENTS,
-  PRICE_LOOKUP_KEYS,
+  PRICES,
   REVENUECAT_API_KEY,
   STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET,
   WEB_ORIGINS,
   db,
+  isPeriod,
   isPlanId,
+  priceProblem,
   stripe,
 } from './config.js';
 import { deleteReportsFor } from './report.js';
@@ -45,15 +47,17 @@ function safeReturnUrl(raw: unknown): string {
 
 /**
  * Starts a Stripe Checkout (Managed Payments) for the signed-in user and returns the hosted page URL.
- * Every plan is a monthly subscription with no free trial. Someone who already has a paid plan changes
+ * Every plan is a monthly or yearly subscription with no free trial. Someone who already has a paid plan changes
  * plan in the Customer Portal instead (see createPortalSession), so a second subscription can't be started here.
  */
 export const createCheckoutSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to subscribe.');
 
-  const { plan, returnUrl } = (request.data ?? {}) as { plan?: unknown; returnUrl?: unknown };
-  if (!isPlanId(plan)) throw new HttpsError('invalid-argument', 'Choose Pro, Ultimate or Max.');
+  // A page opened before yearly plans existed sends no period: it was showing monthly prices.
+  const { plan, period = 'monthly', returnUrl } = (request.data ?? {}) as { plan?: unknown; period?: unknown; returnUrl?: unknown };
+  if (!isPlanId(plan)) throw new HttpsError('invalid-argument', 'Choose Pro or Max.');
+  if (!isPeriod(period)) throw new HttpsError('invalid-argument', 'Choose monthly or yearly.');
   const base = safeReturnUrl(returnUrl);
 
   const entitlement = (await db.collection(ENTITLEMENTS).doc(uid).get()).data();
@@ -62,14 +66,16 @@ export const createCheckoutSession = onCall({ secrets: [STRIPE_SECRET_KEY] }, as
   }
 
   const customer = await getOrCreateCustomer(uid, request.auth?.token.email);
-  const prices = await stripe().prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS[plan]], active: true, limit: 1 });
+  const lookupKey = PRICES[plan][period].key;
+  const prices = await stripe().prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
   const price = prices.data[0];
-  if (!price) {
-    logger.error('Missing Stripe price', { plan, lookupKey: PRICE_LOOKUP_KEYS[plan] });
+  const problem = price ? priceProblem(price, plan, period) : 'is missing';
+  if (!price || problem) {
+    logger.error('Stripe price can’t be sold', { lookupKey, problem });
     throw new HttpsError('internal', 'That plan is not available right now.');
   }
 
-  const metadata = { uid, plan };
+  const metadata = { uid, plan, period };
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: 'subscription',
     customer,

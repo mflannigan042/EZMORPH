@@ -13,8 +13,8 @@
 ### Product
 - [ ] Onboarding, sign-in and editor work in that order on web and Android; a new account lands on Free
 - [ ] A Free account can use every editing tool, Batch, Collage and (web) Video, but the AI tab shows only "See paid plans", and calling `aiEdit` or `upscaleImage` directly answers permission-denied
-- [ ] Pro, Ultimate and Max each buy, unlock, cancel (back to Free), switch plan (web: Customer Portal) and refund correctly
-- [ ] AI allowances stop at 60, 150 and 500 a month, a failed edit is given back, and a 3rd / 5th / 9th simultaneous edit is refused on Pro / Ultimate / Max with nothing charged
+- [ ] Pro and Max, monthly and yearly, each buy, unlock, cancel (back to Free), switch plan (web: Customer Portal) and refund correctly
+- [ ] AI allowances stop at 75 and 200 a month, a failed edit is given back, and a 3rd / 9th simultaneous edit is refused on Pro / Max with nothing charged
 - [ ] Export sizes match the presets exactly
 - [ ] Batch: 20 photos on a phone are saved to the library at the exact size; on web the ZIP opens
 - [ ] Collage: every layout draws on a phone, and Edit further opens the result in the editor

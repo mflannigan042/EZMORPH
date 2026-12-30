@@ -1,19 +1,42 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PLAN_IDS, TIERS, priceOf, type PlanId } from '@/constants/plans';
+import { PERIODS, PLAN_IDS, TIERS, priceOf, unitOf, yearlyPerMonth, yearlySaving, type PlanChoice } from '@/constants/plans';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 
 import { selectionGlow } from './gradient';
 import { HoverPressable } from './HoverPressable';
 import { Icon } from './Icon';
 
-/** The three paid plans as one choice, with their monthly prices. Used by the plans screen and onboarding. */
-export function PlanPicker({ value, onChange, disabled }: { value: PlanId; onChange: (id: PlanId) => void; disabled?: boolean }) {
+const BEST_SAVING = Math.max(...PLAN_IDS.map(yearlySaving));
+
+/** Monthly or yearly, then the two paid plans with that price. Used by the plans screen and onboarding. */
+export function PlanPicker({ value, onChange, disabled }: { value: PlanChoice; onChange: (choice: PlanChoice) => void; disabled?: boolean }) {
+  const yearly = value.period === 'yearly';
   return (
-    <View style={styles.plans} accessibilityRole="radiogroup" aria-label="Paid plans">
+    <View style={styles.wrap}>
+      <View style={styles.periods} accessibilityRole="radiogroup" aria-label="How often you pay">
+        {PERIODS.map((period) => {
+          const on = period === value.period;
+          return (
+            <HoverPressable
+              key={period}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
+              disabled={disabled}
+              hoverGlowRadius={!on ? Radius.pill : undefined}
+              onPress={() => onChange({ ...value, period })}
+              style={[styles.period, on && styles.planOn]}>
+              <Text style={styles.periodName}>{period === 'yearly' ? 'Yearly' : 'Monthly'}</Text>
+              {period === 'yearly' ? <Text style={styles.note}>Save up to {BEST_SAVING}%</Text> : null}
+            </HoverPressable>
+          );
+        })}
+      </View>
+      <View style={styles.plans} accessibilityRole="radiogroup" aria-label="Paid plans">
       {PLAN_IDS.map((id) => {
         const t = TIERS[id];
-        const on = id === value;
+        const on = id === value.plan;
         return (
           <HoverPressable
             key={id}
@@ -22,7 +45,7 @@ export function PlanPicker({ value, onChange, disabled }: { value: PlanId; onCha
             aria-checked={on}
             disabled={disabled}
             hoverGlowRadius={!on ? Radius.tile : undefined}
-            onPress={() => onChange(id)}
+            onPress={() => onChange({ ...value, plan: id })}
             style={[styles.plan, on && styles.planOn]}>
             <View style={[styles.radio, on && styles.radioOn]}>
               {on ? <Icon name="check" size={16} color={Colors.onChipOn} /> : null}
@@ -31,16 +54,37 @@ export function PlanPicker({ value, onChange, disabled }: { value: PlanId; onCha
               <Text style={styles.name}>{t.name}</Text>
               <Text style={[styles.note, on && { color: Colors.cream }]}>{t.tagline}</Text>
             </View>
-            <Text style={styles.price}>{priceOf(id)} / month</Text>
+            <View style={styles.cost}>
+              <Text style={styles.price}>
+                {priceOf(id, value.period)} / {unitOf(value.period)}
+              </Text>
+              {yearly ? <Text style={[styles.note, on && { color: Colors.cream }]}>{yearlyPerMonth(id)} a month</Text> : null}
+            </View>
           </HoverPressable>
         );
       })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  plans: { gap: Spacing.md, marginTop: Spacing.sm, alignSelf: 'stretch' },
+  wrap: { gap: Spacing.md, marginTop: Spacing.sm, alignSelf: 'stretch' },
+  periods: { flexDirection: 'row', gap: Spacing.sm },
+  period: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    backgroundColor: Colors.raised,
+  },
+  periodName: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
+  plans: { gap: Spacing.md },
+  cost: { alignItems: 'flex-end', gap: 2 },
   plan: {
     flexDirection: 'row',
     alignItems: 'center',

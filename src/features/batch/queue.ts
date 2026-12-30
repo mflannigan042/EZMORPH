@@ -26,9 +26,9 @@ export function fromPicked(photos: PickedPhoto[]): BatchItem[] {
   }));
 }
 
-/** Adds photos up to MAX_BATCH in all and says how many did not fit. */
-export function addToQueue(items: BatchItem[], more: BatchItem[]): { items: BatchItem[]; dropped: number } {
-  const { keep, dropped } = capPhotos(more, MAX_BATCH - items.length);
+/** Adds photos up to `max` in all (what the plan allows) and says how many did not fit. */
+export function addToQueue(items: BatchItem[], more: BatchItem[], max: number = MAX_BATCH): { items: BatchItem[]; dropped: number } {
+  const { keep, dropped } = capPhotos(more, Math.min(max, MAX_BATCH) - items.length);
   return { items: [...items, ...keep], dropped };
 }
 

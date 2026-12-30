@@ -7,13 +7,14 @@ import Purchases, {
   type PurchasesPackage,
 } from 'react-native-purchases';
 
+import { choiceId } from '@/constants/plans';
 import { AccountError, callFunction, readPlanRecord } from '@/lib/account';
 import { reportError } from '@/lib/monitoring';
 
 import { changeKind, currentProductId, entitlementFromCustomerInfo, managementUrl } from './customerInfo';
 import { BillingError } from './errors';
 import { combined, entitlementFromData } from './serverEntitlement';
-import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanId } from './types';
+import { NO_ENTITLEMENT, type BillingService, type Entitlement, type PlanChoice, type PlanId } from './types';
 
 export * from './errors';
 export * from './types';
@@ -22,7 +23,7 @@ export * from './types';
  * iOS and Android: purchases go through RevenueCat (Google Play Billing on Android; the App Store
  * on iPhone once the Apple account exists, release 2). RevenueCat's customer ID is the Firebase uid.
  *
- * - Access is the RevenueCat entitlements `pro`, `ultimate` and `max` (the plan is the highest active one). The app never looks at product IDs.
+ * - Access is the RevenueCat entitlements `pro` and `max` (the plan is the highest active one). Access never depends on a product ID.
  * - The same entitlement reaches Firestore `entitlements/{uid}` through the `revenuecatWebhook`
  *   Cloud Function, and `syncPlayEntitlement` is called after a purchase or restore so the AI
  *   functions see it straight away.
@@ -41,11 +42,11 @@ const START_WAIT_MS = 6_000;
 const STORE_NAME = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
 /**
- * The RevenueCat package for each plan: a custom package in the current offering whose identifier is the plan id
- * (set up in the RevenueCat dashboard, see docs/android-billing.md).
+ * The RevenueCat package for each plan: a custom package in the current offering whose identifier is `choiceId`
+ * (`pro`, `pro_yearly`, `max`, `max_yearly`; set up in the RevenueCat dashboard, see docs/android-billing.md).
  */
-const packageFor = (offering: { availablePackages: PurchasesPackage[] } | null | undefined, plan: PlanId) =>
-  offering?.availablePackages.find((p) => p.identifier === plan);
+const packageFor = (offering: { availablePackages: PurchasesPackage[] } | null | undefined, choice: PlanChoice) =>
+  offering?.availablePackages.find((p) => p.identifier === choiceId(choice));
 
 const listeners = new Set<(e: Entitlement) => void>();
 /** What this phone's store says. `null` until it has answered. */
@@ -195,9 +196,9 @@ export const billing: BillingService = {
     };
   },
 
-  async purchase(plan: PlanId) {
+  async purchase({ plan, period }: PlanChoice) {
     if (PREVIEW) {
-      store = { ...NO_ENTITLEMENT, pro: true, plan, status: 'preview', source: 'preview' };
+      store = { ...NO_ENTITLEMENT, pro: true, plan, period, status: 'preview', source: 'preview' };
       tell();
       return 'unlocked';
     }
@@ -218,7 +219,7 @@ export const billing: BillingService = {
 
     try {
       const offerings = await Purchases.getOfferings();
-      const pack = packageFor(offerings.current, plan);
+      const pack = packageFor(offerings.current, { plan, period });
       if (!pack) throw new BillingError('That plan isn’t available right now. Please try again later.', 'not-available');
 
       const { customerInfo } = await Purchases.purchasePackage(pack);
@@ -269,10 +270,10 @@ export const billing: BillingService = {
     }
 
     try {
-      const pack = packageFor((await Purchases.getOfferings()).current, plan);
+      const pack = packageFor((await Purchases.getOfferings()).current, { plan, period: store?.period ?? 'monthly' });
       if (!pack) throw new BillingError('That plan isn’t available right now. Please try again later.', 'not-available');
 
-      // An upgrade is charged the difference now and keeps the renewal date. A downgrade waits for the paid month to end.
+      // An upgrade is charged the difference now and keeps the renewal date. A downgrade waits for the paid period to end.
       const replacementMode = kind === 'upgrade' ? STORE_REPLACEMENT_MODE.CHARGE_PRORATED_PRICE : STORE_REPLACEMENT_MODE.DEFERRED;
       const { customerInfo } = await Purchases.purchasePackage(pack, null, { oldProductIdentifier: oldProductId, replacementMode });
       const next = publish(customerInfo);

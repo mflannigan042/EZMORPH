@@ -9,8 +9,8 @@ export type EventMap = {
   /** A person signed in during this visit (not a returning session). */
   sign_in: { method: 'google' | 'apple' | 'email' | 'phone' };
   paywall_view: Record<string, never>;
-  checkout_start: { plan: 'pro' | 'ultimate' | 'max' };
-  /** A paid plan turned on during this visit: the purchase went through. `plan` is pro, ultimate or max. */
+  checkout_start: { plan: 'pro' | 'max'; period: 'monthly' | 'yearly' };
+  /** A paid plan turned on during this visit: the purchase went through. `plan` is pro or max. */
   pro_active: { plan: string; source: string };
   photo_open: Record<string, never>;
   export_done: { format: 'jpg' | 'webp' | 'png'; preset: string; seconds_since_photo: number };
@@ -25,7 +25,7 @@ export const EVENT_PROPS: { [K in EventName]: readonly (keyof EventMap[K] & stri
   onboarding_done: [],
   sign_in: ['method'],
   paywall_view: [],
-  checkout_start: ['plan'],
+  checkout_start: ['plan', 'period'],
   pro_active: ['plan', 'source'],
   photo_open: [],
   export_done: ['format', 'preset', 'seconds_since_photo'],

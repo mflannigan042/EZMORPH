@@ -194,7 +194,7 @@ export default function Home() {
     }
     const { tool, sub } = t.go;
     if (isLocked(tool, isPaid)) {
-      askForPlan(tool);
+      askForPlan(tool === 'upscale' ? 'upscale' : 'ai');
       return;
     }
     if (!current) void start(tool, sub);
