@@ -2,7 +2,7 @@ import * as logger from 'firebase-functions/logger';
 import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-import { accessToken, allowanceFor, finishEdit, takeOne } from './ai.js';
+import { accessToken, allowanceFor, finishEdit, requireRealApp, takeOne } from './ai.js';
 import { monthKey } from './aiRules.js';
 import { buildUpscaleBody, cleanUpscale, imageFromUpscale } from './upscaleRules.js';
 
@@ -25,6 +25,7 @@ const NOT_NOW = 'Enlarging photos isn’t available right now. Please try again 
 export const upscaleImage = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  requireRealApp(uid, request.app !== undefined);
   if (UPSCALE_ENABLED.value() !== 'true') throw new HttpsError('unavailable', NOT_NOW);
 
   const checked = cleanUpscale(request.data);

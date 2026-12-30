@@ -133,7 +133,7 @@ export const PRIVACY: LegalBlock[] = [
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',
       'Crash and error reports: when the app hits an error, it sends the error details, the app version, your device or browser type and a random account ID to our error-reporting provider, so we can fix the problem. A report never includes your photos, email address or phone number.',
       'Usage statistics, only if you allow them: anonymous counts of actions, such as an export finishing or an AI edit succeeding, with the tool, the size preset, the file format, the app version and your platform. They use a random ID that is not linked to your account, and never include photos, names or contact details. We turn off location lookup from your IP address. You can allow or stop them anytime in Settings; if you say no, nothing is sent.',
-      'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse.',
+      'Technical information: basic device, browser and network information (such as IP address) that our providers use to keep sign-in and payments secure and to prevent abuse. On the website, when you use an AI tool, Google reCAPTCHA checks that the request comes from a real person using our site. For that it collects information about your browser and device and how you use the page, and may set a cookie. It never receives your photo from us, and is covered by Google’s own Privacy Policy and Terms of Service.',
     ],
   },
   {
@@ -158,7 +158,7 @@ export const PRIVACY: LegalBlock[] = [
       'We share information only with service providers that run parts of EZMorph for us, and only what they need:',
     ],
     bullets: [
-      'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits.',
+      'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits, and reCAPTCHA to protect the AI tools on the website from abuse.',
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
       'Sentry (Functional Software, Inc.): crash and error reports.',

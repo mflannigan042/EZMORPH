@@ -15,7 +15,7 @@ Add a row when a choice is made that someone might later undo by mistake.
 | Free needs a sign-in but no purchase; the AI tools are the paid line | Keeps accounts for sync and abuse control. AI edits cost real money per call, so they can't be free |
 | Entitlement field `pro` now means "has any paid plan"; `plan` says which | Renaming it would break deployed rules, functions and saved documents. `plan` is `pro` or `max`; an old or missing plan name is treated as Pro |
 | One RevenueCat entitlement per plan, the plan is the highest active one | Keeps "check the entitlement, never product IDs"; Max's product is attached to all three entitlements |
-| "Concurrent generations" is implemented as AI edits running at once (2 / 4 / 8), plus a bigger monthly allowance (60 / 150 / 500) | The only AI work that exists is edits, so the limit applies to them. The monthly numbers are the owner-approved defaults; change them in the two `plans.ts` files. Not built, so not advertised: AI video models, AI chat editing |
+| "Concurrent generations" is implemented as AI edits running at once (2 / 8 since 30 December 2026), plus a bigger monthly allowance (75 / 200) | The only AI work that exists is edits, so the limit applies to them. The monthly numbers are the owner-approved defaults; change them in the two `plans.ts` files. Not built, so not advertised: AI video models, AI chat editing |
 | Plans screen stays at `/paywall` | Stripe Checkout's return URL is `${origin}/paywall` |
 | Entitlement rebuilt from Stripe's current state | Safe against replayed and out-of-order webhooks |
 | AI calls go through a Cloud Function | The key stays secret and allowances can't be edited by the app |

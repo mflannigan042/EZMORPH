@@ -23,8 +23,6 @@ Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Custo
 
 Plans are found by price **lookup key**, so test and live mode need no code changes:
 
-| Plan | Lookup key | Price |
-| --- | --- | --- |
 | Plan | Lookup key | Price | AI edits a month | At once |
 | --- | --- | --- | --- | --- |
 | Pro, monthly | `ezmorph_pro_monthly` | $12.99 / month | 75 | 2 |
@@ -76,6 +74,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    UPSCALE_MODEL=imagen-4.0-upscale-preview
    VERTEX_LOCATION=us-central1
    UPSCALE_ENABLED=true
+   APP_CHECK=log
    E
    npx firebase-tools deploy --only functions,firestore --project ezmorph-a56a4
    ```

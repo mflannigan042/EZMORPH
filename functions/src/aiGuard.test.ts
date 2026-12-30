@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
+import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
 
 test('a plan paid with real money may use AI', () => {
   assert.equal(mayUseAi(true, 'anyone', []), true);
@@ -37,4 +37,18 @@ test('giving an edit back never goes below zero', () => {
 
 test('the day is the UTC day', () => {
   assert.equal(dayKey(new Date('2026-12-27T23:59:59Z')), '2026-12-27');
+});
+
+test('App Check: a request from the real app always passes', () => {
+  for (const setting of ['log', 'enforce']) assert.equal(appCheckVerdict(true, 'anyone', [], setting), 'pass');
+});
+
+test('App Check: without proof a request is refused only when enforcing', () => {
+  assert.equal(appCheckVerdict(false, 'stranger', ['owner'], 'enforce'), 'refuse');
+  for (const setting of ['log', '', 'Enforce ', 'true']) assert.equal(appCheckVerdict(false, 'stranger', ['owner'], setting), 'log');
+});
+
+test('App Check: approved test accounts pass without proof', () => {
+  assert.equal(appCheckVerdict(false, 'owner', ['owner'], 'enforce'), 'pass');
+  assert.equal(appCheckVerdict(false, '', parseUsers(''), 'enforce'), 'refuse');
 });
