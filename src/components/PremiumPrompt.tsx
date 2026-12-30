@@ -5,6 +5,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { priceOf } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { PREMIUM_FEATURES } from '@/features/editor/tools';
+import { track } from '@/lib/analytics';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
 import { Icon } from './Icon';
@@ -19,7 +20,10 @@ export const usePremiumPrompt = () => useContext(PromptContext);
 export function PremiumPromptProvider({ children }: { children: ReactNode }) {
   const [toolId, setToolId] = useState<string | null>(null);
   const reduced = useReducedMotion();
-  const ask = useCallback((id: string) => setToolId(id), []);
+  const ask = useCallback((id: string) => {
+    track('lock_press', { tool: id });
+    setToolId(id);
+  }, []);
   const close = () => setToolId(null);
   const title = toolId === 'upscale' ? 'Upscale needs a paid plan' : 'AI edits need a paid plan';
   return (

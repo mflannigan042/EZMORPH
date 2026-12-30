@@ -50,6 +50,7 @@ import {
   type VideoSize,
 } from '@/features/video/videoRules';
 import { VideoProblem, VideoStopped, type PickedVideo, type VideoInfo, type VideoJob } from '@/features/video/videoTypes';
+import { track } from '@/lib/analytics';
 import { reportError } from '@/lib/monitoring';
 
 type Mode = 'destination' | 'scale';
@@ -176,11 +177,13 @@ export default function Video() {
       const soundNote = info.hasSound && keepSound && !r.keptSound ? ` The sound couldn’t be kept on this ${deviceWord}.` : '';
       const sizeNote = w !== out.width || h !== out.height ? ` This ${deviceWord} couldn’t make exactly ${out.width} × ${out.height}, so it made ${w} × ${h}.` : '';
       setMade({ url: r.url, fileName, width: w, height: h, summary: summary + sizeNote + soundNote });
+      track('tool_export', { tool: 'video', format: r.ext, ok: true });
     } catch (err) {
       if (err instanceof VideoStopped) setStatus('Stopped. Nothing was made.');
       else if (err instanceof VideoProblem) setStatus(err.message);
       else {
         reportError(err, 'export', { stage: 'video' });
+        track('tool_export', { tool: 'video', format, ok: false });
         setStatus('The video couldn’t be made. Try a smaller size, a shorter clip or WebM.');
       }
     } finally {

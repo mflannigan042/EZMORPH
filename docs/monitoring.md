@@ -22,7 +22,7 @@ What was added on 18 December 2026, how it works, and what the owner still has t
 ### Where things stand (18 December 2026)
 
 - **Sentry:** project `ezmorph` in organization `ezmorph-app` (US region) exists, and the DSN is in the owner's Sentry project settings (Client Keys). A test error from the web build arrived and, after the source-map upload, showed a readable stack trace; both test issues are resolved.
-- **PostHog:** an EU cloud project exists and its public `phc_` key was accepted by `eu.i.posthog.com`. In a local web build the app sent `onboarding_done` only after "Allow".
+- **PostHog:** the project is on the **US cloud** (the owner's choice, 30 December 2026; `us.i.posthog.com` accepts its `phc_` key and the EU address refuses it). An earlier EU project was used for the test on 18 December. In a local web build the app sent `onboarding_done` only after "Allow".
 - **Values are not in this repository.** The DSN and the `phc_` key are public by design, but they are kept out of git anyway so that nobody can send fake events to our projects. Set them as build settings: `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_POSTHOG_KEY` (and `SENTRY_AUTH_TOKEN`, which is a real secret) in the shell for the web build, and as EAS environment variables for Android.
 - **Web release build and deploy:**
   ```bash
@@ -31,6 +31,7 @@ What was added on 18 December 2026, how it works, and what the owner still has t
   ```
   Or run the **Web release build** workflow (GitHub, Actions tab, "Run workflow"; `.github/workflows/web-release.yml`). It needs three repository secrets, `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_POSTHOG_KEY` and `SENTRY_AUTH_TOKEN` (Settings, Secrets and variables, Actions), stops early if one is missing, uploads the source maps, checks no `.map` file is left, and keeps the site as a 7-day download named `ezmorph-web`. It does not deploy. It was run once on 18 December 2026 with the three secrets set and finished successfully (source maps uploaded, artifact produced); the artifact has not been deployed yet.
   Not done yet: the live site was built without these settings, so it has no crash reports or analytics until it is rebuilt and deployed with them.
+- **A build without the keys can't be published by accident.** `firebase deploy` for the website first runs `scripts/release-check.mjs` (the `predeploy` step in `firebase.json`), which stops the deploy if `dist/` has no PostHog key or Sentry address, or still holds a source map. The workflow runs the same check, and first asks PostHog's US servers whether they know the key. To publish without them on purpose, set `EZMORPH_ALLOW_UNMEASURED=1`. The check also writes `dist/build.json`, so https://ezmorph.app/build.json shows whether the live version has both.
 - Never use a PostHog `phs_` (secret) or `phx_` (personal) key in a build setting: those are not for apps.
 
 ### Owner steps for Sentry
@@ -44,16 +45,16 @@ What was added on 18 December 2026, how it works, and what the owner still has t
 
 ## Usage statistics (analytics)
 
-- `src/lib/analytics/`: a small client for PostHog's public capture API (EU cloud) instead of PostHog's app SDK, so nothing is captured automatically. No autocapture, no session recording, no device or advertising ID, no person profiles (`$process_person_profile: false`) and no location lookup (`$geoip_disable: true`). The ID is a random UUID kept on the device, not the account ID, and is deleted when someone says no.
+- `src/lib/analytics/`: a small client for PostHog's public capture API (US cloud) instead of PostHog's app SDK, so nothing is captured automatically. No autocapture, no session recording, no device or advertising ID, no person profiles (`$process_person_profile: false`) and no location lookup (`$geoip_disable: true`). The ID is a random UUID kept on the device, not the account ID, and is deleted when someone says no.
 - **Consent (PRD FR-18):** `ConsentPrompt` asks once, with "Allow" and "No thanks" the same size and style. Until someone chooses, and after "No thanks", nothing is sent. Settings has the same choice under Usage statistics. The prompt and the Settings row only exist when `EXPO_PUBLIC_POSTHOG_KEY` is set, so a build without the key has no prompt and makes no requests.
-- Events (`src/lib/analytics/events.ts`; anything not listed is dropped before sending): `onboarding_done`, `sign_in` (method), `paywall_view`, `checkout_start` (plan), `pro_active` (plan, source: a paid plan turned on during this visit; plan is pro, ultimate or max), `photo_open`, `export_done` (format, size preset ID, seconds since the photo opened), `export_fail` (stage), `ai_edit` (tool, ok).
+- Events (`src/lib/analytics/events.ts`; anything not listed is dropped before sending): `onboarding_done`, `plan_choice` (plan or free, on the last onboarding step), `sign_in` (method), `paywall_view`, `checkout_start` (plan), `pro_active` (plan, source: a paid plan turned on during this visit; plan is pro, ultimate or max), `photo_open`, `export_done` (format, size preset ID, seconds since the photo opened), `export_fail` (stage), `lock_press` (which paid tool a Free account pressed), `tool_export` (batch, collage or video; format; ok), `ai_edit` (tool, ok).
 - What they answer: time to first export, export completion per session that opens a photo, and the upgrade funnel (plans screen view, checkout start, plan active). Renewals, plan changes and refunds come from Stripe and the stores, not from here.
 - Not measured here: anything about the photo, text typed, file names, email or phone.
 
 ### Owner steps for analytics
 
-1. Create a PostHog project on the **EU cloud**. Copy the project key (starts with `phc_`; it is public by design).
-2. Set `EXPO_PUBLIC_POSTHOG_KEY` in the same places as the Sentry DSN. `EXPO_PUBLIC_POSTHOG_HOST` defaults to `https://eu.i.posthog.com`.
+1. Use the PostHog project on the **US cloud** (`us.posthog.com`). Copy the project key (starts with `phc_`; it is public by design).
+2. Set `EXPO_PUBLIC_POSTHOG_KEY` in the same places as the Sentry DSN. `EXPO_PUBLIC_POSTHOG_HOST` defaults to `https://us.i.posthog.com`.
 3. In PostHog, turn off autocapture and session recording and set the data retention you want (the default is long).
 4. Decide the launch targets for the success measures (`GAPS.md`, open questions).
 

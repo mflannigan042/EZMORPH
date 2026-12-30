@@ -6,15 +6,21 @@
 export type EventMap = {
   /** Finished the intro slides. */
   onboarding_done: Record<string, never>;
+  /** Pressed one of the buttons on the plan step that ends onboarding. */
+  plan_choice: { plan: 'free' | 'pro' | 'ultimate' | 'max' };
   /** A person signed in during this visit (not a returning session). */
   sign_in: { method: 'google' | 'apple' | 'email' | 'phone' };
   paywall_view: Record<string, never>;
   checkout_start: { plan: 'pro' | 'ultimate' | 'max' };
+  /** A Free account pressed a tool that needs a paid plan. `tool` is a tool id. */
+  lock_press: { tool: string };
   /** A paid plan turned on during this visit: the purchase went through. `plan` is pro, ultimate or max. */
   pro_active: { plan: string; source: string };
   photo_open: Record<string, never>;
   export_done: { format: 'jpg' | 'webp' | 'png'; preset: string; seconds_since_photo: number };
   export_fail: { stage: 'draw' | 'encode' | 'save' | 'other' };
+  /** Batch, Collage or Video finished (`ok`) or failed. Stopping it before anything was made is not counted. */
+  tool_export: { tool: 'batch' | 'collage' | 'video'; format: string; ok: boolean };
   ai_edit: { op: 'expand' | 'background' | 'remove' | 'cutout' | 'upscale'; ok: boolean };
 };
 
@@ -23,13 +29,16 @@ export type EventName = keyof EventMap;
 /** The property names each event may send. Anything else is dropped before sending. */
 export const EVENT_PROPS: { [K in EventName]: readonly (keyof EventMap[K] & string)[] } = {
   onboarding_done: [],
+  plan_choice: ['plan'],
   sign_in: ['method'],
   paywall_view: [],
   checkout_start: ['plan'],
+  lock_press: ['tool'],
   pro_active: ['plan', 'source'],
   photo_open: [],
   export_done: ['format', 'preset', 'seconds_since_photo'],
   export_fail: ['stage'],
+  tool_export: ['tool', 'format', 'ok'],
   ai_edit: ['op', 'ok'],
 };
 
