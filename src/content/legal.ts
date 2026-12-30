@@ -162,7 +162,7 @@ export const PRIVACY: LegalBlock[] = [
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
       'Sentry (Functional Software, Inc.): crash and error reports.',
-      'PostHog (its EU cloud, in Germany): usage statistics, only if you allow them.',
+      'PostHog (its US cloud, in the United States): usage statistics, only if you allow them.',
     ],
   },
   {

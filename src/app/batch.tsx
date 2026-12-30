@@ -34,6 +34,7 @@ import { clampPx } from '@/features/sizes/customSize';
 import { resolvePreset } from '@/features/sizes/resolvePreset';
 import { SizePicker } from '@/features/sizes/SizePicker';
 import { formatBytes, formatKB } from '@/features/sizes/targetSize';
+import { track } from '@/lib/analytics';
 import { reportError } from '@/lib/monitoring';
 import { useSession } from '@/lib/session';
 
@@ -221,6 +222,7 @@ export default function Batch() {
         canceled: cancel.current && !tooMuch,
         total: runTotal0,
       };
+      if (end.done > 0 || outcome.failed.length > 0) track('tool_export', { tool: 'batch', format: settings.format, ok: end.done > 0 });
       setNote(
         last.some((i) => i.reason === MEMORY_SKIP)
           ? `Stopped at ${photos(end.done)}: results are using a lot of memory. Download these, then start another batch.`

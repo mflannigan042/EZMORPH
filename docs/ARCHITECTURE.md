@@ -27,7 +27,7 @@
 | `src/constants/plans.ts` | The four plans: names, prices, AI allowance and edits at once (the server twin is `functions/src/plans.ts`) |
 | `src/lib/network/` | Offline state. `index.ts` uses NetInfo, `index.web.ts` the browser events |
 | `src/lib/monitoring/` | Sentry error reporting and the scrubbing of reports |
-| `src/lib/analytics/` | Usage statistics (PostHog EU) behind consent |
+| `src/lib/analytics/` | Usage statistics (PostHog US) behind consent |
 | `src/constants/`, `src/content/` | Theme, size presets (`sizeLibrary.ts` is the data, `presets.ts` the search and grouping), legal text |
 | `functions/src/` | Checkout, portal, webhook, account deletion, AI edits |
 

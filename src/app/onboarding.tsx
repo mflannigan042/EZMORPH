@@ -10,6 +10,7 @@ import { GlowLogo } from '@/components/LogoGlow';
 import { TIERS, unitOf, type PlanChoice } from '@/constants/plans';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { PREMIUM_FEATURES } from '@/features/editor/tools';
+import { track } from '@/lib/analytics';
 import { clearWantedPlan, writeWantedPlan } from '@/lib/billing/wantedPlan';
 import { useSession } from '@/lib/session';
 
@@ -141,6 +142,7 @@ export default function Onboarding() {
   const finish = (choice: PlanChoice | null) => {
     if (choice) writeWantedPlan(choice);
     else clearWantedPlan();
+    track('plan_choice', { plan: choice?.plan ?? 'free' });
     completeOnboarding();
     router.replace('/sign-in');
   };

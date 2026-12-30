@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { premiumMessage, type PremiumItem } from '@/features/editor/premium';
+import { track } from '@/lib/analytics';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
 import { Icon } from './Icon';
@@ -18,7 +19,10 @@ export const usePremiumPrompt = () => useContext(PromptContext);
 export function PremiumPromptProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<PremiumItem | null>(null);
   const reduced = useReducedMotion();
-  const ask = useCallback((next: PremiumItem) => setItem(next), []);
+  const ask = useCallback((next: PremiumItem) => {
+    track('lock_press', { tool: next });
+    setItem(next);
+  }, []);
   const close = () => setItem(null);
   const { title, body } = premiumMessage(item ?? 'ai');
   return (

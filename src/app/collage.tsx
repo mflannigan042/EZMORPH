@@ -46,6 +46,7 @@ import { setPendingPhoto } from '@/features/import/pending';
 import { pickPhotos, type PickedPhoto } from '@/features/import/pickPhotos';
 import { SizePicker } from '@/features/sizes/SizePicker';
 import { describeExport } from '@/features/sizes/targetSize';
+import { track } from '@/lib/analytics';
 import { reportError } from '@/lib/monitoring';
 
 const SHAPES = [
@@ -349,9 +350,11 @@ export default function Collage() {
       full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state: opaqueFor(state, format) });
       const { base64, info } = encodeImage(skiaEncoder(full), { format, quality, maxKB: null });
       const result = await saveAndShare(base64, `EZMorph-collage-${stamp}.${fmt.ext}`, format);
+      track('tool_export', { tool: 'collage', format, ok: true });
       setStatus(`${result.message} ${fmt.label}, ${describeExport(info)}`);
     } catch (err) {
       reportError(err, 'export', { stage: 'collage' });
+      track('tool_export', { tool: 'collage', format, ok: false });
       setStatus('The collage couldn’t be saved. Try a smaller size or another format.');
     } finally {
       full?.dispose();

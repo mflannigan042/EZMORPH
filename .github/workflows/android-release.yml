@@ -32,6 +32,12 @@ jobs:
           if [ -z "$EXPO_PUBLIC_REVENUECAT_ANDROID_KEY" ]; then echo "::warning::EXPO_PUBLIC_REVENUECAT_ANDROID_KEY is not set, so this build can't sell plans."; fi
           exit $missing
 
+      - name: Check the analytics key is PostHog's public one
+        run: |
+          case "$EXPO_PUBLIC_POSTHOG_KEY" in
+            ''|phc_*) ;;
+            *) echo "::error::EXPO_PUBLIC_POSTHOG_KEY must be the public key that starts with phc_. A secret key would be published inside the app."; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

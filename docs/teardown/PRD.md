@@ -325,7 +325,7 @@ Next.js App Router with Turbopack chunks (`self.__next_f`, `turbopack-*.js`), Re
 | Storage | Saved projects on the device: IndexedDB on web, files on phones (`src/features/projects`) | Photos stay on the device. |
 | Billing | Web: Stripe Checkout with Managed Payments, run by Cloud Functions, writing Firestore `entitlements/{uid}`. Android: Google Play Billing through RevenueCat, code built and writing the same `entitlements/{uid}`, not yet run against Google Play (a release build with no RevenueCat key sells nothing). Apple later. | Play and Apple require their own billing for digital subscriptions. One entitlement, `pro`. |
 | Backend | Firebase: Auth (Google, email, phone), Firestore (`entitlements`, `aiUsage`, billing records), Cloud Functions (checkout, portal, webhook, account deletion, AI edits, Enlarge, AI reports) | Only Cloud Functions write entitlements, and the AI key stays off the device. |
-| Analytics | PostHog (EU cloud) through a small client (`src/lib/analytics/`), behind a consent choice, nine events, no photo data. Off until `EXPO_PUBLIC_POSTHOG_KEY` is set. | Few, anonymous events measure the success numbers. See `docs/monitoring.md`. |
+| Analytics | PostHog (US cloud) through a small client (`src/lib/analytics/`), behind a consent choice, nine events, no photo data. Off until `EXPO_PUBLIC_POSTHOG_KEY` is set. | Few, anonymous events measure the success numbers. See `docs/monitoring.md`. |
 | Hosting | Firebase Hosting serves the web export (`dist`) with a rewrite to `index.html` | Single-page app. |
 | CI | GitHub Actions: type check, lint and `node --test` for the app; build and `node --test` for the functions | |
 
@@ -406,7 +406,7 @@ Observed modules (id: file). Full list in `PRD-appendix/functions.md`.
 
 | Service | Original | EZMorph |
 |---|---|---|
-| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | PostHog EU behind a consent choice, nine anonymous events (built, off until the key is set) |
+| Analytics | PostHog, Vercel Analytics, GTM-style dataLayer | PostHog US behind a consent choice, nine anonymous events (built, off until the key is set) |
 | Payments | Stripe (web), Apple/Google (apps) | Stripe Checkout with Managed Payments (web); Google Play Billing through RevenueCat (Android, built, untested against Google); Apple later |
 | Auth | Better Auth | Firebase Auth: Google, email, phone (Apple in release 2) |
 | Fonts/icons | Inter, Font Awesome 6 Pro, Lucide | Self-hosted OFL fonts; own icon set |

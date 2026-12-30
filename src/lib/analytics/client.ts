@@ -22,7 +22,7 @@ type KeyValue = {
 export type AnalyticsDeps = {
   /** PostHog project key. Empty means analytics are not set up and everything is a no-op. */
   key: string;
-  /** PostHog address, e.g. https://eu.i.posthog.com */
+  /** PostHog address, e.g. https://us.i.posthog.com */
   host: string;
   storage: KeyValue;
   send: (url: string, body: string) => Promise<void>;
