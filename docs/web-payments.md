@@ -72,6 +72,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    UPSCALE_MODEL=imagen-4.0-upscale-preview
    VERTEX_LOCATION=us-central1
    UPSCALE_ENABLED=true
+   APP_CHECK=log
    E
    npx firebase-tools deploy --only functions,firestore --project ezmorph-a56a4
    ```

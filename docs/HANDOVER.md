@@ -1,5 +1,12 @@
 # Handover
 
+## App Check for the AI functions (30 December 2026)
+
+- `aiEdit` and `upscaleImage` now check for proof that a request comes from the real app (`requireRealApp` in `functions/src/ai.ts`, rule in `aiGuard.ts`). `APP_CHECK=log` only writes it down; `enforce` refuses. Accounts in `AI_TEST_USERS` always pass.
+- The website gets its proof from invisible reCAPTCHA (`src/lib/appCheck.web.ts`), loaded at the first AI edit and on a Firebase app of its own, so sign-in and plans never wait for it. If it is blocked, the edit goes on without proof after at most 10 seconds.
+- The site key is in, the web app is registered in Firebase, and Google issued a real proof for it (Chrome, on a stand-in page served as ezmorph.app). **Not deployed yet**, and the server only logs. Next steps in `docs/app-check.md`, from step 3. Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
+- The Privacy Policy now names reCAPTCHA.
+
 ## Publishing a site that measures nothing is now blocked (30 December 2026)
 
 - The live site was built with plain `npm run export:web`, so it has no usage statistics or crash reports (read from the live files: the PostHog key is empty and the crash-report start is an empty function). `scripts/release-check.mjs` now runs before every website deploy and stops such a build; see `docs/monitoring.md`. It also writes `/build.json`, which says what the live version contains. **Usage statistics now go to PostHog's US cloud** (the owner's choice, 30 December): the default address, the Privacy Policy line and its date changed together, so publish them together. The website and Android workflows refuse a key that isn't the public `phc_` kind, and *Web release build* also asks PostHog whether it knows the key. An older `phs_` secret key was in the repository secret until 30 December and still has to be found in PostHog (perhaps the EU site) and replaced. **Owner step:** publish a build from the *Web release build* workflow.
@@ -41,7 +48,7 @@
 - **Remove background** now has its button in the AI tab, as the paid plans promise. Checked in Chrome with a stand-in for Google's reply: see-through result, PNG export, and the message when a picture can't be cut out. Not run with the real AI yet. A failed cut-out counts as one AI edit, because the AI did its part, and the message says so.
 - `.github/workflows/android-release.yml` builds the signed `.aab` Google Play needs and uploads it nowhere. It stops at once while the signing secrets are missing. Not run yet; owner steps in `docs/play-release.md`.
 - `store/play/` has the listing text, icon, banner and five phone screenshots, made by `scripts/store/make.cjs`. The screens come from the website at phone size: retake them on a phone, and confirm or replace the two public-domain animal photos, before publishing.
-- Next: Firebase App Check (needs the owner in the Firebase console first), then the "Test mode" and "Preview build" notes as each part goes live.
+- Next: the "Test mode" and "Preview build" notes as each part goes live.
 
 ## Bigger text and buttons, brighter blue, bigger shapes on screen (28 December 2026)
 

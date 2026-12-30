@@ -1,3 +1,4 @@
+import { appCheckToken } from '@/lib/appCheck';
 import { auth } from '@/lib/auth';
 import { plainFields } from '@/lib/billing/serverEntitlement';
 
@@ -23,6 +24,9 @@ export class AccountError extends Error {
 /** Server errors whose message is written for the user (allowance used up, a request the AI can't do). */
 const USER_MESSAGE_STATUSES = new Set(['RESOURCE_EXHAUSTED', 'FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'PERMISSION_DENIED', 'UNAVAILABLE']);
 
+/** Functions that cost us money on every call, so the server wants proof that the real app is asking (App Check). */
+const APP_CHECKED = new Set(['aiEdit', 'upscaleImage']);
+
 export async function callFunction<T>(
   name: string,
   data: unknown,
@@ -30,12 +34,17 @@ export async function callFunction<T>(
 ): Promise<T> {
   const token = await auth.getIdToken();
   if (!token) throw new AccountError('Sign in again to continue.', 'unauthenticated');
+  const proof = APP_CHECKED.has(name) ? await appCheckToken() : null;
 
   let response: Response;
   try {
     response = await fetch(`${FUNCTIONS_BASE}/${name}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`,
+        ...(proof ? { 'X-Firebase-AppCheck': proof } : null),
+      },
       body: JSON.stringify({ data }),
     });
   } catch {
