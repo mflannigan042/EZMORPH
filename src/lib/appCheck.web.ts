@@ -8,7 +8,7 @@ import { firebaseApp, USE_EMULATORS } from '@/lib/firebase-web';
  * the Firebase settings in firebase-web.ts, and only works on our own domains. Kept here and not in a build setting, so a
  * build can't quietly go out without it. Empty means App Check is off. Setup: docs/app-check.md.
  */
-const SITE_KEY: string = '';
+const SITE_KEY: string = '6LfVi1QuAAAAAENml93eVJGCvSheSjKA-TEmBmDy';
 
 /** Google asks sites that hide the reCAPTCHA badge to say they use it; the AI tab does when this is true. */
 export const USES_RECAPTCHA = SITE_KEY !== '' && !USE_EMULATORS;

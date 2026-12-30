@@ -6,7 +6,7 @@ It covers `aiEdit` and `upscaleImage`, the two functions that cost money on ever
 
 | | Proof | State |
 | --- | --- | --- |
-| Website | reCAPTCHA Enterprise, invisible, loaded only when someone starts an AI edit | Built. Off until the site key is added (step 3) |
+| Website | reCAPTCHA Enterprise, invisible, loaded only when someone starts an AI edit | Built, with the site key in place (30 December 2026). Needs a deploy (steps 3 to 6) |
 | Android | Play Integrity | Not built. It has to be linked in Google Play Console, so it belongs to the Play Store step |
 | iPhone | App Attest | Release 2 |
 
@@ -17,10 +17,10 @@ The server setting `APP_CHECK` in `functions/.env` decides what happens to a req
 
 ## Turning it on for the website (owner)
 
-1. **Make the key.** Open https://console.cloud.google.com/security/recaptcha?project=ezmorph-a56a4 (turn the API on if asked) and create a key: type **Web**, domains `ezmorph.app` and `ezmorph-a56a4.web.app`, checkbox challenge **off**. Don't add `localhost`. Copy the key ID; it is public, not a secret.
-2. **Register it.** Firebase console, Security, App Check, Apps: choose the web app, reCAPTCHA Enterprise, paste the key ID, Save.
+1. **Make the key** (done 30 December 2026). Open https://console.cloud.google.com/security/recaptcha?project=ezmorph-a56a4 (turn the API on if asked) and create a key: type **Web**, domains `ezmorph.app` and `ezmorph-a56a4.web.app`, checkbox challenge **off**. Don't add `localhost`. Copy the key ID; it is public, not a secret.
+2. **Register it** (done 30 December 2026). Firebase console, Security, App Check, Apps: choose the web app, Fraud Defense (the new name for reCAPTCHA Enterprise), paste the key ID, Save.
    Do **not** press Enforce for Firestore or Authentication on that page: sign-in and plans don't send the proof and would stop working.
-3. **Put it in the app.** Set `SITE_KEY` in `src/lib/appCheck.web.ts`, then build and deploy the website.
+3. **Put it in the app.** `SITE_KEY` in `src/lib/appCheck.web.ts` is set. Build and deploy the website.
 4. **Deploy the server** from Cloud Shell, inside the `EZMORPH` folder after `git pull`:
    `npx firebase-tools deploy --only functions:aiEdit,functions:upscaleImage --project ezmorph-a56a4`
 5. **Watch.** Do one AI edit on ezmorph.app with an account that is not in `AI_TEST_USERS`, or look for "Callable request verification passed" with `app: VALID` in the function's log. For a few days, check how often "AI request without App Check proof" appears.

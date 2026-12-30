@@ -4,7 +4,7 @@
 
 - `aiEdit` and `upscaleImage` now check for proof that a request comes from the real app (`requireRealApp` in `functions/src/ai.ts`, rule in `aiGuard.ts`). `APP_CHECK=log` only writes it down; `enforce` refuses. Accounts in `AI_TEST_USERS` always pass.
 - The website gets its proof from invisible reCAPTCHA (`src/lib/appCheck.web.ts`), loaded at the first AI edit and on a Firebase app of its own, so sign-in and plans never wait for it. If it is blocked, the edit goes on without proof after at most 10 seconds.
-- **Not on yet:** the site key is empty and nothing is deployed. Owner steps in `docs/app-check.md`. Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
+- The site key is in, the web app is registered in Firebase, and Google issued a real proof for it (Chrome, on a stand-in page served as ezmorph.app). **Not deployed yet**, and the server only logs. Next steps in `docs/app-check.md`, from step 3. Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
 - The Privacy Policy now names reCAPTCHA.
 
 ## Speed and tidying (30 December 2026)
