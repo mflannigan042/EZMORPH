@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors, Spacing } from '@/constants/theme';
 
 import { Label } from './ui';
+import { steady } from './steady';
 
 /**
  * Web version of SliderRow: a real `<input type="range">`, which the keyboard can focus and move (arrow
@@ -11,7 +12,7 @@ import { Label } from './ui';
  * plain View that Tab skips. Same props and head row as the phone file; the look comes from the
  * `.ezm-range` rules in focusRing.web.ts.
  */
-export function SliderRow({
+function SliderRowFace({
   label,
   value,
   min,
@@ -56,6 +57,8 @@ export function SliderRow({
     </View>
   );
 }
+
+export const SliderRow = steady(SliderRowFace);
 
 const styles = StyleSheet.create({
   row: { marginTop: Spacing.lg },

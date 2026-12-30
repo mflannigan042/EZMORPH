@@ -26,6 +26,7 @@ import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 
 import { clamp, hslToHsva, hsvaToHsl, hsvaToRgba, parseColor, parseHex, rgbaToHex, rgbaToHsva, type Hsva, type Rgba } from './colorMath';
+import { steady } from '@/components/steady';
 
 /**
  * The app's one colour control: a button showing the colour, which opens a panel with a
@@ -57,7 +58,7 @@ type Anchor = { x: number; y: number; w: number; h: number };
 type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
 const eyeDropper = () => (WEB ? (globalThis as { EyeDropper?: EyeDropperCtor }).EyeDropper : undefined);
 
-export function ColorPicker({ label, value, onChange, alpha = false, swatches, style }: ColorPickerProps) {
+function ColorPickerFace({ label, value, onChange, alpha = false, swatches, style }: ColorPickerProps) {
   const button = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const shown = rgbaToHex(parseColor(value), alpha);
@@ -86,6 +87,8 @@ export function ColorPicker({ label, value, onChange, alpha = false, swatches, s
     </View>
   );
 }
+
+export const ColorPicker = steady(ColorPickerFace);
 
 /** Below the button, or above it when there is no room, and always inside the window. */
 function Popover({

@@ -1,51 +1,10 @@
-import { Canvas, Fill, Shader, Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { isBusy } from '@/lib/busy';
-import { useReducedMotion } from '@/lib/useReducedMotion';
-
-import { LOGO_GLOW_SKSL, STILL_TIME, flatGlow, glowUniforms } from './logoGlowShader';
+import { GlowLines } from './GlowLines';
+import { flatGlow } from './logoGlowShader';
 import { Wordmark } from './ui';
-
-/** Drawings a second. Plenty for slow lines, and half the work of every frame. */
-const FPS = 30;
-
-let effect: SkRuntimeEffect | null | undefined;
-/** Built on first use: on web, CanvasKit is not loaded when this module is imported. Null if the device can't draw it. */
-const glowEffect = () => (effect === undefined ? (effect = Skia.RuntimeEffect.Make(LOGO_GLOW_SKSL)) : effect);
-
-/** The moving lines. With reduced motion they stand still. */
-function Lines({ width, height, logo }: { width: number; height: number; logo: number }) {
-  const reduced = useReducedMotion();
-  const [time, setTime] = useState(STILL_TIME);
-  useEffect(() => {
-    if (reduced) return;
-    let frame = 0;
-    let last = 0;
-    let gone = 0;
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (now - last < 1000 / FPS - 2 || isBusy()) return;
-      // Goes on from where it stopped, without a jump after a rest.
-      gone += Math.min(now - last, 100) / 1000;
-      last = now;
-      setTime(STILL_TIME + gone);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [reduced]);
-  const source = glowEffect();
-  if (!source) return null;
-  return (
-    <Canvas style={{ width, height }}>
-      <Fill>
-        <Shader source={source} uniforms={glowUniforms(width, height, reduced ? STILL_TIME : time, logo)} />
-      </Fill>
-    </Canvas>
-  );
-}
 
 /**
  * The EZMorph logo with thin lines of light spreading out behind it. The light is decoration and
@@ -66,7 +25,7 @@ export function GlowLogo({ size = 24, most = 240, flat = false }: { size?: numbe
   return (
     <View style={[styles.box, { width, height }]}>
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-        {inView ? <Lines width={width} height={height} logo={size} /> : null}
+        {inView ? <GlowLines width={width} height={height} logo={size} /> : null}
       </View>
       <Wordmark size={size} />
     </View>

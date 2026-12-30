@@ -7,12 +7,13 @@ import { Icon, type IconName } from './Icon';
 import { GlowOverlay } from './GlowOverlay';
 import { HoverPressable } from './HoverPressable';
 import { useLayoutMode } from './layout/useLayoutMode';
+import { steady } from './steady';
 
 /**
  * A round 40 px icon button inside a 44 px touch area (react-native-web ignores hitSlop, so the
  * area is real size). `label` is what a screen reader says; `disabled` sets aria-disabled on web.
  */
-export function IconButton({
+function IconButtonFace({
   icon,
   label,
   onPress,
@@ -41,7 +42,7 @@ export function IconButton({
       disabled={disabled}
       hoverGlowRadius={big ? Radius.md : 20}
       onPress={onPress}
-      style={({ pressed }) => [styles.target, big && { width: size + 4, height: size + 4 }, caption ? styles.captioned : null, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
+      style={({ pressed }) => [styles.target, big && { width: size + 4, height: size + 4 }, caption ? [styles.captioned, { minWidth: size + 4 }] : null, pressed && { opacity: 0.8 }, disabled && { opacity: 0.4 }]}>
       {({ pressed }) => (
         <>
           <View style={[styles.button, { width: size, height: size, borderRadius: size / 2 }, tone === 'raised' && styles.raised]}>
@@ -55,9 +56,11 @@ export function IconButton({
   );
 }
 
+export const IconButton = steady(IconButtonFace);
+
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  captioned: { height: undefined },
+  captioned: { width: 'auto', height: 'auto' },
   caption: { ...Type.button, fontSize: 16 },
   button: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   raised: { backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.line },

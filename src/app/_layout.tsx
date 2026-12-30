@@ -12,6 +12,7 @@ import { PremiumPromptProvider } from '@/components/PremiumPrompt';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { Colors } from '@/constants/theme';
 import { ShareIntentRoot } from '@/features/import/ShareIntent';
+import { markBusy } from '@/lib/busy';
 import { isFirebaseEmailLink, publishPendingEmailLink } from '@/lib/auth/pendingEmailLink';
 import { initMonitoring, reportError } from '@/lib/monitoring';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -107,7 +108,7 @@ function AppStack() {
 export default function RootLayout() {
   return (
     <ShareIntentRoot>
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.ink }}>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.ink }} onTouchStart={markBusy}>
         <SafeAreaProvider>
           <ThemeProvider value={navTheme}>
             <SessionProvider>

@@ -24,12 +24,7 @@ const KEYS = ['kind', 'color', 'width', 'height', 'gradientFrom', 'gradientTo', 
 /** How many times smaller than the pane it is drawn. */
 const SMALL = 4;
 
-/**
- * The chosen background spilled into the preview pane around the picture: softened and dimmed so the
- * picture still stands out. It blooms in when the choice changes. A background with a shape has none.
- * Decoration only; never part of an export.
- */
-export const Ambience = memo(function Ambience({ kind, color, current, width, height, ...s }: Props) {
+const Spill = memo(function Spill({ kind, color, current, width, height, ...s }: Props) {
   const reduced = useReducedMotion();
   const [bloom] = useState(() => new Animated.Value(1));
   const shape = shapeOf(s.bgShape, kind);
@@ -83,6 +78,30 @@ export const Ambience = memo(function Ambience({ kind, color, current, width, he
     </View>
   );
 }, sameAmbience);
+
+/** How long nothing must change before the softened background follows. */
+const REST_MS = 160;
+/** A change to one of these is followed at once. The others are sliders. */
+const AT_ONCE = ['kind', 'width', 'height', 'bgPhoto', 'artTick', 'bgShape'] as const;
+
+/**
+ * The chosen background spilled into the preview pane around the picture: softened and dimmed so the
+ * picture still stands out. It blooms in when the choice changes. A background with a shape has none.
+ * Decoration only; never part of an export.
+ * It follows a slider when the slider rests: blurring a pane for every step is slow, and nobody looks at the edge meanwhile.
+ */
+export function Ambience(props: Props) {
+  const [shown, setShown] = useState(props);
+  const now = shown.current?.image !== props.current?.image || AT_ONCE.some((k) => shown[k] !== props[k]);
+  if (now) setShown(props);
+  const behind = !now && !sameAmbience(shown, props);
+  useEffect(() => {
+    if (!behind) return;
+    const timer = setTimeout(() => setShown(props), REST_MS);
+    return () => clearTimeout(timer);
+  }, [behind, props]);
+  return <Spill {...shown} />;
+}
 
 /** Most edits (a border, text, a slider of the photo's place) don't change this, and blurring it again is slow. */
 function sameAmbience(a: Props, b: Props): boolean {

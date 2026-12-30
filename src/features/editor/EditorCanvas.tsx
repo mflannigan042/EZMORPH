@@ -820,32 +820,32 @@ export function Checkerboard({ width, height }: { width: number; height: number 
 /** Many phones can't draw a picture longer than this. Only a long carousel comes near it. */
 const MOST_PX = 4096;
 
-/** The filtered photo for the screen, or undefined when there is no filter or it has to be drawn in place. */
-function useFiltered({ image, width, height, state }: SceneProps): SkImage | null | undefined {
+/** How to draw the photo's box with its filter on, apart from the rest, or null when there is no filter. */
+export function filterJob({ image, width, height, state }: Pick<SceneProps, 'image' | 'width' | 'height' | 'state'>, density: number): Job | null {
   const { effect } = state;
+  if (!effect || !image || width <= 0 || height <= 0) return null;
   const { short, shape, pad } = frameOf(width, height, state);
-  let job: Job | null = null;
-  if (effect && image && width > 0 && height > 0) {
-    const at = placePhoto(image, width, height, state, short, shape, pad);
-    const { bx, by, bw, bh, place, detailed, detailUniforms } = at;
-    const dense = Math.min(PixelRatio.get(), MOST_PX / Math.max(bw, bh));
-    if (bw >= 1 && bh >= 1) {
-      job = {
-        key: JSON.stringify([effect, bx, by, bw, bh, place, detailed && detailUniforms]),
-        of: image,
-        width: Math.ceil(bw * dense),
-        height: Math.ceil(bh * dense),
-        draw: (scale) => {
-          const [w, h] = [Math.max(1, Math.round(Math.ceil(bw * dense) * scale)), Math.max(1, Math.round(Math.ceil(bh * dense) * scale))];
-          return (
-            <Group transform={[{ scaleX: w / bw }, { scaleY: h / bh }, { translateX: -bx }, { translateY: -by }]}>
-              <FilteredPhoto at={at} effect={effect} whole />
-            </Group>
-          );
-        },
-      };
-    }
-  }
+  const at = placePhoto(image, width, height, state, short, shape, pad);
+  const { bx, by, bw, bh, place, detailed, detailUniforms } = at;
+  if (bw < 1 || bh < 1) return null;
+  const dense = Math.min(density, MOST_PX / Math.max(bw, bh));
+  const [fullW, fullH] = [Math.ceil(bw * dense), Math.ceil(bh * dense)];
+  return {
+    key: JSON.stringify([effect, bx, by, bw, bh, place, detailed && detailUniforms]),
+    of: image,
+    width: fullW,
+    height: fullH,
+    draw: (scale) => (
+      <Group transform={[{ scaleX: Math.max(1, Math.round(fullW * scale)) / bw }, { scaleY: Math.max(1, Math.round(fullH * scale)) / bh }, { translateX: -bx }, { translateY: -by }]}>
+        <FilteredPhoto at={at} effect={effect} whole />
+      </Group>
+    ),
+  };
+}
+
+/** The filtered photo for the screen, or undefined when there is no filter or it has to be drawn in place. */
+function useFiltered(scene: SceneProps): SkImage | null | undefined {
+  const job = filterJob(scene, PixelRatio.get());
   const { image: made, failed } = useQuickPicture(job);
   return !job || failed ? undefined : made;
 }

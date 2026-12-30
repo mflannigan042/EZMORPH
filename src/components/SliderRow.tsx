@@ -4,12 +4,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors, Spacing } from '@/constants/theme';
 
 import { Label } from './ui';
+import { steady } from './steady';
 
 /**
  * A labelled slider with its current value on the right ("+" shown on a range that goes below zero).
  * Phones use this file; the web uses SliderRow.web.tsx, a real range input. Keep the props the same.
  */
-export function SliderRow({
+function SliderRowFace({
   label,
   value,
   min,
@@ -54,6 +55,8 @@ export function SliderRow({
     </View>
   );
 }
+
+export const SliderRow = steady(SliderRowFace);
 
 const styles = StyleSheet.create({
   row: { marginTop: Spacing.lg },

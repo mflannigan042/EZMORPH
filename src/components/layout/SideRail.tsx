@@ -19,6 +19,7 @@ import '../focusRing';
 import { railWidthFor } from './layoutMode';
 import { TOOLS, railAction, routeFor, type NavId } from './nav';
 import { INNER_ID, STILL_ID, WAVE_ID, useWave } from './useWave';
+import { steady } from '../steady';
 
 type Item = { id: NavId; label: string; icon: IconName };
 
@@ -38,7 +39,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'CREATE', items: CREATE },
 ];
 
-export function SideRail({ active, project }: { active: NavId; project?: string | null }) {
+function SideRailFace({ active, project }: { active: NavId; project?: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const current = useGlobalSearchParams<{ project?: string }>().project;
@@ -119,6 +120,8 @@ export function SideRail({ active, project }: { active: NavId; project?: string 
     </View>
   );
 }
+
+export const SideRail = steady(SideRailFace);
 
 const styles = StyleSheet.create({
   rail: { backgroundColor: Colors.panel, borderRightWidth: 1, borderRightColor: Colors.line },

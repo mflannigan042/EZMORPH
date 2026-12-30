@@ -141,7 +141,7 @@ export function describeCheck(p: Pick<SizePreset, 'checked' | 'source'>): string
  * official help page for it was read and the size matched it (see docs/DECISIONS.md). The rest
  * point at the platform's help centre and stay unmarked until someone compares them.
  */
-export const MORE_SIZES: SizePreset[] = [
+const MORE_SIZES: SizePreset[] = [
   more('ig-grid', 'Instagram', 'Instagram Grid 3:4', 'IG Grid', 1080, 1440, IG_RES, undefined, CHECKED_ON),
   more('ig-profile', 'Instagram', 'Instagram Profile Photo', 'IG Profile', 320, 320, S.Instagram),
   more('fb-square', 'Facebook', 'Facebook Square Post', 'FB Square', 1080, 1080, META_MIN_PX, undefined, CHECKED_ON),
