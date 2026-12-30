@@ -6,6 +6,7 @@ import { selectionGlow } from '@/components/gradient';
 import { HoverPressable } from '@/components/HoverPressable';
 import { Button, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { RecaptchaNotice } from '@/features/ai/RecaptchaNotice';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { MAX_ENLARGEABLE_MP, UPSCALE_FACTORS, scaleOf } from '@/features/ai/upscale';
 import { useEditor } from '@/features/editor/EditorContext';
@@ -62,6 +63,7 @@ export function UpscalePanel() {
         Your photo is sent to Google Cloud’s Vertex AI to be enlarged. We don’t store it, and Google may keep it for a
         limited time to check for misuse. This uses one AI edit, and a failed one isn’t counted.
       </Text>
+      <RecaptchaNotice />
       <ReportAiResult op="upscale" />
     </>
   );

@@ -38,7 +38,9 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Owner: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then deploy functions and rules
 - [x] AI edits no longer need a `GEMINI_API_KEY`: they run on Google Cloud and are billed to the Firebase project
 - [ ] Test one of each AI edit on the live site
-- [ ] Firebase App Check on the callable functions (web and Android), so only the real app can call them
+- [x] App Check on the AI functions, server and website code (30 December). Off until the owner adds the site key
+- [ ] Owner: turn App Check on for the website ([app-check.md](app-check.md))
+- [ ] App Check on Android (Play Integrity), with the Play Store step and before the first public Play release
 - [x] Firebase Authentication, SMS region policy: United States only (set 27 December 2026; the list was empty before, which blocks every text). A real sign-in text is not confirmed yet
 - [x] In-app "Report an AI result" in the AI tab (text only, no photo; reasons plus a note; `reportAiResult` function, `aiReports` collection, 10 a day per user, deleted with the account)
 - [ ] Owner: deploy the `reportAiResult` function and the new Firestore rules, then check one report appears in the `aiReports` collection in the Firebase console

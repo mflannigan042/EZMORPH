@@ -7,6 +7,7 @@ import { selectionGlow } from '@/components/gradient';
 import { HoverPressable } from '@/components/HoverPressable';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { AiOp } from '@/features/ai';
+import { RecaptchaNotice } from '@/features/ai/RecaptchaNotice';
 import { ReportAiResult } from '@/features/ai/ReportAiResult';
 import { useEditor } from '@/features/editor/EditorContext';
 
@@ -96,6 +97,7 @@ export function AiPanel() {
         Your photo is sent to Google’s Gemini AI for this edit only. We don’t store it, and Google keeps it for a limited
         time to check for misuse. A failed edit isn’t counted.
       </Text>
+      <RecaptchaNotice />
       <ReportAiResult op={aiOp} />
     </>
   );

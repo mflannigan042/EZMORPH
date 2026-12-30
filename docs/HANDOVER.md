@@ -1,5 +1,12 @@
 # Handover
 
+## App Check for the AI functions (30 December 2026)
+
+- `aiEdit` and `upscaleImage` now check for proof that a request comes from the real app (`requireRealApp` in `functions/src/ai.ts`, rule in `aiGuard.ts`). `APP_CHECK=log` only writes it down; `enforce` refuses. Accounts in `AI_TEST_USERS` always pass.
+- The website gets its proof from invisible reCAPTCHA (`src/lib/appCheck.web.ts`), loaded at the first AI edit and on a Firebase app of its own, so sign-in and plans never wait for it. If it is blocked, the edit goes on without proof after at most 10 seconds.
+- **Not on yet:** the site key is empty and nothing is deployed. Owner steps in `docs/app-check.md`. Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
+- The Privacy Policy now names reCAPTCHA.
+
 ## Speed and tidying (30 December 2026)
 
 - Owner's report: the web and Android apps feel laggy. Measured: one step of a slider redrew 350 to 520 parts of the page (every chip, button and tool icon). A computer hides that; a phone can't.
@@ -30,7 +37,7 @@
 - **Remove background** now has its button in the AI tab, as the paid plans promise. Checked in Chrome with a stand-in for Google's reply: see-through result, PNG export, and the message when a picture can't be cut out. Not run with the real AI yet. A failed cut-out counts as one AI edit, because the AI did its part, and the message says so.
 - `.github/workflows/android-release.yml` builds the signed `.aab` Google Play needs and uploads it nowhere. It stops at once while the signing secrets are missing. Not run yet; owner steps in `docs/play-release.md`.
 - `store/play/` has the listing text, icon, banner and five phone screenshots, made by `scripts/store/make.cjs`. The screens come from the website at phone size: retake them on a phone, and confirm or replace the two public-domain animal photos, before publishing.
-- Next: Firebase App Check (needs the owner in the Firebase console first), then the "Test mode" and "Preview build" notes as each part goes live.
+- Next: the "Test mode" and "Preview build" notes as each part goes live.
 
 ## Bigger text and buttons, brighter blue, bigger shapes on screen (28 December 2026)
 

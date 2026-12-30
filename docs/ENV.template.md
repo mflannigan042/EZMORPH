@@ -17,6 +17,7 @@ Names and purposes only. Never put a real value in this file.
 | --- | --- |
 | `WEB_ORIGINS` | Web addresses Checkout may send people back to |
 | `AI_MODEL` | Image model for AI edits |
+| `APP_CHECK` | `log` or `enforce`: what happens to an AI request without proof that it comes from the real app (`docs/app-check.md`) |
 
 ## Build settings (public, set where the apps are built)
 

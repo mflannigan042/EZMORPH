@@ -21,7 +21,7 @@ import {
   type AiOp,
   type UsageDoc,
 } from './aiRules.js';
-import { dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
+import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
 import { ENTITLEMENTS, db } from './config.js';
 import { limitsFor, type PlanLimits } from './plans.js';
 
@@ -31,6 +31,9 @@ const AI_MODEL = defineString('AI_MODEL', { default: 'gemini-nano-banana-3' });
 const AI_TEST_USERS = defineString('AI_TEST_USERS', { default: '' });
 /** AI edits a day for everybody together, so a bug or abuse can't run up the Google bill. 0 turns AI off. */
 const AI_DAILY_LIMIT = defineInt('AI_DAILY_LIMIT', { default: 150 });
+
+/** App Check for the functions that cost money: "enforce" refuses requests without proof, anything else only logs them. */
+const APP_CHECK = defineString('APP_CHECK', { default: 'log' });
 
 const USAGE = 'aiUsage';
 const DAILY = 'aiDaily';
@@ -49,6 +52,19 @@ export async function accessToken(): Promise<string> {
 
 const usageRef = (uid: string) => db.collection(USAGE).doc(uid);
 const dailyRef = (day: string) => db.collection(DAILY).doc(day);
+
+/** Stops a request that App Check couldn't confirm comes from the real app. Call it before anything that costs money. */
+export function requireRealApp(uid: string, verified: boolean): void {
+  const verdict = appCheckVerdict(verified, uid, parseUsers(AI_TEST_USERS.value()), APP_CHECK.value());
+  if (verdict === 'pass') return;
+  logger.warn('AI request without App Check proof', { uid, refused: verdict === 'refuse' });
+  if (verdict === 'refuse') {
+    throw new HttpsError(
+      'permission-denied',
+      'We couldn’t confirm this request came from the EZMorph app. Turn off any content blocker for this page, reload it and try again. You weren’t charged an edit.',
+    );
+  }
+}
 
 /**
  * A paid plan's limits for a signed-in user, and this month's use. Free accounts have no AI edits: they
@@ -136,6 +152,7 @@ export const aiEdit = onCall(
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+    requireRealApp(uid, request.app !== undefined);
 
     const { op, image, mimeType, aspect, prompt } = (request.data ?? {}) as Request;
     if (!AI_OPS.includes(op as AiOp)) throw new HttpsError('invalid-argument', 'Unknown AI tool.');
