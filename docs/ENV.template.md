@@ -16,9 +16,9 @@ Names and purposes only. Never put a real value in this file.
 
 | Name | For |
 | --- | --- |
+| `STRIPE_TERMS_BOX` | `on` adds Stripe's own Terms checkbox to Checkout (`docs/plan-emails.md`) |
 | `WEB_ORIGINS` | Web addresses Checkout may send people back to |
 | `AI_MODEL` | Image model for AI edits |
-| `STRIPE_TERMS_BOX` | `on` adds Stripe's own Terms checkbox to Checkout (`docs/plan-emails.md`) |
 | `APP_CHECK` | `log` or `enforce`: what happens to an AI request without proof that it comes from the real app (`docs/app-check.md`) |
 
 ## Build settings (public, set where the apps are built)

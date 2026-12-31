@@ -128,8 +128,8 @@ export const PRIVACY: LegalBlock[] = [
     heading: 'Information we collect',
     bullets: [
       'Account details: your name, email address or phone number, and the sign-in method you use (Google, email or phone, and Apple once the iPhone app is available). Sign-in is handled by Google Firebase Authentication. If you sign in with a phone number, Google sends you a verification code by text message, and your carrier’s rates may apply.',
-      'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
       'Agreements: that you confirmed you are 18 or older and agreed to the Terms, and, when you buy a paid plan, the plan, price and renewal terms you agreed to, each with its date. We also keep a record of the emails we send you about your plan.',
+      'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',

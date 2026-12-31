@@ -2,30 +2,35 @@ import { FieldValue } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import type Stripe from 'stripe';
 
-import { BILLING, ENTITLEMENTS, db, stripe } from './config.js';
+import { BILLING, ENTITLEMENTS, STRIPE_SECRET_KEY, db, stripe } from './config.js';
 import { entitlementFrom, type Entitlement } from './entitlement.js';
 import { shouldWriteEntitlement } from './revenuecatRules.js';
+import { customerField, isLiveKey } from './stripeMode.js';
 
 export type EntitlementDoc = Entitlement & { updatedAt: FieldValue };
+
+/** Where the customer ID for the Stripe mode in use is kept. */
+const idField = () => customerField(isLiveKey(STRIPE_SECRET_KEY.value()));
 
 /** Returns the user's Stripe customer ID, creating the customer on first purchase. */
 export async function getOrCreateCustomer(uid: string, email: string | undefined): Promise<string> {
   const ref = db.collection(BILLING).doc(uid);
   const snap = await ref.get();
-  const existing = snap.get('stripeCustomerId') as string | undefined;
+  const field = idField();
+  const existing = snap.get(field) as string | undefined;
   if (existing) return existing;
 
   const customer = await stripe().customers.create(
     { email, metadata: { firebaseUID: uid } },
     { idempotencyKey: `ezmorph-customer-${uid}` },
   );
-  await ref.set({ stripeCustomerId: customer.id, createdAt: FieldValue.serverTimestamp() }, { merge: true });
+  await ref.set({ [field]: customer.id, createdAt: FieldValue.serverTimestamp() }, { merge: true });
   return customer.id;
 }
 
 export async function customerIdFor(uid: string): Promise<string | null> {
   const snap = await db.collection(BILLING).doc(uid).get();
-  return (snap.get('stripeCustomerId') as string | undefined) ?? null;
+  return (snap.get(idField()) as string | undefined) ?? null;
 }
 
 /** Finds the Firebase user that owns a Stripe customer. */
