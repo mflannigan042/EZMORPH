@@ -41,5 +41,11 @@ export function takeDaily(used: unknown, limit: number): number | null {
   return now < limit ? now + 1 : null;
 }
 
+/**
+ * True for the edit that brings the day's total to 70% of the limit, so the owner is told once, while there is still
+ * time to raise it. An edit given back at that point can make it true a second time.
+ */
+export const reachesWarning = (total: number, limit: number): boolean => total === Math.ceil(limit * 0.7);
+
 /** The day's total after giving one edit back. */
 export const giveBackDaily = (used: unknown): number => Math.max(0, count(used) - 1);

@@ -1,5 +1,11 @@
 # Handover
 
+## Daily AI limit 500, and getting ready for real payments (31 December 2026)
+
+- The owner found 150 AI edits a day for all accounts too few. `AI_DAILY_LIMIT` is now 500. The edit that reaches 70% writes a warning to the log; the email alert has to be set up once in Google Cloud ([web-payments.md](web-payments.md), "Keeping AI costs under control"). **Owner step:** deploy `aiEdit` and `upscaleImage`.
+- A Stripe customer made in test mode doesn't exist in live mode, so after the switch an account that had tested could not have bought, managed or deleted anything. `billing/{uid}` now keeps one customer ID per mode (`stripeMode.ts`). **Owner step:** deploy all functions before going live.
+- The live-mode steps are in [web-payments.md](web-payments.md), "Going live". Unit tests pass; **not checked:** Stripe live mode, and Google's own limits at 500 edits a day.
+
 ## Website fixes (31 December 2026)
 
 - **Search engines:** the export writes `robots.txt` and `sitemap.xml` (home and the four public pages) from `PUBLIC_PATHS`, so a new public page is added by itself. Both used to return the home page.
