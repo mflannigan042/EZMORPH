@@ -6,7 +6,7 @@ It covers `aiEdit` and `upscaleImage`, the two functions that cost money on ever
 
 | | Proof | State |
 | --- | --- | --- |
-| Website | reCAPTCHA Enterprise, invisible, loaded only when someone starts an AI edit | Built, with the site key in place (30 December 2026). Needs a deploy (steps 3 to 6) |
+| Website | reCAPTCHA Enterprise, invisible, loaded only when someone starts an AI edit | Live in `log` mode since 31 December 2026. Next: steps 5 and 6 |
 | Android | Play Integrity | Not built. It has to be linked in Google Play Console, so it belongs to the Play Store step |
 | iPhone | App Attest | Release 2 |
 
