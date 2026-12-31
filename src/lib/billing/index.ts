@@ -128,6 +128,7 @@ const openStore = async () => {
 
 export const billing: BillingService = {
   isPreview: PREVIEW,
+  isTestMode: async () => false,
 
   canManage: (e) => e.pro && e.source === (Platform.OS === 'ios' ? 'app_store' : 'play_store'),
 

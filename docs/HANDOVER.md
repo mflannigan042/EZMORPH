@@ -12,9 +12,9 @@
 - Only the facts these changes made untrue were corrected in the live Terms, Privacy Policy and Support page. The new legal draft is not in the app.
 - Tested with local Firebase emulators and a stand-in for Stripe and the email service, in Chrome at phone and desktop size. **Not checked:** a real sandbox purchase, a real email, a refund at Stripe, or an Android phone.
 
-## Switch day: the "Test mode" note is gone (prepared 31 December 2026)
+## The "Test mode" note follows the server (31 December 2026)
 
-- The plans screen on the web no longer says checkout is a test. Publish this website build only on the day real payments are switched on, straight before the live Stripe keys ([web-payments.md](web-payments.md), "Going live", steps 7 to 9).
+- The plans screen on the web shows the test-card note only while the server holds a Stripe test key (`checkoutMode`), so the website can be published before real payments are switched on and needs no new build that day ([web-payments.md](web-payments.md), "Going live").
 
 ## Daily AI limit 500, and getting ready for real payments (31 December 2026)
 

@@ -28,6 +28,7 @@ import { deleteReportsFor } from './report.js';
 import { deleteRevenueCatCustomer } from './revenuecat.js';
 import { REFUSED_COUNTRY, isForeignSale, saleBlockers } from './saleRules.js';
 import { SELLER_ADDRESS } from './seller.js';
+import { isLiveKey } from './stripeMode.js';
 
 export { aiEdit, getAiUsage } from './ai.js';
 export { recordPlanConsent, signUpAgreement } from './agreements.js';
@@ -121,6 +122,9 @@ export const createCheckoutSession = onCall({ secrets: [STRIPE_SECRET_KEY, RESEN
   if (!session.url) throw new HttpsError('internal', 'Stripe did not return a checkout page.');
   return { url: session.url };
 });
+
+/** Whether purchases are real, so the plans screen can say when checkout is only a test. */
+export const checkoutMode = onCall({ secrets: [STRIPE_SECRET_KEY] }, () => ({ live: isLiveKey(STRIPE_SECRET_KEY.value()) }));
 
 /**
  * Opens the Stripe Customer Portal so the user can change plan or card, see invoices or cancel. With `cancel` it opens

@@ -22,6 +22,7 @@ const createCheckoutSession = httpsCallable<PlanChoice & { consent: string; retu
   'createCheckoutSession',
 );
 const createPortalSession = httpsCallable<{ returnUrl: string; cancel?: boolean }, { url: string }>(functions, 'createPortalSession');
+const checkoutMode = httpsCallable<void, { live: boolean }>(functions, 'checkoutMode');
 
 async function openPortal(cancel: boolean) {
   const { data } = await createPortalSession({ returnUrl: `${window.location.origin}/settings`, cancel });
@@ -31,6 +32,11 @@ async function openPortal(cancel: boolean) {
 /** Web purchases go through Stripe Checkout (Managed Payments) via Cloud Functions. */
 export const billing: BillingService = {
   isPreview: false,
+
+  isTestMode: () =>
+    checkoutMode()
+      .then(({ data }) => data.live === false)
+      .catch(() => false),
 
   canManage: (e) => e.pro && e.source === 'stripe',
 

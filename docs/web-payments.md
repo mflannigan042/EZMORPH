@@ -165,7 +165,7 @@ Stripe took the payment but its message didn't turn the plan on. Don't pay again
 
 ## Going live
 
-The owner does all of this. Do it in order: while real payments are on, the site must not say "Test mode".
+The owner does all of this. Do it in order: while real payments are on, the site must not say "Test mode" (it follows the server's Stripe key).
 
 **Get ready (nothing changes for customers)**
 
@@ -180,7 +180,7 @@ The owner does all of this. Do it in order: while real payments are on, the site
 **Switch**
 
 7. In the **sandbox**, cancel every active subscription immediately, while the server still listens to it. That takes the test plans off those accounts. A test plan left on would stay on, and its account couldn't buy.
-8. Publish a website build without the "Test mode" note (`src/app/paywall.tsx`). Until step 9 checkout still opens the sandbox, which takes no real cards.
+8. Check that the published website is a build that asks the server for the "Test mode" note (`checkoutMode`). The note then goes away by itself after step 9, so no special build is needed.
 9. Straight after, in Cloud Shell, put in the live secret key (`sk_live_`) and the live endpoint's own signing secret (`whsec_`). Paste them only at the hidden prompts. If it offers to redeploy, answer no; the last line does it.
 
    ```bash

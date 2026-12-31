@@ -35,6 +35,8 @@ export const NO_ENTITLEMENT: Entitlement = {
 export interface BillingService {
   /** True when purchases are simulated (a development build with no RevenueCat key). Never true in a release build. */
   isPreview: boolean;
+  /** True when checkout runs in Stripe's test mode (web only). False on phones, and when the server can't say. */
+  isTestMode: () => Promise<boolean>;
   /** Whether this platform can send the user to where this subscription is managed (Stripe portal, Google Play). */
   canManage: (entitlement: Entitlement) => boolean;
   /** Whether this device can move the user between paid plans inside the app (Android, a renewing Google Play plan). */

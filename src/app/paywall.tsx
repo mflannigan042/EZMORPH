@@ -68,6 +68,18 @@ export default function Paywall() {
   // The plan picked in onboarding is only a starting choice, so it is used once.
   useEffect(clearWantedPlan, []);
 
+  // The server knows which Stripe keys it has, so the note goes away by itself when real payments are switched on.
+  const [testMode, setTestMode] = useState(false);
+  useEffect(() => {
+    let shown = true;
+    billing.isTestMode().then((test) => {
+      if (shown) setTestMode(test);
+    });
+    return () => {
+      shown = false;
+    };
+  }, []);
+
   // Counts the plans screen being shown, not the "confirming your purchase" screen after checkout.
   useEffect(() => {
     if (!confirming) track('paywall_view');
@@ -348,6 +360,11 @@ export default function Paywall() {
       {billing.isPreview ? (
         <PreviewNote>
           Preview build: payments aren&apos;t connected to RevenueCat yet, so every plan unlocks without charging.
+        </PreviewNote>
+      ) : testMode ? (
+        <PreviewNote>
+          Test mode: checkout runs in Stripe&apos;s sandbox. Pay with card 4242 4242 4242 4242, any future date and any
+          CVC. No real money moves.
         </PreviewNote>
       ) : null}
     </Screen>
