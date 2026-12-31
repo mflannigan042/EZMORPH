@@ -26,6 +26,9 @@ service cloud.firestore {
     match /aiUsage/{uid} {
       allow read, write: if false;
     }
+    match /aiBlocked/{uid} {
+      allow read, write: if false;
+    }
     match /aiDaily/{day} {
       allow read, write: if false;
     }

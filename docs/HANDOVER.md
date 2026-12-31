@@ -1,5 +1,13 @@
 # Handover
 
+## Block on undressing and sexual AI edits (31 December 2026)
+
+- Owner's decision: build and test this before Swap background and Remove object launch. `functions/src/aiSafety.ts` checks every `aiEdit` in three steps: word rules, a second Gemini model that reads the request next to the photo, and the same model comparing the original with the result. Anything but a clear yes means no picture. AI Expand and Remove background had the same gap (Expand can invent a body past the edge), so their results are compared too. Enlarge is not checked. Details, limits and the checks to do after deploying: [ai-safety.md](ai-safety.md).
+- Ten blocked edits in a UTC day pause that account's AI until the next one (`aiBlocked/{uid}`: a day and a number, deleted with the account).
+- Fixed on the way: `aiEdit` refused every Remove background request with "Describe what you want first", because it asked for text that tool doesn't have.
+- The Privacy Policy now says the second check happens. An edit takes longer and costs one or two small extra Gemini calls.
+- Tested with words and made-up strings against a pretend Google. **Not checked:** the real checking model, which has never been called, so its judgment, speed and price are unknown. NOT deployed.
+
 ## Website fixes (31 December 2026)
 
 - **Search engines:** the export writes `robots.txt` and `sitemap.xml` (home and the four public pages) from `PUBLIC_PATHS`, so a new public page is added by itself. Both used to return the home page.
