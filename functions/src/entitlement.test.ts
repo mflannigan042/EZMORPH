@@ -15,11 +15,13 @@ function sub(over: {
   cancelAt?: number | null;
   cancelAtPeriodEnd?: boolean;
   livemode?: boolean;
+  metadata?: Record<string, string>;
 }): Stripe.Subscription {
   return {
     id: over.id ?? 'sub_1',
     status: over.status,
     livemode: over.livemode ?? true,
+    metadata: over.metadata ?? {},
     created: over.created ?? 1,
     cancel_at: over.cancelAt ?? null,
     cancel_at_period_end: over.cancelAtPeriodEnd ?? false,
@@ -103,4 +105,18 @@ test('a Stripe price is only sold when it costs what the app shows', () => {
   assert.match(priceProblem(price(7999), 'pro', 'yearly') ?? '', /every year/);
   assert.match(priceProblem(price(1299, 'month', 'usd', 3), 'pro', 'monthly') ?? '', /every month/);
   assert.match(priceProblem({ ...price(1299), recurring: null }, 'pro', 'monthly') ?? '', /every month/);
+});
+
+test('a sale refused for its country gives no plan, even while Stripe still calls it active, and says why', () => {
+  for (const status of ['active', 'canceled'] as const) {
+    const e = entitlementFrom([sub({ status, metadata: { refused: 'refused_country' } })]);
+    assert.equal(e.pro, false);
+    assert.equal(e.status, 'refused_country');
+  }
+});
+
+test('a later purchase replaces a refused one', () => {
+  const refused = sub({ id: 'old', status: 'canceled', created: 1, metadata: { refused: 'refused_country' } });
+  assert.equal(entitlementFrom([refused, sub({ id: 'new', status: 'active', created: 2 })]).pro, true);
+  assert.equal(entitlementFrom([refused, sub({ id: 'new', status: 'incomplete', created: 2 })]).status, null);
 });

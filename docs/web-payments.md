@@ -10,7 +10,7 @@ Plans screen (web) ──createCheckoutSession──▶ Cloud Function ──▶
 Stripe ──webhook──▶ stripeWebhook (Cloud Function) ──▶ Firestore entitlements/{uid}
                                                               │ live listener
 App unlocks the plan ◀─────────────────────────────────────────────┘
-Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Customer Portal
+Settings ▶ Cancel plan, or Change plan or card ──createPortalSession──▶ Stripe Customer Portal
 ```
 
 | Piece | Where |
@@ -20,6 +20,8 @@ Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Custo
 | Stripe customer link | Firestore `billing/{uid}` (server only) |
 | Security rules | `firestore.rules` |
 | App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is RevenueCat for phones, see [android-billing.md](android-billing.md)) |
+
+The renewal box, plan emails and the US-only check: [plan-emails.md](plan-emails.md).
 
 Plans are found by price **lookup key**, so test and live mode need no code changes:
 
@@ -80,6 +82,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_API_KEY --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_WEBHOOK_AUTH --project ezmorph-a56a4
+   npx firebase-tools functions:secrets:set RESEND_API_KEY --project ezmorph-a56a4
    cat > functions/.env <<'E'
    WEB_ORIGINS=http://localhost:8081,https://ezmorph.app,https://www.ezmorph.app,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com
    AI_MODEL=gemini-nano-banana-3
@@ -87,6 +90,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    VERTEX_LOCATION=us-central1
    UPSCALE_ENABLED=true
    APP_CHECK=log
+   STRIPE_TERMS_BOX=off
    E
    npx firebase-tools deploy --only functions,firestore --project ezmorph-a56a4
    ```
@@ -94,7 +98,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    Lessons from the first deploy (19 December 2026):
    - Run every command from inside the `EZMORPH` folder. From the home folder the CLI says "No currently active project", and `firebase init` is the wrong command.
    - `login --no-localhost` says "Already logged in" in Cloud Shell and shows no link; that is fine.
-   - **All four secrets must exist before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
+   - **All five secrets must exist (`RESEND_API_KEY` can be `none`) before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
    - **Put the non-secret settings in `functions/.env` (the block above) before deploying.** Without them the CLI asks for each one (`WEB_ORIGINS`, `AI_MODEL`, and so on), and in Cloud Shell those prompts ended in "An unexpected error has occurred". The file stays in Cloud Shell and holds no secrets; there is nothing to commit.
    - The first deploy enables several APIs by itself ("missing required API… Enabling now") and sets a container-image cleanup policy; answer `1` day when asked.
    - On a first deploy one function can fail with HTTP 409 "Could not create bucket gcf-v2-sources-…" (several functions create the same build bucket at once). On 19 December `upscaleImage` was the one; deploying it alone (`--only functions:upscaleImage`) worked.
@@ -161,10 +165,11 @@ Stripe took the payment but its message didn't turn the plan on. Don't pay again
 
 ## Going live
 
-The owner does all of this. Do it in order: while real payments are on, the site must not say "Test mode".
+The owner does all of this. Do it in order: while real payments are on, the site must not say "Test mode" (it follows the server's Stripe key).
 
 **Get ready (nothing changes for customers)**
 
+0. Finish "Real sales stay off until this is done" in [plan-emails.md](plan-emails.md). The server refuses live sales before that.
 1. In Stripe, leave the sandbox and finish activating the account (business details, bank account).
 2. In live mode, turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe reviews whether the account may use it. Checkout won't open without it, so wait for the yes.
 3. Create two products in live mode, tax code `txcd_10103100`: EZMorph Pro ("AI editing tools: 75 AI edits a month.") and EZMorph Max ("AI editing tools: 200 AI edits a month."). Give them the four prices and lookup keys from the table at the top: recurring, USD, tax not included, monthly as the default. The server finds prices by lookup key and refuses one with a different amount.
@@ -175,7 +180,7 @@ The owner does all of this. Do it in order: while real payments are on, the site
 **Switch**
 
 7. In the **sandbox**, cancel every active subscription immediately, while the server still listens to it. That takes the test plans off those accounts. A test plan left on would stay on, and its account couldn't buy.
-8. Publish a website build without the "Test mode" note (`src/app/paywall.tsx`). Until step 9 checkout still opens the sandbox, which takes no real cards.
+8. Check that the published website is a build that asks the server for the "Test mode" note (`checkoutMode`). The note then goes away by itself after step 9, so no special build is needed.
 9. Straight after, in Cloud Shell, put in the live secret key (`sk_live_`) and the live endpoint's own signing secret (`whsec_`). Paste them only at the hidden prompts. If it offers to redeploy, answer no; the last line does it.
 
    ```bash
@@ -186,7 +191,7 @@ The owner does all of this. Do it in order: while real payments are on, the site
 
 **Check**
 
-10. Make one real purchase with an account that isn't in `AI_TEST_USERS`. Check that the plan turns on, one AI edit and one Enlarge work, Manage subscription opens, and Stripe's live endpoint shows every delivery as 200. It costs real money; refund it in Stripe and cancel the subscription.
+10. Make one real purchase with an account that isn't in `AI_TEST_USERS`. Check that the plan turns on, one AI edit and one Enlarge work, Cancel plan and Change plan or card open, and Stripe's live endpoint shows every delivery as 200. It costs real money; refund it in Stripe and cancel the subscription.
 11. Disable the sandbox's webhook endpoint. Its messages are now refused, because the signing secret changed.
 
 To go back, set both secrets to the test values and deploy the functions again. Live customers keep their own IDs, but their changes in Stripe don't reach the app until the live values are back.

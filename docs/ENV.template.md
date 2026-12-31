@@ -10,11 +10,13 @@ Names and purposes only. Never put a real value in this file.
 | `STRIPE_WEBHOOK_SECRET` | Checking webhook signatures | Stripe Dashboard, the webhook endpoint |
 | `REVENUECAT_API_KEY` | Reading a customer's Google Play purchases (REST API v1 secret key) | RevenueCat, Project settings, API keys |
 | `REVENUECAT_WEBHOOK_AUTH` | Checking the RevenueCat webhook is really RevenueCat | A long random string you choose; paste the same value into the webhook's Authorization header in RevenueCat |
+| `RESEND_API_KEY` | Sending plan emails (`docs/plan-emails.md`). `none` turns them off | Resend, API Keys (sending access, `ezmorph.app` only) |
 
 ## Deploy settings (not secret)
 
 | Name | For |
 | --- | --- |
+| `STRIPE_TERMS_BOX` | `on` adds Stripe's own Terms checkbox to Checkout (`docs/plan-emails.md`) |
 | `WEB_ORIGINS` | Web addresses Checkout may send people back to |
 | `AI_MODEL` | Image model for AI edits |
 | `APP_CHECK` | `log` or `enforce`: what happens to an AI request without proof that it comes from the real app (`docs/app-check.md`) |

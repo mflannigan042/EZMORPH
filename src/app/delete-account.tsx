@@ -13,6 +13,8 @@ import { deleteAllProjects } from '@/features/projects/store';
 import { AccountError, deleteAccount } from '@/lib/account';
 import { reportError } from '@/lib/monitoring';
 import { isOffline, offlineMessage } from '@/lib/network';
+import { billing } from '@/lib/billing';
+import { deleteWarning } from '@/lib/billing/copy';
 import { useSession } from '@/lib/session';
 
 const CONFIRM_WORD = 'DELETE';
@@ -23,7 +25,7 @@ const CONFIRM_WORD = 'DELETE';
  * Signed-in users of any plan (or none) can reach it.
  */
 export default function DeleteAccount() {
-  const { user, entitlement } = useSession();
+  const { user, tier, entitlement, cancelPlan } = useSession();
   const router = useRouter();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,6 +33,12 @@ export default function DeleteAccount() {
   const [deleted, setDeleted] = useState(false);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  const cancelInstead = () =>
+    cancelPlan().catch((err) => {
+      reportError(err, 'billing', { step: 'cancel' });
+      setError('Couldn’t open the page to cancel your plan. Please try again.');
+    });
 
   const onDelete = async () => {
     setError(null);
@@ -60,16 +68,15 @@ export default function DeleteAccount() {
         <GlowLogo size={20} flat />
         <Text style={styles.title}>Your account is deleted</Text>
         <Text style={styles.body}>
-          Your EZMorph account and its records have been removed, along with projects saved on this device, and any website subscription was canceled. If you
-          had a subscription through the App Store or Google Play, cancel it in your store settings.
+          Your account has been deleted, along with projects saved on this device. Payment records, and logs that hold your old account ID, are kept for the
+          time stated in the Privacy Policy. If you had a subscription through the App Store or Google Play, cancel it in your store settings.
         </Text>
         <Button label="Done" onPress={() => router.replace('/')} />
       </Screen>
     );
   }
 
-  const webSubscription =
-    entitlement.source === 'stripe' && entitlement.pro && !entitlement.endsAt;
+  const warning = deleteWarning(entitlement);
 
   return (
     <Screen scroll style={styles.wrap}>
@@ -103,15 +110,21 @@ export default function DeleteAccount() {
             This permanently deletes the EZMorph account for{' '}
             <Text style={styles.strong}>{user.email ?? user.phone ?? 'this sign-in'}</Text>. It can’t be undone.
           </Text>
+          {warning ? (
+            <View style={[styles.card, styles.warning]}>
+              <Text style={styles.body}>{warning.text}</Text>
+              {warning.keepUntil && billing.canManage(entitlement) ? (
+                <Button label={`Cancel plan instead, and keep ${tier.name} until ${warning.keepUntil}`} variant="secondary" disabled={busy} onPress={cancelInstead} />
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.card}>
-            <Bullet>Your sign-in, plan and AI usage records are deleted.</Bullet>
-            {webSubscription ? (
-              <Bullet>Your website subscription is canceled right away, with no further charges.</Bullet>
-            ) : null}
+            <Bullet>We remove your sign-in, plan, AI count and reports.</Bullet>
             <Bullet>
-              Subscriptions bought through the App Store or Google Play are not canceled by this. Cancel them in your
-              store settings to stop being charged.
+              Payment records, your agreement to a paid plan, support emails, and logs and crash reports that hold your old
+              account ID are kept for the time stated in the Privacy Policy.
             </Bullet>
+            <Bullet>A Google Play or Apple subscription is not canceled. Cancel it in your store settings.</Bullet>
             <Bullet>Photos you saved to your device stay on your device.</Bullet>
           </View>
 
@@ -135,7 +148,7 @@ export default function DeleteAccount() {
             </Text>
           )}
           <DangerButton
-            label={busy ? 'Deleting…' : 'Delete my account'}
+            label={busy ? 'Deleting…' : 'Delete my account now'}
             onPress={onDelete}
             disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}
           />
@@ -184,6 +197,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.tile,
     padding: Spacing.lg,
   },
+  warning: { borderColor: Colors.danger, gap: Spacing.md },
   bulletRow: { flexDirection: 'row', gap: Spacing.sm },
   bulletDot: { ...Type.body, color: Colors.muted, lineHeight: 25 },
   fieldLabel: { ...Type.small, color: Colors.muted },

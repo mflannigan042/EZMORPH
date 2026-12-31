@@ -17,23 +17,34 @@ if (USE_EMULATORS) {
   connectFunctionsEmulator(functions, '127.0.0.1', 5001);
 }
 
-const createCheckoutSession = httpsCallable<PlanChoice & { returnUrl: string }, { url: string }>(
+const createCheckoutSession = httpsCallable<PlanChoice & { consent: string; returnUrl: string }, { url: string }>(
   functions,
   'createCheckoutSession',
 );
-const createPortalSession = httpsCallable<{ returnUrl: string }, { url: string }>(functions, 'createPortalSession');
+const createPortalSession = httpsCallable<{ returnUrl: string; cancel?: boolean }, { url: string }>(functions, 'createPortalSession');
+const checkoutMode = httpsCallable<void, { live: boolean }>(functions, 'checkoutMode');
+
+async function openPortal(cancel: boolean) {
+  const { data } = await createPortalSession({ returnUrl: `${window.location.origin}/settings`, cancel });
+  window.location.assign(data.url);
+}
 
 /** Web purchases go through Stripe Checkout (Managed Payments) via Cloud Functions. */
 export const billing: BillingService = {
   isPreview: false,
 
+  isTestMode: () =>
+    checkoutMode()
+      .then(({ data }) => data.live === false)
+      .catch(() => false),
+
   canManage: (e) => e.pro && e.source === 'stripe',
 
-  // On the web a plan is changed in the Stripe Customer Portal (Manage subscription), never in the app.
+  // On the web a plan is changed in the Stripe Customer Portal (Change plan or card), never in the app.
   canChangePlan: () => false,
 
   async changePlan() {
-    throw new BillingError('Use Manage subscription to change your plan.', 'not-available');
+    throw new BillingError('Use Change plan or card in Settings to change your plan.', 'not-available');
   },
 
   subscribe(uid, onChange) {
@@ -44,18 +55,15 @@ export const billing: BillingService = {
     );
   },
 
-  async purchase({ plan, period }) {
+  async purchase({ plan, period }, consent) {
     const returnUrl = `${window.location.origin}/paywall`;
-    const { data } = await createCheckoutSession({ plan, period, returnUrl });
+    const { data } = await createCheckoutSession({ plan, period, consent, returnUrl });
     window.location.assign(data.url);
     return 'redirected';
   },
 
-  async manage() {
-    const returnUrl = `${window.location.origin}/settings`;
-    const { data } = await createPortalSession({ returnUrl });
-    window.location.assign(data.url);
-  },
+  manage: () => openPortal(false),
+  cancel: () => openPortal(true),
 
   /** Web purchases live in Firestore, so restoring means asking the server again (not the cache). */
   async restore(uid) {

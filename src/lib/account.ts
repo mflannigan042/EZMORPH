@@ -18,6 +18,7 @@ export class AccountError extends Error {
     readonly code: 'unavailable' | 'unauthenticated' | 'failed',
   ) {
     super(message);
+    this.name = 'AccountError';
   }
 }
 

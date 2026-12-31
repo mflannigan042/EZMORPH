@@ -121,8 +121,14 @@ function storeError(err: unknown): 'canceled' {
   throw err;
 }
 
+/** Google Play and Apple only cancel on their own pages, so managing and canceling open the same one. */
+const openStore = async () => {
+  await Linking.openURL(managementUrl(latestInfo, Platform.OS === 'ios' ? 'ios' : 'android'));
+};
+
 export const billing: BillingService = {
   isPreview: PREVIEW,
+  isTestMode: async () => false,
 
   canManage: (e) => e.pro && e.source === (Platform.OS === 'ios' ? 'app_store' : 'play_store'),
 
@@ -196,7 +202,7 @@ export const billing: BillingService = {
     };
   },
 
-  async purchase({ plan, period }: PlanChoice) {
+  async purchase({ plan, period }: PlanChoice, consent) {
     if (PREVIEW) {
       store = { ...NO_ENTITLEMENT, pro: true, plan, period, status: 'preview', source: 'preview' };
       tell();
@@ -222,6 +228,8 @@ export const billing: BillingService = {
       const pack = packageFor(offerings.current, { plan, period });
       if (!pack) throw new BillingError('That plan isn’t available right now. Please try again later.', 'not-available');
 
+      // Saved before the store's sheet opens, so nothing is sold without a record of what was agreed to.
+      await callFunction('recordPlanConsent', { plan, period, consent, platform: Platform.OS }, 'Purchases aren’t set up on the server yet.');
       const { customerInfo } = await Purchases.purchasePackage(pack);
       if (!publish(customerInfo).pro) {
         throw new BillingError(
@@ -291,9 +299,8 @@ export const billing: BillingService = {
     }
   },
 
-  async manage() {
-    await Linking.openURL(managementUrl(latestInfo, Platform.OS === 'ios' ? 'ios' : 'android'));
-  },
+  manage: openStore,
+  cancel: openStore,
 
   /** Asks the website's record, then the store for purchases made with this Google account (a new phone, a reinstall). Never charges. */
   async restore(uid) {

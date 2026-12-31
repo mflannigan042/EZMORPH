@@ -1,8 +1,20 @@
 # Handover
 
-## Switch day: the "Test mode" note is gone (prepared 31 December 2026)
+## Sign-up and subscription safeguards (31 December 2026)
 
-- The plans screen on the web no longer says checkout is a test. Publish this website build only on the day real payments are switched on, straight before the live Stripe keys ([web-payments.md](web-payments.md), "Going live", steps 7 to 9).
+- **Built, not published.** Details, owner steps and sandbox tests: [plan-emails.md](plan-emails.md). Publish the server first, then the site: the new server refuses a checkout from the old site ("This page is out of date").
+- **Sign-up:** a box (18 or older, Terms, Privacy Policy) above the sign-in buttons, saved per account. Accounts without it get `/agree` first.
+- **Plans screen:** a renewal box with price, renewal date, minimum commitment, how to cancel, refunds and seller, with its own tick. The server saves the yes before Checkout opens.
+- **Our own emails** after a purchase or plan change and before renewals (Resend, off until its key is set).
+- **US only:** a sale with another billing country is canceled and refunded by itself.
+- **Settings** on the web has Cancel plan (straight to Stripe's cancel page) and Change plan or card. Deleting an account warns about paid time first.
+- **Real sales are refused** by the server until the emails, a mailbox address and Stripe's Terms box are in place.
+- Only the facts these changes made untrue were corrected in the live Terms, Privacy Policy and Support page. The new legal draft is not in the app.
+- Tested with local Firebase emulators and a stand-in for Stripe and the email service, in Chrome at phone and desktop size. **Not checked:** a real sandbox purchase, a real email, a refund at Stripe, or an Android phone.
+
+## The "Test mode" note follows the server (31 December 2026)
+
+- The plans screen on the web shows the test-card note only while the server holds a Stripe test key (`checkoutMode`), so the website can be published before real payments are switched on and needs no new build that day ([web-payments.md](web-payments.md), "Going live").
 
 ## Daily AI limit 500, and getting ready for real payments (31 December 2026)
 

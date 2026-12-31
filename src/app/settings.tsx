@@ -18,7 +18,7 @@ import {
 } from '@/features/settings/localData';
 import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics';
 import { billing, type Entitlement } from '@/lib/billing';
-import { manageNote } from '@/lib/billing/copy';
+import { manageNote, renewalNote } from '@/lib/billing/copy';
 import { reportError } from '@/lib/monitoring';
 import { isOffline, offlineMessage } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -35,14 +35,13 @@ function planDetail(e: Entitlement, tierName: string): string {
   if (e.status === 'preview') return 'Preview unlock (not charged)';
   if (e.status === 'past_due') return `Your last payment didn’t go through. Update your card to keep ${tierName}.`;
   if (e.endsAt) return `Canceled. ${tierName} stays on until ${day(e.endsAt)}.`;
-  if (e.renewsAt) return `Renews ${day(e.renewsAt)}`;
-  return 'Active';
+  return renewalNote(e) ?? 'Active';
 }
 
 export default function Settings() {
-  const { user, isPaid, tier, entitlement, manageSubscription, restorePurchases, signOut } = useSession();
+  const { user, isPaid, tier, entitlement, manageSubscription, cancelPlan, restorePurchases, signOut } = useSession();
   const router = useRouter();
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<'manage' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usage, setUsage] = useState<AiUsage | null>(null);
   const [format, setFormat] = useState<ExportFormat>(readDefaultFormat);
@@ -121,19 +120,21 @@ export default function Settings() {
     }
   };
 
-  const manage = async () => {
+  const openPlan = async (page: 'manage' | 'cancel') => {
     setError(null);
     if (isOffline()) {
       setError(offlineMessage('manage'));
       return;
     }
-    setOpening(true);
+    setOpening(page);
     try {
-      await manageSubscription();
+      await (page === 'cancel' ? cancelPlan() : manageSubscription());
+      // On the web the page is leaving for Stripe; on a phone the store opens beside the app.
+      if (!IS_WEB) setOpening(null);
     } catch (err) {
-      reportError(err, 'billing', { step: 'manage' });
+      reportError(err, 'billing', { step: page });
       setError('Couldn’t open subscription settings. Please try again.');
-      setOpening(false);
+      setOpening(null);
     }
   };
 
@@ -166,12 +167,22 @@ export default function Settings() {
 
         {!isPaid && <Button label="See paid plans" variant="secondary" onPress={() => router.push('/paywall')} />}
         {billing.canManage(entitlement) && (
-          <Button
-            label={opening ? 'Opening…' : 'Manage subscription'}
-            variant="secondary"
-            onPress={manage}
-            disabled={opening}
-          />
+          <>
+            {IS_WEB && !entitlement.endsAt && (
+              <Button
+                label={opening === 'cancel' ? 'Opening…' : 'Cancel plan'}
+                variant="secondary"
+                onPress={() => openPlan('cancel')}
+                disabled={opening !== null}
+              />
+            )}
+            <Button
+              label={opening === 'manage' ? 'Opening…' : IS_WEB ? 'Change plan or card' : 'Manage subscription'}
+              variant="secondary"
+              onPress={() => openPlan('manage')}
+              disabled={opening !== null}
+            />
+          </>
         )}
         {manageNote(entitlement, IS_WEB ? 'web' : 'android') && (
           <Text style={styles.sub}>{manageNote(entitlement, IS_WEB ? 'web' : 'android')}</Text>
@@ -219,10 +230,13 @@ export default function Settings() {
             </ChipRow>
             <Text style={styles.sub}>
               Anonymous counts of which tools get used, like how many exports finish. Never your photos, and never tied to your
-              account. Crash reports are separate and always on; they hold no photos or personal details.
+              account.
             </Text>
           </View>
         )}
+        <Text style={styles.sub}>
+          Crash reports are always on. They hold no photos, names or contact details, but they do include your account ID.
+        </Text>
 
         <View style={styles.card}>
           <Label>Data on this device</Label>

@@ -1,11 +1,12 @@
-import { TIERS, priceOf, unitOf, type Period, type PlanChoice } from '../../constants/plans.ts';
+import { OWNER_NAME, SELLER_ADDRESS } from '../../constants/legal.ts';
+import { TIERS, priceOf, tierFor, unitOf, type Period, type PlanChoice } from '../../constants/plans.ts';
 import { changeKind } from './customerInfo.ts';
 import type { Entitlement, PlanId } from './types.ts';
 
 /**
  * The words on the plans screen that depend on the plan, the date and the platform. Kept free of React
  * so the dates and the store wording can be unit-tested. Every paid plan is a monthly or yearly subscription
- * with no free trial, so the first charge is always today.
+ * with no free trial, so the first charge is always at checkout.
  */
 export type PaywallPlatform = 'web' | 'android' | 'ios';
 
@@ -23,29 +24,95 @@ export function formatDate(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
+/** One line of the renewal box: a bold start, then the sentence. */
+export type RenewalLine = { lead?: string; text: string };
+
+const REFUNDS: Record<PaywallPlatform, string> = {
+  web: 'We generally don’t refund unused time or a change of mind. See section 3 of the Terms.',
+  android: 'Google Play decides refunds under its own policy. We generally don’t refund unused time or a change of mind. See section 3 of the Terms.',
+  ios: 'Apple decides refunds under its own policy. We generally don’t refund unused time or a change of mind. See section 3 of the Terms.',
+};
+const CANCEL_IN: Record<PaywallPlatform, string> = {
+  web: 'in Settings with Cancel plan',
+  android: 'in Google Play, or from Settings in this app',
+  ios: 'in your Apple ID subscription settings, or from Settings in this app',
+};
+const PAID_THROUGH: Record<PaywallPlatform, string> = { web: 'Link', android: 'Google Play', ios: 'Apple' };
+
 /**
- * What the user is charged and when, shown above the buy button so the first charge is never a
- * surprise. `headline` is the one line to read; `detail` says what happens next.
+ * The box above the buy button, and the sentence next to the tick. US renewal laws want the price, how often, how to
+ * cancel, the minimum commitment and the refund rules in one place, right by the button, and a yes to exactly that.
+ * Changing any word here needs a new PLAN_CONSENT_VERSION (src/constants/agreements.ts).
  */
-export function firstCharge({ plan, period }: PlanChoice, now: Date): { headline: string; detail: string } {
+export function renewalTerms(
+  { plan, period }: PlanChoice,
+  now: Date,
+  platform: PaywallPlatform,
+): { headline: string; lines: RenewalLine[]; consent: string } {
+  const { name, aiEditsPerMonth } = TIERS[plan];
+  const unit = unitOf(period);
+  const price = `${priceOf(plan, period)} plus tax`;
+  const renews = formatDate(addMonths(now, period === 'yearly' ? 12 : 1));
+  const web = platform === 'web';
+  const seller = ['Sold by ' + OWNER_NAME, 'EZMorph', SELLER_ADDRESS].filter(Boolean).join(', ');
   return {
-    headline: `${priceOf(plan, period)} charged today, ${formatDate(now)}.`,
-    detail: `${TIERS[plan].name} renews on ${formatDate(addMonths(now, period === 'yearly' ? 12 : 1))}, and every ${unitOf(period)} after, until you cancel.`,
+    headline: `${name}, billed ${period}: ${price}`,
+    lines: [
+      {
+        lead: 'Renews automatically.',
+        text: `You pay ${price} when you complete ${web ? 'checkout' : 'the purchase'}, and again every ${unit} from ${renews}, until you cancel.${web ? ' Checkout shows the total with tax.' : ''}`,
+      },
+      { lead: 'Minimum commitment:', text: `one ${unit}.` },
+      {
+        lead: 'Cancel anytime',
+        text: `${CANCEL_IN[platform]}. Cancel before ${renews} to avoid the next charge. You keep ${name} until the end of the period you paid for.`,
+      },
+      { lead: 'Refunds.', text: REFUNDS[platform] },
+      {
+        lead: 'AI edits.',
+        text: `${aiEditsPerMonth} a month. Unused edits don’t carry over. A daily limit shared by all customers can pause the AI tools.`,
+      },
+      { lead: 'Price changes.', text: 'You pay a higher price only if you agree to it.' },
+      {
+        text: `${seller}, to customers in the United States only.${web ? ' If your billing address is in another country, we cancel the plan and refund you in full.' : ''} Payment is processed by ${PAID_THROUGH[platform]}.`,
+      },
+    ],
+    consent: `I agree that ${name} renews automatically every ${unit} at ${price} until I cancel, and I agree to the `,
   };
 }
 
-/** The small print under the buy button. Phones name their own store; the web names Stripe. */
-export function termsFor({ plan, period }: PlanChoice, platform: PaywallPlatform): string {
-  const price = `${priceOf(plan, period)} per ${unitOf(period)}`;
-  if (platform === 'web') {
-    return `${price} plus any applicable tax. Renews automatically until canceled. No free trial. Cancel anytime in Settings. Secure checkout by Stripe.`;
+/** What happens next with a plan that renews: "Pro renews on January 31, 2027 for $12.99 plus tax. …" */
+export function renewalNote(e: Entitlement): string | null {
+  if (!e.pro || !e.renewsAt || e.endsAt) return null;
+  const { id, name } = tierFor(e);
+  return `${name} renews on ${formatDate(new Date(e.renewsAt))} for ${priceOf(id, e.period ?? 'monthly')} plus tax. Cancel anytime and keep ${name} until then.`;
+}
+
+/** Why a purchase that was paid for gave no plan: it came from outside the United States (functions/src/saleRules.ts). */
+export const REFUSED_COUNTRY = 'refused_country';
+export const REFUSED_NOTE =
+  'We only sell paid plans in the United States for now, and your billing address is in another country. We canceled the plan and are refunding the full amount. Your free account still works.';
+
+/**
+ * What deleting the account does to the plan, said before the button. `keepUntil` is set when canceling instead would let
+ * the person keep what they paid for.
+ */
+export function deleteWarning(e: Entitlement): { text: string; keepUntil: string | null } | null {
+  if (!e.pro) return null;
+  const { name } = tierFor(e);
+  if (e.source !== 'stripe') {
+    if (e.source === 'preview') return null;
+    const store = e.source === 'app_store' ? 'Apple' : 'Google Play';
+    return { text: `Your ${name} plan was bought through ${store} and is not canceled by this. Cancel it in your ${store} subscription settings to stop being charged.`, keepUntil: null };
   }
-  const store = platform === 'ios' ? 'your Apple ID' : 'your Google Play account';
-  const cancel =
-    platform === 'ios'
-      ? 'Cancel anytime in your Apple ID subscription settings, or from Settings in this app.'
-      : 'Cancel anytime in Google Play (profile picture, Payments & subscriptions, Subscriptions), or from Settings in this app.';
-  return `${price}, charged to ${store}. Renews automatically until canceled. No free trial. ${cancel}`;
+  const paidUntil = e.endsAt ?? e.renewsAt;
+  if (e.status === 'past_due' || !paidUntil) return { text: `Your ${name} plan will end now, with no further charges.`, keepUntil: null };
+  const day = formatDate(new Date(paidUntil));
+  return {
+    text: `Your ${name} plan will end now. You paid for it until ${day}. Deleting your account ends it today, and the rest is not automatically refunded.`,
+    // A plan that is already canceled stays on until that day by itself.
+    keepUntil: e.endsAt ? null : day,
+  };
 }
 
 /**
