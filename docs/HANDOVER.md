@@ -1,5 +1,9 @@
 # Handover
 
+## Switch day: the "Test mode" note is gone (prepared 31 December 2026)
+
+- The plans screen on the web no longer says checkout is a test. Publish this website build only on the day real payments are switched on, straight before the live Stripe keys ([web-payments.md](web-payments.md), "Going live", steps 7 to 9).
+
 ## Daily AI limit 500, and getting ready for real payments (31 December 2026)
 
 - The owner found 150 AI edits a day for all accounts too few. `AI_DAILY_LIMIT` is now 500. The edit that reaches 70% writes a warning to the log; the email alert has to be set up once in Google Cloud ([web-payments.md](web-payments.md), "Keeping AI costs under control"). **Owner step:** deploy `aiEdit` and `upscaleImage`.
