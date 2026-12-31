@@ -40,12 +40,13 @@ const navTheme = {
 };
 
 /**
- * Route access follows the product rules: onboarding, then sign-in, then Home.
+ * Route access follows the product rules: onboarding, then sign-in (with the 18+ and Terms box), then Home. An account
+ * without that agreement gets /agree and nothing else until it is given.
  * Everyone signed in gets Home, the editor, Batch, Collage, Video and the plans screen; there is no guest mode on any
  * platform. What a plan changes is inside the screens (the AI tools need a paid plan), not which routes open.
  */
 function AppStack() {
-  const { ready, hasOnboarded, user } = useSession();
+  const { ready, hasOnboarded, user, agreed } = useSession();
   const signedIn = user !== null;
   const reduceMotion = useReducedMotion();
 
@@ -91,7 +92,10 @@ function AppStack() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn && !agreed}>
+        <Stack.Screen name="agree" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && agreed}>
         <Stack.Screen name="paywall" />
         <Stack.Screen name="home" />
         <Stack.Screen name="editor" />

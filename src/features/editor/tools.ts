@@ -14,4 +14,4 @@ export const isPremiumTool = (id: string): boolean => (PREMIUM_TOOLS as readonly
 export const isLocked = (id: string, isPaid: boolean): boolean => !isPaid && isPremiumTool(id);
 
 /** What the paid-only tools do, by the names on their buttons, for the plan step in onboarding. */
-export const PREMIUM_FEATURES = 'AI Expand, Swap background, Remove object and Upscale';
+export const PREMIUM_FEATURES = 'AI Expand, Swap background, Remove background, Remove object and Upscale';

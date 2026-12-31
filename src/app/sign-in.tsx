@@ -1,10 +1,11 @@
-import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
+import { AgreeBox } from '@/components/AgreeBox';
 import { Button, PreviewNote, Screen } from '@/components/ui';
 import { GlowLogo } from '@/components/LogoGlow';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { rememberTick } from '@/lib/agreement';
 import { auth, AUTH_FALLBACK_MESSAGE, authErrorMessage, toUsE164, type PhoneConfirmation, type SignInMethod } from '@/lib/auth';
 import {
   subscribeToPendingEmailLink,
@@ -34,6 +35,8 @@ export default function SignIn() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [confirmation, setConfirmation] = useState<PhoneConfirmation | null>(null);
+  // Starts empty on every visit. The tick is kept on the device until the sign-in is done (an emailed link opens a new page).
+  const [agreed, setAgreed] = useState(false);
   const { width } = useWindowDimensions();
 
   // Opened from an emailed sign-in link (web): finish signing in.
@@ -65,6 +68,11 @@ export default function SignIn() {
 
     return unsubscribe;
   }, []);
+
+  const tick = (on: boolean) => {
+    setAgreed(on);
+    rememberTick(on);
+  };
 
   const run = async (task: () => Promise<void>) => {
     setError(null);
@@ -175,6 +183,8 @@ export default function SignIn() {
           </Text>
         </View>
 
+        {(mode === 'choose' || mode === 'email-confirm') && <AgreeBox checked={agreed} onChange={tick} />}
+
         {mode === 'choose' && (
           <View style={styles.list}>
             {ordered.map(({ method, label }, i) => (
@@ -182,7 +192,7 @@ export default function SignIn() {
                 key={method}
                 label={label}
                 variant={i === 0 ? 'primary' : 'secondary'}
-                disabled={busy}
+                disabled={busy || !agreed}
                 onPress={() => choose(method)}
               />
             ))}
@@ -215,7 +225,7 @@ export default function SignIn() {
             ) : (
               <Button
                 label={mode === 'email' ? 'Send sign-in link' : 'Sign in'}
-                disabled={busy}
+                disabled={busy || (mode === 'email-confirm' && !agreed)}
                 onPress={mode === 'email' ? sendLink : confirmLink}
               />
             )}
@@ -281,17 +291,6 @@ export default function SignIn() {
           without a real account.
         </PreviewNote>
       ) : null}
-      <Text style={styles.legal}>
-        By continuing you agree to the EZMorph{' '}
-        <Link href="/terms" style={styles.legalLink}>
-          Terms of Service
-        </Link>{' '}
-        and{' '}
-        <Link href="/privacy" style={styles.legalLink}>
-          Privacy Policy
-        </Link>
-        .
-      </Text>
     </Screen>
   );
 }
@@ -307,7 +306,7 @@ const TITLES: Record<Mode, string> = {
 };
 
 const BODIES: Record<Mode, string> = {
-  choose: 'Your account keeps your plan and saved styles in sync on Android and the web.',
+  choose: 'Sign in on another device and your plan comes with you.',
   email: 'We’ll email you a link that signs you in. No password needed.',
   'email-sent': 'We sent a sign-in link. Open it on this device to continue. It may take a minute to arrive.',
   'email-confirm': 'Enter the email address the sign-in link was sent to.',
@@ -361,6 +360,4 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   error: { color: Colors.danger, fontSize: 16, lineHeight: 23 },
-  legal: { ...Type.small, color: Colors.muted, textAlign: 'center', marginTop: 'auto' },
-  legalLink: { textDecorationLine: 'underline' },
 });

@@ -20,7 +20,7 @@ The form is a public promise and must match the Privacy Policy. If a feature or 
 | Account deletion URL | `https://ezmorph.app/delete-account` |
 | Can people ask for data to be deleted without deleting the account? | No. Deleting the account deletes the records (within 30 days, per the Privacy Policy). |
 | Independent security review | No |
-| Committed to the Play Families Policy | No. The app is not for children under 13 (Privacy Policy). Set the target audience to 18+ or 13+ and do not tick the children's box. |
+| Committed to the Play Families Policy | No. The app is for people aged 18 and older (Terms, Privacy Policy, sign-up box). Set the target audience to 18 and over and do not tick the children's box. |
 
 ## Section 2: Data types
 

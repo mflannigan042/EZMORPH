@@ -7,8 +7,6 @@ import { selectionGlow } from './gradient';
 import { HoverPressable } from './HoverPressable';
 import { Icon } from './Icon';
 
-const BEST_SAVING = Math.max(...PLAN_IDS.map(yearlySaving));
-
 /** Monthly or yearly, then the two paid plans with that price. Used by the plans screen and onboarding. */
 export function PlanPicker({ value, onChange, disabled }: { value: PlanChoice; onChange: (choice: PlanChoice) => void; disabled?: boolean }) {
   const yearly = value.period === 'yearly';
@@ -28,7 +26,7 @@ export function PlanPicker({ value, onChange, disabled }: { value: PlanChoice; o
               onPress={() => onChange({ ...value, period })}
               style={[styles.period, on && styles.planOn]}>
               <Text style={styles.periodName}>{period === 'yearly' ? 'Yearly' : 'Monthly'}</Text>
-              {period === 'yearly' ? <Text style={styles.note}>Save up to {BEST_SAVING}%</Text> : null}
+              {period === 'yearly' ? <Text style={styles.note}>Save {yearlySaving(value.plan)}%</Text> : null}
             </HoverPressable>
           );
         })}
@@ -59,6 +57,7 @@ export function PlanPicker({ value, onChange, disabled }: { value: PlanChoice; o
                 {priceOf(id, value.period)} / {unitOf(value.period)}
               </Text>
               {yearly ? <Text style={[styles.note, on && { color: Colors.cream }]}>{yearlyPerMonth(id)} a month</Text> : null}
+              {yearly ? <Text style={[styles.note, on && { color: Colors.cream }]}>Save {yearlySaving(id)}%</Text> : null}
             </View>
           </HoverPressable>
         );

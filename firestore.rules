@@ -14,6 +14,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // What people agreed to (sign-up box, renewal box) and which plan emails were sent: server only.
+    match /agreements/{uid} {
+      allow read, write: if false;
+    }
+    match /planConsents/{id} {
+      allow read, write: if false;
+    }
+    match /planEmails/{key} {
+      allow read, write: if false;
+    }
+
     // Reports about AI results and their daily counters: written by the reportAiResult function only.
     match /aiReports/{id} {
       allow read, write: if false;

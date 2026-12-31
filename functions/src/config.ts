@@ -28,6 +28,12 @@ export const WEB_ORIGINS = defineString('WEB_ORIGINS', {
     'http://localhost:8081,https://ezmorph.app,https://www.ezmorph.app,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com',
 });
 
+/**
+ * "on" adds Stripe's own Terms checkbox to Checkout. Stripe refuses to open Checkout with it until the Terms address is set
+ * in the account's public details, so it starts off.
+ */
+export const STRIPE_TERMS_BOX = defineString('STRIPE_TERMS_BOX', { default: 'off' });
+
 let client: Stripe | null = null;
 
 /** Lazily creates the Stripe client so the secret is only read at request time. */
@@ -42,6 +48,10 @@ export { PRICES, isPeriod, isPlanId, priceProblem, type PlanId } from './plans.j
  * Firestore layout
  * - entitlements/{uid}: what the app reads (the signed-in user can read their own).
  * - billing/{uid}: server-only Stripe customer link.
+ * - agreements/{uid}: the sign-up box (18 or older, Terms). Deleted with the account.
+ * - planConsents/{id}: each time someone ticked the renewal box. Kept after the account is gone.
  */
 export const ENTITLEMENTS = 'entitlements';
 export const BILLING = 'billing';
+export const AGREEMENTS = 'agreements';
+export const PLAN_CONSENTS = 'planConsents';

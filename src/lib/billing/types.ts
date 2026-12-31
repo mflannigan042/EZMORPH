@@ -42,11 +42,11 @@ export interface BillingService {
   /** Calls back with the user's entitlement now and on every change. Returns an unsubscribe function. */
   subscribe: (uid: string, onChange: (entitlement: Entitlement) => void) => () => void;
   /**
-   * Starts a purchase. On web this leaves the app for Stripe Checkout and resolves 'redirected'.
+   * Starts a purchase. `consent` is the version of the renewal box the person ticked, which the server saves first. On web this leaves the app for Stripe Checkout and resolves 'redirected'.
    * On phones the store's own sheet opens: 'unlocked' once the plan is on, 'canceled' when the user
    * closed the sheet (not an error). Rejects with a BillingError when the store says no.
    */
-  purchase: (choice: PlanChoice) => Promise<'redirected' | 'unlocked' | 'canceled'>;
+  purchase: (choice: PlanChoice, consent: string) => Promise<'redirected' | 'unlocked' | 'canceled'>;
   /**
    * Moves a paid user to another plan through Google Play, billed as often as the plan they have. 'changed': the new plan is on now (an upgrade, the
    * difference is charged). 'scheduled': a downgrade that starts when the current period ends. 'canceled': the user
@@ -55,6 +55,8 @@ export interface BillingService {
   changePlan: (plan: PlanId) => Promise<'changed' | 'scheduled' | 'canceled'>;
   /** Opens the Stripe Customer Portal (web) or the Google Play subscriptions page (Android). */
   manage: () => Promise<void>;
+  /** Opens the page that cancels the plan: straight to it in the Stripe portal (web), or the Google Play subscriptions page. */
+  cancel: () => Promise<void>;
   /**
    * Checks the account for a purchase it already owns (a new phone, a reinstall) and never charges.
    * Resolves 'restored' when the account has a paid plan and 'none' when it does not; rejects when the check

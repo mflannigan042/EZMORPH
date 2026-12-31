@@ -2,12 +2,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { Checkbox, CheckboxLink } from '@/components/Checkbox';
 import { LegalLinks } from '@/components/legal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { GlowLogo } from '@/components/LogoGlow';
 import { Button, PreviewNote, Screen } from '@/components/ui';
 import { PlanPicker } from '@/components/PlanPicker';
 import { PLAN_IDS, TIERS, priceOf, unitOf, type PlanChoice } from '@/constants/plans';
+import { PLAN_CONSENT_VERSION } from '@/constants/agreements';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { selectionGlow } from '@/components/gradient';
 import { track } from '@/lib/analytics';
@@ -15,10 +17,12 @@ import { billing, billingErrorMessage, type PlanId } from '@/lib/billing';
 import {
   changeDone,
   changeNote,
-  firstCharge,
   formatDate,
   manageNote,
-  termsFor,
+  REFUSED_COUNTRY,
+  REFUSED_NOTE,
+  renewalNote,
+  renewalTerms,
   type PaywallPlatform,
 } from '@/lib/billing/copy';
 import { clearWantedPlan, readWantedPlan } from '@/lib/billing/wantedPlan';
@@ -41,18 +45,25 @@ const PLATFORM: PaywallPlatform = IS_WEB ? 'web' : Platform.OS === 'ios' ? 'ios'
  */
 export default function Paywall() {
   const [choice, setChoice] = useState<PlanChoice>(() => readWantedPlan() ?? { plan: 'pro', period: 'monthly' });
+  // The renewal box. Always starts empty, and empties again when the plan changes, because the yes was to that plan.
+  const [agreed, setAgreed] = useState(false);
+  const choosePlan = (next: PlanChoice) => {
+    setChoice(next);
+    setAgreed(false);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const [restoring, setRestoring] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [changing, setChanging] = useState<PlanId | null>(null);
-  const { purchase, changePlan, restorePurchases, manageSubscription, signOut, entitlement, tier, isPaid } =
+  const { purchase, changePlan, restorePurchases, manageSubscription, cancelPlan, signOut, entitlement, tier, isPaid } =
     useSession();
   const router = useRouter();
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
   const confirming = checkout === 'success';
-  const slow = useSlowFlag(confirming, 20_000);
+  const refused = confirming && entitlement.status === REFUSED_COUNTRY;
+  const slow = useSlowFlag(confirming && !refused, 20_000);
 
   // The plan picked in onboarding is only a starting choice, so it is used once.
   useEffect(clearWantedPlan, []);
@@ -82,7 +93,7 @@ export default function Paywall() {
     setBusy(true);
     track('checkout_start', choice);
     try {
-      const result = await purchase(choice);
+      const result = await purchase(choice, PLAN_CONSENT_VERSION);
       // On web the browser is now leaving for Stripe Checkout; keep the button busy.
       if (result === 'unlocked') router.replace('/home');
       // The user closed the store's sheet. Nothing was charged and nothing went wrong.
@@ -139,19 +150,20 @@ export default function Paywall() {
     }
   };
 
-  const charge = useMemo(() => firstCharge(choice, new Date()), [choice]);
+  const renewal = useMemo(() => renewalTerms(choice, new Date(), PLATFORM), [choice]);
 
   const cta = busy
     ? IS_WEB
       ? 'Opening secure checkout…'
       : 'Opening the store…'
-    : `Get ${TIERS[choice.plan].name} for ${priceOf(choice.plan, choice.period)}/${unitOf(choice.period)}`;
+    : IS_WEB
+      ? 'Continue to checkout'
+      : `Continue to ${PLATFORM === 'ios' ? 'the App Store' : 'Google Play'}`;
 
-  const manageFailed = () => setError('Couldn’t open your subscription. Please try again.');
-  const manage = () =>
-    manageSubscription().catch((err) => {
-      reportError(err, 'billing', { step: 'manage' });
-      manageFailed();
+  const open = (page: () => Promise<void>, step: string) => () =>
+    page().catch((err) => {
+      reportError(err, 'billing', { step });
+      setError('Couldn’t open your subscription. Please try again.');
     });
 
   /** One live region, mounted from the first render, so a screen reader hears a note or an error when it appears. */
@@ -169,6 +181,21 @@ export default function Paywall() {
       </View>
     );
   };
+
+  if (refused) {
+    return (
+      <Screen style={styles.confirm}>
+        <GlowLogo size={20} flat />
+        <Text style={[styles.title, styles.centered]} accessibilityRole="header">
+          Your purchase was canceled
+        </Text>
+        <Text style={styles.confirmNote} role="status">
+          {REFUSED_NOTE}
+        </Text>
+        <Button label="Back to editing" onPress={() => router.replace('/home')} />
+      </Screen>
+    );
+  }
 
   if (confirming) {
     // Back from Stripe Checkout. The webhook turns the plan on within a few seconds, and the effect above
@@ -197,9 +224,7 @@ export default function Paywall() {
     const note = manageNote(entitlement, PLATFORM);
     const when = entitlement.endsAt
       ? `Ends ${formatDate(new Date(entitlement.endsAt))}. It won’t renew.`
-      : entitlement.renewsAt
-        ? `Renews ${formatDate(new Date(entitlement.renewsAt))}.`
-        : null;
+      : renewalNote(entitlement);
     const canChange = billing.canChangePlan(entitlement) && !!entitlement.plan;
     return (
       <Screen scroll style={styles.wrap}>
@@ -211,12 +236,12 @@ export default function Paywall() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={[styles.planName, styles.onSelected]}>{tier.name}</Text>
             <Text style={[styles.planNote, styles.onSelected]}>{tier.tagline}</Text>
-            {when && <Text style={[styles.planNote, styles.onSelected]}>{when}</Text>}
           </View>
           <Text style={[styles.price, styles.onSelected]}>
             {priceOf(tier.id, period)} / {unitOf(period)}
           </Text>
         </View>
+        {when && <Text style={styles.planNote}>{when}</Text>}
         <View style={styles.perks}>
           {tier.perks.map((p) => (
             <Text key={p} style={styles.perk}>
@@ -229,7 +254,7 @@ export default function Paywall() {
           {note ??
             (canChange
               ? 'Switch plans below, or open Manage subscription to cancel. To move between monthly and yearly, cancel, then choose again when your plan ends.'
-              : 'To upgrade, downgrade or cancel, open Manage subscription. Changes take effect on the store’s schedule.')}
+              : 'Change plan or card moves you between plans and between monthly and yearly.')}
         </Text>
         {canChange && entitlement.plan && (
           <View style={styles.plans}>
@@ -254,7 +279,14 @@ export default function Paywall() {
           </View>
         )}
         {status()}
-        {billing.canManage(entitlement) && <PrimaryButton label="Manage subscription" onPress={manage} />}
+        {!billing.canManage(entitlement) ? null : IS_WEB ? (
+          <>
+            {!entitlement.endsAt && <Button label="Cancel plan" variant="secondary" onPress={open(cancelPlan, 'cancel')} />}
+            <Button label="Change plan or card" variant="secondary" onPress={open(manageSubscription, 'manage')} />
+          </>
+        ) : (
+          <PrimaryButton label="Manage subscription" onPress={open(manageSubscription, 'manage')} />
+        )}
         <Button label="Back to editing" variant="ghost" onPress={leave} />
       </Screen>
     );
@@ -272,7 +304,7 @@ export default function Paywall() {
         batches of {TIERS.pro.batchPhotos}.
       </Text>
 
-      <PlanPicker value={choice} onChange={setChoice} disabled={busy} />
+      <PlanPicker value={choice} onChange={choosePlan} disabled={busy} />
 
       <View style={styles.perks}>
         {chosen.perks.map((p) => (
@@ -284,13 +316,21 @@ export default function Paywall() {
       </View>
 
       <View style={styles.charge}>
-        <Text style={styles.chargeHead}>{charge.headline}</Text>
-        <Text style={styles.chargeDetail}>{charge.detail}</Text>
+        <Text style={styles.chargeHead}>{renewal.headline}</Text>
+        {renewal.lines.map(({ lead, text }) => (
+          <Text key={text} style={styles.chargeLine}>
+            {lead ? <Text style={styles.lead}>{lead} </Text> : null}
+            {text}
+          </Text>
+        ))}
+        <Checkbox checked={agreed} onChange={setAgreed} disabled={busy} label={`${renewal.consent}Terms of Service.`}>
+          {renewal.consent}
+          <CheckboxLink href="/terms">Terms of Service</CheckboxLink>.
+        </Checkbox>
       </View>
 
       {status(checkout === 'canceled' ? 'Checkout canceled. You haven’t been charged.' : null)}
-      <PrimaryButton label={cta} onPress={buy} disabled={busy} />
-      <Text style={styles.terms}>{termsFor(choice, PLATFORM)}</Text>
+      <PrimaryButton label={cta} onPress={buy} disabled={busy || !agreed} />
       <Button label="Continue with Free" variant="ghost" onPress={leave} disabled={busy} />
       <View style={styles.links}>
         {!IS_WEB && (
@@ -360,15 +400,16 @@ const styles = StyleSheet.create({
   planNote: { color: Colors.muted, fontSize: 15 },
   price: { color: Colors.cream, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   charge: {
-    gap: Spacing.xs,
-    padding: Spacing.md,
+    gap: Spacing.sm,
+    padding: Spacing.lg,
     borderRadius: Radius.tile,
     borderWidth: 1,
     borderColor: Colors.line,
     backgroundColor: Colors.panel,
   },
-  chargeHead: { color: Colors.cream, fontSize: 16, fontWeight: '700' },
-  chargeDetail: { ...Type.small, color: Colors.muted, lineHeight: 22 },
-  terms: { ...Type.small, color: Colors.muted, textAlign: 'center', lineHeight: 22 },
+  chargeHead: { color: Colors.white, fontSize: 20, fontWeight: '700' },
+  chargeLine: { ...Type.body, color: Colors.cream, lineHeight: 24 },
+  lead: { fontWeight: '700' },
+  centered: { textAlign: 'center' },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
 });

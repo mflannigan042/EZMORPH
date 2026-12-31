@@ -10,7 +10,7 @@ Plans screen (web) ──createCheckoutSession──▶ Cloud Function ──▶
 Stripe ──webhook──▶ stripeWebhook (Cloud Function) ──▶ Firestore entitlements/{uid}
                                                               │ live listener
 App unlocks the plan ◀─────────────────────────────────────────────┘
-Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Customer Portal
+Settings ▶ Cancel plan, or Change plan or card ──createPortalSession──▶ Stripe Customer Portal
 ```
 
 | Piece | Where |
@@ -20,6 +20,8 @@ Settings ▶ Manage subscription ──createPortalSession──▶ Stripe Custo
 | Stripe customer link | Firestore `billing/{uid}` (server only) |
 | Security rules | `firestore.rules` |
 | App side | `src/lib/billing/` (`index.web.ts` is Stripe; `index.ts` is RevenueCat for phones, see [android-billing.md](android-billing.md)) |
+
+The renewal box, plan emails and the US-only check: [plan-emails.md](plan-emails.md).
 
 Plans are found by price **lookup key**, so test and live mode need no code changes:
 
@@ -80,6 +82,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_API_KEY --project ezmorph-a56a4
    npx firebase-tools functions:secrets:set REVENUECAT_WEBHOOK_AUTH --project ezmorph-a56a4
+   npx firebase-tools functions:secrets:set RESEND_API_KEY --project ezmorph-a56a4
    cat > functions/.env <<'E'
    WEB_ORIGINS=http://localhost:8081,https://ezmorph.app,https://www.ezmorph.app,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com
    AI_MODEL=gemini-nano-banana-3
@@ -87,6 +90,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    VERTEX_LOCATION=us-central1
    UPSCALE_ENABLED=true
    APP_CHECK=log
+   STRIPE_TERMS_BOX=off
    E
    npx firebase-tools deploy --only functions,firestore --project ezmorph-a56a4
    ```
@@ -94,7 +98,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    Lessons from the first deploy (19 December 2026):
    - Run every command from inside the `EZMORPH` folder. From the home folder the CLI says "No currently active project", and `firebase init` is the wrong command.
    - `login --no-localhost` says "Already logged in" in Cloud Shell and shows no link; that is fine.
-   - **All four secrets must exist before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
+   - **All five secrets must exist (`RESEND_API_KEY` can be `none`) before the deploy**, or it stops on a prompt. The two RevenueCat ones are needed because `revenuecatWebhook`, `syncPlayEntitlement` and `deleteAccount` read them. Do not use a placeholder for `REVENUECAT_API_KEY`: `deleteAccount` would call RevenueCat with it and every account deletion would fail. Only an empty value is skipped.
    - **Put the non-secret settings in `functions/.env` (the block above) before deploying.** Without them the CLI asks for each one (`WEB_ORIGINS`, `AI_MODEL`, and so on), and in Cloud Shell those prompts ended in "An unexpected error has occurred". The file stays in Cloud Shell and holds no secrets; there is nothing to commit.
    - The first deploy enables several APIs by itself ("missing required API… Enabling now") and sets a container-image cleanup policy; answer `1` day when asked.
    - On a first deploy one function can fail with HTTP 409 "Could not create bucket gcf-v2-sources-…" (several functions create the same build bucket at once). On 19 December `upscaleImage` was the one; deploying it alone (`--only functions:upscaleImage`) worked.
@@ -160,6 +164,7 @@ Stripe took the payment but its message didn't turn the plan on. Don't pay again
 
 ## Going live
 
+0. Finish "Real sales stay off until this is done" in [plan-emails.md](plan-emails.md). The server refuses live sales before that.
 1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
 2. In live mode, turn on Managed Payments (Stripe reviews eligibility), then make the two products EZMorph Pro and EZMorph Max (tax code `txcd_10103100`), their four prices with the **same lookup keys**, the Customer Portal settings and a webhook endpoint with the same address and these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again. The live endpoint has its own signing secret, different from the test one. Make one real purchase and check that the plan turns on before telling anyone.

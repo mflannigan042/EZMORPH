@@ -24,7 +24,7 @@ export const TERMS: LegalBlock[] = [
   {
     heading: '1. Who can use EZMorph',
     paragraphs: [
-      'You must be at least 13 years old to use EZMorph. If you are under 18, you may use EZMorph only with the permission of a parent or legal guardian, and they must make any purchase. You are responsible for keeping your sign-in details safe and for activity on your account.',
+      'You must be at least 18 years old to use EZMorph. You are responsible for keeping your sign-in details safe and for activity on your account.',
     ],
   },
   {
@@ -41,17 +41,18 @@ export const TERMS: LegalBlock[] = [
   {
     paragraphs: [
       'There is no free trial. Sales tax may be added where it applies. Paid plans renew automatically, every month on a monthly plan and every year on a yearly plan, at the price shown when you subscribed, until you cancel. You are charged for the whole month or year when you subscribe and on each renewal date.',
-      'To move between paid plans, use Manage subscription in Settings (website) or the plans screen in the app (Android). The store or payment processor works out any change in what you owe. If you cancel, you go back to Free when the period you paid for ends.',
-      'We may change what each plan includes, or its price, for future billing periods. We will tell you before a change affects your renewal, and you can cancel before it takes effect.',
+      'To move between paid plans, use Change plan or card in Settings (website) or the plans screen in the app (Android). The store or payment processor works out any change in what you owe. If you cancel, you go back to Free when the period you paid for ends.',
+      'We may change what each plan includes, or its price, for future billing periods. If you already have a plan, you pay a higher price only if you agree to it. We will tell you before a change affects your renewal, and you can cancel before it takes effect.',
     ],
   },
   {
     heading: '3. Where you pay, canceling and refunds',
     bullets: [
-      'Website purchases are processed by Stripe through Link, which acts as the reseller (merchant of record) of your purchase. Cancel anytime in EZMorph under Settings, then Manage subscription. Your receipt also has a link for managing the purchase.',
+      'For now we sell paid plans only to customers in the United States. If the billing address of a website purchase is in another country, we cancel the plan and refund the full amount.',
+      'Website purchases are processed by Stripe through Link, which acts as the reseller (merchant of record) of your purchase. Cancel anytime in EZMorph under Settings, then Cancel plan. Your receipt also has a link for managing the purchase.',
       'iPhone purchases are made through Apple, and Android purchases through Google Play. Cancel in your Apple ID or Google Play subscription settings.',
       'When you cancel, your plan stays on until the end of the period you already paid for, then your account moves to Free. Payments are non-refundable except where the law requires otherwise or as the store or reseller that processed your payment allows under its own refund policy. To ask about a refund for a website purchase, email us or use the link on your receipt. Refunds for App Store and Google Play purchases are handled by Apple and Google.',
-      'Deleting your EZMorph account cancels website subscriptions. It does not cancel App Store or Google Play subscriptions; cancel those in your store settings.',
+      'Deleting your EZMorph account ends a website plan right away, and the time left is not automatically refunded. To keep your plan until the end of the period you paid for, cancel it instead. Deleting does not cancel App Store or Google Play subscriptions; cancel those in your store settings.',
     ],
   },
   {
@@ -128,6 +129,7 @@ export const PRIVACY: LegalBlock[] = [
     bullets: [
       'Account details: your name, email address or phone number, and the sign-in method you use (Google, email or phone, and Apple once the iPhone app is available). Sign-in is handled by Google Firebase Authentication. If you sign in with a phone number, Google sends you a verification code by text message, and your carrier’s rates may apply.',
       'Purchase details: your plan, its status and renewal dates, and a customer reference from the company that processed your payment. We never see or store your full card number.',
+      'Agreements: that you confirmed you are 18 or older and agreed to the Terms, and, when you buy a paid plan, the plan, price and renewal terms you agreed to, each with its date. We also keep a record of the emails we send you about your plan.',
       'AI edit usage: how many AI edits you have used each month, so we can apply your allowance.',
       'AI result reports: if you report an AI result in the app, we keep the tool, the reason you chose, your short note and your account ID so we can review it. A report never includes your photo.',
       'Photos sent for AI edits: when you use an AI tool, the photo and your instructions are sent to our server and to Google (Gemini models, or Google Cloud’s Vertex AI when you enlarge a photo) to create the result.',
@@ -160,6 +162,7 @@ export const PRIVACY: LegalBlock[] = [
     bullets: [
       'Google (Firebase and Google Cloud): sign-in, database, hosting, server functions, Gemini models and Vertex AI for AI edits, and reCAPTCHA to protect the AI tools on the website from abuse.',
       'Stripe and Link: payment processing for website purchases. Link resells website purchases as merchant of record and handles their sales tax, receipts and payment support.',
+      'Resend: sends the emails about your plan, so it receives your email address and what the email says.',
       'Apple and Google Play: in-app purchases on iPhone and Android, and RevenueCat, which tells the app which plan you have.',
       'Sentry (Functional Software, Inc.): crash and error reports.',
       'PostHog (its US cloud, in the United States): usage statistics, only if you allow them.',
@@ -173,7 +176,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'How long we keep it',
     paragraphs: [
-      'We keep crash reports and usage statistics only as long as we need them to fix problems and see how the app is used; they hold no account details beyond a random ID. We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires.',
+      'We keep crash reports and usage statistics only as long as we need them to fix problems and see how the app is used; they hold no account details beyond a random ID. We keep your account information while your account is open. When you delete your account, we delete your account, plan, usage and report records from our systems within 30 days. Payment processors and app stores keep their own transaction records as the law requires, and the customer record we have with Stripe keeps your old account ID so we can answer billing questions. We keep the record of your agreement to a paid plan, and of the emails we sent you about it, for at least three years, or one year after the plan ends if that is longer, even if you delete your account. Server logs and crash reports already made hold your old account ID until they expire.',
     ],
   },
   {
@@ -187,7 +190,7 @@ export const PRIVACY: LegalBlock[] = [
   {
     heading: 'Children',
     paragraphs: [
-      `EZMorph is not directed to children under 13, and we don’t knowingly collect information from them. If you believe a child under 13 has given us information, email ${SUPPORT_EMAIL} and we will delete it.`,
+      `EZMorph is for people aged 18 and older, and we don’t knowingly collect information from anyone younger. If you believe someone under 18 has an account, email ${SUPPORT_EMAIL} and we will look into it and delete it.`,
     ],
   },
   {
@@ -215,7 +218,7 @@ export const SUPPORT: LegalBlock[] = [
   {
     heading: 'How do I cancel?',
     bullets: [
-      'Website: open EZMorph, go to Settings, then Manage subscription.',
+      'Website: open EZMorph, go to Settings, then Cancel plan.',
       'iPhone: Settings app, tap your name, then Subscriptions, then EZMorph.',
       'Android: Google Play Store, tap your profile, then Payments & subscriptions, then Subscriptions.',
     ],
@@ -230,7 +233,7 @@ export const SUPPORT: LegalBlock[] = [
   {
     heading: 'How do I change my plan?',
     paragraphs: [
-      'Website: Settings, then Manage subscription. Android: open the plans screen to move between Pro and Max. To move between monthly and yearly on Android, cancel in Google Play and choose again when your plan ends. Changes follow the store’s or Stripe’s billing rules.',
+      'Website: Settings, then Change plan or card. Android: open the plans screen to move between Pro and Max. To move between monthly and yearly on Android, cancel in Google Play and choose again when your plan ends. Changes follow the store’s or Stripe’s billing rules.',
     ],
   },
   {
@@ -242,13 +245,13 @@ export const SUPPORT: LegalBlock[] = [
   {
     heading: 'Can I get a refund?',
     paragraphs: [
-      'Website purchases: email us or use the link on your receipt. App Store and Google Play purchases: refunds are handled by Apple (reportaproblem.apple.com) and Google Play.',
+      'Website purchases: email us or use the link on your receipt. Link may approve a refund under its own policy. App Store and Google Play purchases: refunds are handled by Apple (reportaproblem.apple.com) and Google Play.',
     ],
   },
   {
     heading: 'How do I delete my account?',
     paragraphs: [
-      'In the app, go to Settings, then Delete account. On the web, open /delete-account and sign in. Deleting cancels website subscriptions; App Store and Google Play subscriptions must be canceled in your store settings.',
+      'In the app, go to Settings, then Delete account. On the web, open /delete-account and sign in. Deleting ends a website plan right away, and the time left is not automatically refunded; to keep it until then, use Cancel plan instead. App Store and Google Play subscriptions must be canceled in your store settings.',
     ],
   },
 ];

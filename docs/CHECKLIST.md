@@ -37,6 +37,7 @@
 
 ### Ship
 - [ ] Firestore rules deployed
+- [ ] Everything under "Real sales stay off until this is done" in `docs/plan-emails.md`
 - [ ] Stripe live keys, prices and webhook set
 - [ ] Play products, RevenueCat entitlement `pro`, offering, keys and webhook set (`docs/android-billing.md`), and a test purchase, cancel and restore done on a phone
 - [ ] `ezmorph.app` serves over HTTPS
