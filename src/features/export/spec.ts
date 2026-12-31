@@ -34,13 +34,16 @@ export function specLine(i: {
   quality: number | null;
   bytes: number | null;
   slides?: number;
+  /** The open photo's own size (`4000 × 3000 px`). When the saved size differs, the line gives both. */
+  photo?: string;
 }): string {
   const slides = i.slides && i.slides > 1 ? i.slides : 1;
   const size = slides > 1 ? `${slides} slides · ${i.width} × ${i.height} px each` : `${i.width} × ${i.height} px`;
   const fmt = EXPORT_FORMATS[i.format];
   const parts = [size, aspectLabel(i.width, i.height), i.quality !== null && fmt.lossy ? `${fmt.label} ${i.quality}%` : fmt.label];
   if (i.bytes !== null) parts.push(`≈ ${formatBytes(i.bytes)}`);
-  return parts.join(' · ');
+  const line = parts.join(' · ');
+  return i.photo && i.photo !== size ? `Photo ${i.photo} · Saves as ${line}` : line;
 }
 
 /** How much smaller the new file is than the original: "−85%", "0%" or "+20% larger". */

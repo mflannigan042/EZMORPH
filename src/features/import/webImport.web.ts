@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { nameFromFile } from '../projects/name';
 import { checkSize, isHeic, isSupportedPhoto, readImageSize, UNSUPPORTED_MESSAGE } from './limits';
 
 /** Bytes read from the start of a file to find its size. A JPEG's size can sit after long EXIF data. */
@@ -31,11 +32,11 @@ const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? fa
 
 /**
  * Web only: opens photos dropped on the page, pasted from the clipboard or
- * chosen with `choose()`. `onPhoto` gets a blob URL (and a size warning when
- * there is one); `onFail` gets a message for the user.
+ * chosen with `choose()`. `onPhoto` gets a blob URL, a size warning when
+ * there is one, and a name from the file; `onFail` gets a message for the user.
  */
 export function useWebImport(
-  onPhoto: (uri: string, warning: string | null) => Promise<void>,
+  onPhoto: (uri: string, warning: string | null, name?: string) => Promise<void>,
   onFail: (message: string) => void,
 ) {
   const [dragging, setDragging] = useState(false);
@@ -47,7 +48,7 @@ export function useWebImport(
   const handle = useCallback(async (file: File) => {
     try {
       const { uri, warning } = await toPhotoUri(file);
-      await latest.current.onPhoto(uri, warning);
+      await latest.current.onPhoto(uri, warning, nameFromFile(file.name));
     } catch (err) {
       latest.current.onFail(err instanceof Error ? err.message : 'That photo couldn’t be opened.');
     }

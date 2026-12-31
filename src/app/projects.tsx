@@ -10,6 +10,7 @@ import { AppFrame } from '@/components/layout/AppFrame';
 import { Button, Chip } from '@/components/ui';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { clearCurrentPhoto } from '@/features/current/currentPhoto';
+import { projectTitle } from '@/features/projects/name';
 import { recentExports } from '@/features/projects/recents';
 import { deleteProject, listProjects } from '@/features/projects/store';
 import type { ProjectMeta } from '@/features/projects/types';
@@ -100,13 +101,13 @@ export default function Projects() {
                   <HoverPressable
                     key={p.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+                    accessibilityLabel={`Edit again, ${projectTitle(p)}, exported ${when(p.exportedAt)}`}
                     hoverGlowRadius={Radius.tile}
                     onPress={() => open(p.id)}
                     style={styles.recentCard}>
                     <Thumb uri={p.thumb} size={RECENT_SIZE} />
                     <Text style={styles.cardLabel} numberOfLines={1}>
-                      {p.label || 'Photo'}
+                      {projectTitle(p)}
                     </Text>
                     <Text style={styles.cardDate}>{when(p.exportedAt)}</Text>
                     <Text style={styles.editAgain}>Edit again</Text>
@@ -130,14 +131,19 @@ export default function Projects() {
                   <View key={p.id} style={styles.card}>
                     <HoverPressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Open, ${p.label || 'Photo'}, edited ${when(p.updatedAt)}`}
+                      accessibilityLabel={`Open, ${projectTitle(p)}, ${p.label || 'Photo'}, edited ${when(p.updatedAt)}`}
                       hoverGlowRadius={Radius.md}
                       onPress={() => open(p.id)}>
                       <Thumb uri={p.thumb} size={TILE_SIZE} />
                     </HoverPressable>
                     <Text style={styles.cardLabel} numberOfLines={1}>
-                      {p.label || 'Photo'}
+                      {projectTitle(p)}
                     </Text>
+                    {p.label && p.label !== 'Photo' ? (
+                      <Text style={styles.cardDate} numberOfLines={1}>
+                        {p.label}
+                      </Text>
+                    ) : null}
                     <Text style={styles.cardDate}>{when(p.updatedAt)}</Text>
                     {confirming === p.id ? (
                       <View style={styles.confirm}>
@@ -147,7 +153,7 @@ export default function Projects() {
                     ) : (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Delete image, ${p.label || 'Photo'}`}
+                        accessibilityLabel={`Delete image, ${projectTitle(p)}`}
                         onPress={() => setConfirming(p.id)}
                         style={styles.deleteBtn}>
                         <Text style={styles.deleteText}>Delete</Text>

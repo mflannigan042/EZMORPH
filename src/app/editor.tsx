@@ -63,6 +63,7 @@ import { factorsFor, type UpscaleFactor } from '@/features/ai/upscale';
 import { aiResultUri } from '@/features/ai/resultUri';
 import { takePendingPhoto } from '@/features/import/pending';
 import { usePhotoPicker } from '@/features/import/usePhotoPicker';
+import { madeFrom } from '@/features/projects/name';
 import { createProject, deleteProject, loadProject, saveProject } from '@/features/projects/store';
 import { readDefaultFormat } from '@/features/settings/localData';
 import { originalOutputSize } from '@/features/sizes/originalSize';
@@ -105,9 +106,11 @@ export default function Editor() {
   // Set once a photo is being opened here, so a share that arrives at the editor isn't sent back to Home.
   const opening = useRef(false);
   // The photo and project that last opened fine, to go back to when a new photo can't be decoded.
-  const lastGood = useRef<{ source: string | number | null; projectId: string | null }>({ source: null, projectId: null });
+  const lastGood = useRef<{ source: string | number | null; projectId: string | null; name?: string }>({ source: null, projectId: null });
   // Projects this visit made from a chosen photo. Only those are thrown away when their photo can't be decoded.
   const createdHere = useRef(new Set<string>());
+  // What the open photo is called, so one the AI makes from it can be named after it.
+  const photoName = useRef<string | undefined>(undefined);
   const projectIdRef = useRef<string | null>(null);
   useEffect(() => {
     projectIdRef.current = projectId;
@@ -121,6 +124,7 @@ export default function Editor() {
     // A photo that can't be opened is never the current one.
     if (owner && failed !== null && failed !== back.projectId) clearCurrentPhoto(owner, failed);
     if (back.source === null) opening.current = true;
+    photoName.current = back.name;
     setProjectId(back.projectId);
     setSource(back.source);
     // With nothing on screen to go back to, the current photo from before this visit is opened again.
@@ -139,7 +143,7 @@ export default function Editor() {
   const preview = usePreviewCopy(image);
   const imageReady = image !== null && image !== staleImage;
   useEffect(() => {
-    if (imageReady) lastGood.current = { source, projectId };
+    if (imageReady) lastGood.current = { source, projectId, name: photoName.current };
   }, [imageReady, source, projectId]);
 
   // Which tool is open, and Size or Crop inside Resize. They follow the address (the rail changes it) and
@@ -471,6 +475,7 @@ export default function Editor() {
         const latest = currentEdits(owner, p.meta.id);
         const restored = latest ?? restoreDoc(p.doc);
         lastSaved.current = !latest && p.meta.thumb ? JSON.stringify(restored) : null;
+        photoName.current = p.meta.name;
         setProjectId(p.meta.id);
         setStaleImage(image);
         setSource(p.imageUri);
@@ -492,12 +497,13 @@ export default function Editor() {
   }, [owner, params.project]);
 
   /** Starts a new project from a photo, keeping the style chosen so far. */
-  const openPhoto = async (uri: string): Promise<string> => {
+  const openPhoto = async (uri: string, name?: string): Promise<string> => {
     opening.current = true;
     flushSave();
     setStatus(null);
     photoOpenedAt.current = nowMs();
     setStaleImage(image);
+    photoName.current = name;
     if (!owner) {
       setProjectId(null);
       setSource(uri);
@@ -505,7 +511,7 @@ export default function Editor() {
     }
     try {
       // Keep the current style: a new photo starts with the settings already chosen.
-      const p = await createProject(owner, uri, { doc, label });
+      const p = await createProject(owner, uri, { doc, label, name });
       createdHere.current.add(p.meta.id);
       lastSaved.current = null;
       setProjectId(p.meta.id);
@@ -525,10 +531,10 @@ export default function Editor() {
   const focused = useRef(false);
 
   /** Opens a photo that arrived by drop, paste, share or file dialog, then shows its size warning if it has one. */
-  const openImported = async (uri: string, warning: string | null) => {
+  const openImported = async (uri: string, warning: string | null, name?: string) => {
     if (!focused.current) return;
     track('photo_open');
-    await openPhoto(uri);
+    await openPhoto(uri, name);
     if (warning) setStatus(warning);
   };
   // A photo made on another screen (the collage) opens here as a new project when the editor comes back into view.
@@ -539,17 +545,17 @@ export default function Editor() {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
-      const uri = takePendingPhoto();
-      if (uri) void openImportedRef.current(uri, null);
+      const made = takePendingPhoto();
+      if (made) void openImportedRef.current(made.uri, null, made.name);
       return () => {
         focused.current = false;
       };
     }, []),
   );
   // While the AI works its result is about to open, so another photo has to wait (it would be replaced).
-  const openPicked = async (uri: string, warning: string | null) => {
+  const openPicked = async (uri: string, warning: string | null, name?: string) => {
     if (aiBusy) return setStatus('The AI is still working on this photo. Open another one when it’s done.');
-    await openImported(uri, warning);
+    await openImported(uri, warning, name);
   };
   const picker = usePhotoPicker(openPicked, (message) => {
     if (focused.current) setStatus(message);
@@ -609,7 +615,7 @@ export default function Editor() {
         factor: chosenFactor,
       });
       setAiUsage((prev) => ({ used: result.used, limit: result.limit, concurrent: prev?.concurrent ?? 0 }));
-      const afterSource = await openPhoto(await aiResultUri(result.image, result.mimeType));
+      const afterSource = await openPhoto(await aiResultUri(result.image, result.mimeType), madeFrom(photoName.current, 'enlarged'));
       setAiResult(afterSource);
       // The enlarged photo is saved at its own size, so the output follows it.
       edit(
@@ -662,10 +668,10 @@ export default function Editor() {
         // The AI draws the subject on flat green; the green is made transparent here, on the device.
         const png = greenScreenToPng(result.image);
         if (!png) throw new CutoutError();
-        setAiResult(await openPhoto(await aiResultUri(png, 'image/png')));
+        setAiResult(await openPhoto(await aiResultUri(png, 'image/png'), madeFrom(photoName.current, 'AI edit')));
         setFormat('png');
       } else {
-        setAiResult(await openPhoto(await aiResultUri(result.image, result.mimeType)));
+        setAiResult(await openPhoto(await aiResultUri(result.image, result.mimeType), madeFrom(photoName.current, 'AI edit')));
       }
       // The AI worked from the unrotated, uncropped photo, so the new one starts that way too.
       edit(
@@ -806,6 +812,8 @@ export default function Editor() {
           bytes={slides > 1 ? null : tool === 'compress' || tool === 'export' ? estimate.bytes : lastExportBytes}
           estimating={slides === 1 && (tool === 'compress' || tool === 'export') && estimate.estimating}
           slides={slides}
+          // Upscale works on the photo itself, whatever size is chosen for saving, so there the line gives both.
+          photo={tool === 'upscale' && image ? `${photoW} × ${photoH} px` : undefined}
         />
       </View>
     </View>

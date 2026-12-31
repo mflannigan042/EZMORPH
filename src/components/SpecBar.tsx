@@ -18,6 +18,7 @@ function SpecBarFace({
   bytes,
   slides,
   estimating = false,
+  photo,
 }: {
   width: number;
   height: number;
@@ -26,8 +27,10 @@ function SpecBarFace({
   bytes: number | null;
   slides?: number;
   estimating?: boolean;
+  /** The open photo's own size, for a tool that works on that. Left out of the line when it is also the saved size. */
+  photo?: string;
 }) {
-  const line = specLine({ width, height, format, quality, bytes: estimating ? null : bytes, slides });
+  const line = specLine({ width, height, format, quality, bytes: estimating ? null : bytes, slides, photo });
   return (
     <Text style={styles.text} accessibilityLiveRegion="polite">
       {estimating ? `${line} · Estimating…` : line}

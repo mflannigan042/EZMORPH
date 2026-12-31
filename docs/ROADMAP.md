@@ -21,10 +21,11 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Try the redesign on a real Android phone (dock, gestures, Compress estimate time, Batch memory, Collage drag and pinch, native gradient button)
 - [ ] Free-form crop handles (drag the corners). Crop is fixed ratios only for now; the crop grid is a guide
 - [x] Collage takes dropped photos on the web (Home, Batch and Collage all take drops)
-- [ ] A non-drag way to move a text or sticker layer, the photo in its frame and a photo in a Collage cell (X and Y sliders or arrow keys); today it is drag only
-- [ ] Add `public/index.html` with the dark background so first paint is not white; add a skip-to-content link
-- [ ] Upscale and Compress opened from Resize still show the old preset in the size line while the cards show the photo's own size; make them agree
-- [ ] My images: name project cards by file name or date, not only the preset
+- [x] A non-drag way to move a text or sticker layer, the photo in its frame and a photo in a Collage (sliders, which arrow keys move). Built 31 December, driven in Chrome
+- [x] Dark first paint instead of white (31 December, `FIRST_PAINT_CSS`), and `robots.txt` and `sitemap.xml`
+- [ ] Add a skip-to-content link
+- [x] Upscale and Compress opened from Resize say which size is the photo's and which is saved (31 December)
+- [x] My images (31 December): name project cards by file name or date, not only the preset
 - [ ] Compare the remaining 317 sizes with their platform help pages, then mark each `checked` with the date (31 of 348 done by 19 December; the list of what was not found on an official page is in `docs/GAPS.md` and `docs/FORMATS.md`)
 - [x] Instasize parity pass (19 December): size library with search, 189 filters and 12 styles, exposure/clarity/grain, 15 crop ratios, AI background removal, Batch, Collage (see `docs/FEATURES.md`). Web driven in Chrome; phones and a real Gemini key not tried
 - [ ] Compare the new library sizes with their platform help pages and mark each `checked` with the date (none of the roughly 290 added on 19 December is checked)
@@ -38,8 +39,8 @@ One item at a time, top to bottom. "Owner" marks steps that need the account own
 - [ ] Owner: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then deploy functions and rules
 - [x] AI edits no longer need a `GEMINI_API_KEY`: they run on Google Cloud and are billed to the Firebase project
 - [ ] Test one of each AI edit on the live site
-- [x] App Check on the AI functions, server and website code (30 December). The site key is in; not deployed yet
-- [ ] Owner: deploy the website and the two AI functions, watch the log, then set `APP_CHECK=enforce` ([app-check.md](app-check.md))
+- [x] App Check on the AI functions, server and website code (30 December). Published on 31 December, in log mode
+- [ ] Owner: watch the log for a few days, then set `APP_CHECK=enforce` ([app-check.md](app-check.md))
 - [ ] App Check on Android (Play Integrity), with the Play Store step and before the first public Play release
 - [x] Firebase Authentication, SMS region policy: United States only (set 27 December 2026; the list was empty before, which blocks every text). A real sign-in text is not confirmed yet
 - [x] In-app "Report an AI result" in the AI tab (text only, no photo; reasons plus a note; `reportAiResult` function, `aiReports` collection, 10 a day per user, deleted with the account)

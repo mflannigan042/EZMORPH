@@ -13,7 +13,7 @@ import { DPI_OPTIONS, SIZE_UNITS, setSide, swapSize } from '@/features/sizes/cus
 import { kbLimitFor, resolvePreset } from '@/features/sizes/resolvePreset';
 import { formatBytes, kbToBytes } from '@/features/sizes/targetSize';
 
-import { Card, SizeInput, styles, ZoomSlider } from './shared';
+import { Card, PhotoMoveSliders, SizeInput, styles, ZoomSlider } from './shared';
 
 const SLIDE_COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 const SUBS: { id: ResizeSub; label: string }[] = [
@@ -57,6 +57,7 @@ function PlatformView() {
       <Carousel />
       <Card>
         <ZoomSlider />
+        <PhotoMoveSliders />
       </Card>
     </>
   );
@@ -218,11 +219,12 @@ function SizeView() {
       </Card>
       <Card title="Move the photo">
         <ZoomSlider />
+        <PhotoMoveSliders />
         <View style={[styles.row, styles.gapTop]}>
           <Chip label="Centre photo" selected={false} action onPress={() => edit({ panX: 0, panY: 0 }, `pan-centre-${Date.now()}`)} />
         </View>
         <Text style={[styles.hint, { paddingBottom: 0, marginTop: Spacing.sm }]}>
-          Drag the photo to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the
+          Drag the photo or use the sliders to move it. Pinch or scroll to zoom. Moving only works where the photo is bigger than the
           frame: Fill, or Fit zoomed in.
         </Text>
       </Card>

@@ -42,3 +42,9 @@ test('savedLabel shows the change from the original file', () => {
   assert.equal(savedLabel(1000, 1200), '+20% larger');
   assert.equal(savedLabel(0, 10), '');
 });
+
+test('the line tells the photo\'s own size and the saved size apart, and says one when they agree', () => {
+  const base = { width: 1080, height: 1350, format: 'jpg' as const, quality: 92, bytes: null };
+  assert.equal(specLine({ ...base, photo: '1600 × 1200 px' }), 'Photo 1600 × 1200 px · Saves as 1080 × 1350 px · 4:5 · JPG 92%');
+  assert.equal(specLine({ ...base, photo: '1080 × 1350 px' }), specLine(base));
+});

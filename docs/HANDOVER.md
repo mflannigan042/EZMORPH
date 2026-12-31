@@ -1,12 +1,21 @@
 # Handover
 
+## Website fixes (31 December 2026)
+
+- **Search engines:** the export writes `robots.txt` and `sitemap.xml` (home and the four public pages) from `PUBLIC_PATHS`, so a new public page is added by itself. Both used to return the home page.
+- **No white flash:** every exported page has the dark background in its own HTML, before any script loads.
+- **My images** names a photo by its file name (`src/features/projects/name.ts`), or "Photo, Dec 31" when it has none, was pasted or taken with the camera, or was saved before this change. The size is on the line below. A photo the AI makes is named after the one it came from ("Beach day, AI edit"). Names stay on the device.
+- **Moving without dragging:** sliders for text, stickers, the photo in its frame (shown only for the ways it can move) and a collage photo on its canvas ("Place on the canvas"). Stickers on the photo are listed under "On your photo", so they can be chosen without pressing the picture. The preview and the sliders share `photoPlace.ts`.
+- **Sizes agree:** in Upscale the line gives both sizes ("Photo 1600 × 1100 px · Saves as 1080 × 1350 px"). Compress shows the new size and offers "Keep the photo's own size". Changing tools never changes the chosen size by itself.
+- Checked in Chrome on an exported build with local Firebase emulators: desktop for the editor and My images, phone size for Collage. **Not checked:** an Android phone, Safari, Firefox, a screen reader, or the names of real AI results. Needs a new website build and publish to go live.
+
 ## New plans: Pro $12.99, Max $29.99 (30 December 2026)
 
 - Owner's decision: Free $0, Pro $12.99 a month or $79.99 a year, Max $29.99 a month or $199.99 a year. Ultimate is gone. Pro has 75 AI edits a month, Max 200. There is no trial.
 - Free now has 10 of the 22 filters (at least one per family), every line border, 8 of the 33 themed borders and batches of 10 photos. The lists are in `src/features/editor/premium.ts`. Locked ones carry the star and explain themselves when pressed. A project that already uses one still opens and saves. These locks run on the device; the AI limits are enforced by the server.
 - The plans screen and onboarding start on Monthly, with a Monthly / Yearly choice above the plans. `entitlements/{uid}` has a new `period` field, used only to show the right price.
 - The server compares Stripe's price with its own before opening Checkout and refuses when they differ.
-- **Not live yet.** The new Stripe prices and portal list are in place in test mode (31 December 2026). Still to do by the owner: deploy the functions and right after them the web app, in the same release as App Check ([web-payments.md](web-payments.md)); Google Play products and RevenueCat packages ([android-billing.md](android-billing.md)). Until then Checkout says the plan isn't available.
+- **Live on the website in Stripe test mode since 31 December 2026**, together with App Check in log mode: the owner published the functions and the site. Still to do: a test purchase, Stripe live mode ([web-payments.md](web-payments.md)); Google Play products and RevenueCat packages ([android-billing.md](android-billing.md)).
 - On Android, Pro and Max can be switched in the app; monthly and yearly can't.
 - Checked in Chrome with local Firebase emulators, at phone and desktop sizes: monthly and yearly on onboarding and the plans screen, locked filter and border, an 11-photo batch on Free, the same account on Pro and Max, and saving a photo with a paid border after going back to Free. **Not checked:** a purchase through Stripe or Google Play, and an Android phone.
 
@@ -14,7 +23,7 @@
 
 - `aiEdit` and `upscaleImage` now check for proof that a request comes from the real app (`requireRealApp` in `functions/src/ai.ts`, rule in `aiGuard.ts`). `APP_CHECK=log` only writes it down; `enforce` refuses. Accounts in `AI_TEST_USERS` always pass.
 - The website gets its proof from invisible reCAPTCHA (`src/lib/appCheck.web.ts`), loaded at the first AI edit and on a Firebase app of its own, so sign-in and plans never wait for it. If it is blocked, the edit goes on without proof after at most 10 seconds.
-- The site key is in, the web app is registered in Firebase, and Google issued a real proof for it (Chrome, on a stand-in page served as ezmorph.app). **Not deployed yet**, and the server only logs. Next steps in `docs/app-check.md`, from step 3. Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
+- The site key is in, the web app is registered in Firebase, and Google issued a real proof for it (Chrome, on a stand-in page served as ezmorph.app). Published on 31 December 2026; the server only logs. Next: watch the log, then `enforce` (`docs/app-check.md`). Android's half needs Play Console and is part of the Play Store step; it must be done, or `APP_CHECK` set to `log`, before Android is public.
 - The Privacy Policy now names reCAPTCHA.
 
 ## Publishing a site that measures nothing is now blocked (30 December 2026)

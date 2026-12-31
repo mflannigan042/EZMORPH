@@ -90,7 +90,7 @@ export default function Home() {
   const recents = recent && recent.owner === owner ? recent.list : [];
   const current = readCurrentPhoto(owner);
 
-  const openPhoto = async (uri: string, warning: string | null) => {
+  const openPhoto = async (uri: string, warning: string | null, name?: string) => {
     if (!focused.current || saving.current) return;
     const { tool, sub, at = 0 } = pending.current;
     pending.current = {};
@@ -104,7 +104,7 @@ export default function Home() {
     setBusy(true);
     try {
       const [wantTool, wantSub] = fresh ? [tool, sub] : [undefined, undefined];
-      const p = await createProject(owner, uri, { doc: startDocFor(wantTool, wantSub), label: 'Photo' });
+      const p = await createProject(owner, uri, { doc: startDocFor(wantTool, wantSub), label: 'Photo', name });
       router.push({
         pathname: '/editor',
         params: {
@@ -167,7 +167,7 @@ export default function Home() {
     try {
       const asset = Asset.fromModule(SAMPLE);
       await asset.downloadAsync();
-      await openPhoto(asset.localUri ?? asset.uri, null);
+      await openPhoto(asset.localUri ?? asset.uri, null, 'Sample photo');
     } catch {
       setStatus('The sample photo couldn’t be opened. Please try again.');
     }

@@ -1,5 +1,6 @@
 import { SITE_URL } from '../constants/legal.ts';
-import { SITE_META, pageMeta } from './pageMeta.ts';
+import { Colors } from '../constants/theme.ts';
+import { PUBLIC_PATHS, SITE_META, pageMeta } from './pageMeta.ts';
 
 /**
  * Turns the exported web page (`dist/index.html`) into the copy served for one URL: the right title,
@@ -19,6 +20,18 @@ const STRUCTURED_DATA = {
   applicationCategory: 'MultimediaApplication',
   operatingSystem: 'Web',
 };
+
+/** The page is dark from its first paint, before any script has loaded, instead of flashing white. */
+export const FIRST_PAINT_CSS = `html, body { background-color: ${Colors.ink}; }`;
+
+/** Lets search engines read the whole site and tells them where the list of pages is. */
+export const robotsTxt = (): string => `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
+
+/** The pages anyone can open signed out: the home page and the public pages. */
+export function sitemapXml(): string {
+  const urls = ['/', ...PUBLIC_PATHS].map((path) => `  <url><loc>${SITE_URL}${path}</loc></url>`);
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls, '</urlset>', ''].join('\n');
+}
 
 /** Animations and transitions stop for people who ask their device for less motion (WCAG 2.3.3). */
 export const REDUCED_MOTION_CSS = `@media (prefers-reduced-motion: reduce) {
@@ -66,6 +79,7 @@ export function pageHtml(template: string, path: string | null): string {
     `<meta data-rh="true" property="og:title" content="${title}" />`,
     `<meta data-rh="true" property="og:description" content="${description}" />`,
     `<meta data-rh="true" property="og:url" content="${url}" />`,
+    `<style id="first-paint">${FIRST_PAINT_CSS}</style>`,
     `<style id="a11y">${FOCUS_CSS}\n${REDUCED_MOTION_CSS}</style>`,
     // "<" is escaped so no text can close the script tag early.
     `<script type="application/ld+json">${JSON.stringify(STRUCTURED_DATA).replace(/</g, '\\u003c')}</script>`,

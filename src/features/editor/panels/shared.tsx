@@ -7,11 +7,12 @@ import { Chip, ChipRow, Label } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { TEXT_COLORS, TEXT_FONTS } from '@/features/editor/fonts';
-import type { TextBorder, TextLayer, TextShape } from '@/features/editor/layers';
+import type { Layer, TextBorder, TextLayer, TextShape } from '@/features/editor/layers';
 import { WORD_SHAPES } from '@/features/editor/wordShapes';
 import { parseColor, rgbaToHex } from '@/features/color/colorMath';
 import { formatUnit, parseSizeText, toPx, type SizeUnit } from '@/features/sizes/customSize';
 import { useEditor } from '@/features/editor/EditorContext';
+import { photoPlace } from '@/features/editor/photoPlace';
 
 /** Zooms the photo. Only Resize & crop offers zoom (owner's choice). */
 export function ZoomSlider() {
@@ -25,6 +26,43 @@ export function ZoomSlider() {
       unit="%"
       onChange={(v) => edit({ zoom: v / 100 }, 'zoom')}
     />
+  );
+}
+
+/** Moves the photo in its frame without dragging. Only the ways it can move are offered: one that fits its frame can't. */
+export function PhotoMoveSliders() {
+  const { doc, edit, preset, state, photoW, photoH } = useEditor();
+  if (!photoW || !photoH) return null;
+  const { overflowX, overflowY } = photoPlace(doc, { w: photoW, h: photoH }, state.crop, preset.width * doc.slides, preset.height);
+  // Less than a pixel is rounding, not room.
+  return (
+    <>
+      {overflowX >= 1 ? (
+        <SliderRow label="Move left / right" value={Math.round(doc.panX * 100)} min={-100} max={100} onChange={(v) => edit({ panX: v / 100 }, 'pan-x')} />
+      ) : null}
+      {overflowY >= 1 ? (
+        <SliderRow label="Move up / down" value={Math.round(doc.panY * 100)} min={-100} max={100} onChange={(v) => edit({ panY: v / 100 }, 'pan-y')} />
+      ) : null}
+    </>
+  );
+}
+
+/** Moves a text or sticker without dragging: 0 is the middle of the picture, or of the whole strip of a carousel. */
+export function LayerMoveSliders({ layer }: { layer: Layer }) {
+  const { doc, updateLayer } = useEditor();
+  return (
+    <>
+      <SliderRow
+        label="Move left / right"
+        value={(layer.x * 2 - 1) * 100}
+        min={-100}
+        max={100}
+        // The same step on a slide as on a single photo.
+        step={1 / doc.slides}
+        onChange={(v) => updateLayer(layer.id, { x: (v / 100 + 1) / 2 }, 'move-x')}
+      />
+      <SliderRow label="Move up / down" value={(layer.y * 2 - 1) * 100} min={-100} max={100} onChange={(v) => updateLayer(layer.id, { y: (v / 100 + 1) / 2 }, 'move-y')} />
+    </>
   );
 }
 
@@ -194,6 +232,7 @@ export function TextControls({
         <Chip label="Shadow" selected={layer.shadow} onPress={() => update({ shadow: !layer.shadow }, `shadow-${Date.now()}`)} />
       </View>
       <SliderRow label="Rotation" value={layer.rotation} min={-180} max={180} unit="°" onChange={(rotation) => update({ rotation }, 'rotation')} />
+      <LayerMoveSliders layer={layer} />
       <View style={[styles.row, styles.gapTop]}>
         <Chip label="Center" selected={false} action onPress={onCenter} />
         <Chip label="Delete" selected={false} action onPress={onDelete} />

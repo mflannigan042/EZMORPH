@@ -1,4 +1,4 @@
-import { newProjectId, type LoadedProject, type ProjectMeta, type ProjectUpdate } from './types';
+import { newProjectId, type LoadedProject, type NewProject, type ProjectMeta, type ProjectUpdate } from './types';
 
 /**
  * Web: projects live in this browser's IndexedDB, one record per project
@@ -64,7 +64,7 @@ export async function listProjects(owner: string): Promise<ProjectMeta[]> {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export async function createProject(owner: string, sourceUri: string, update: ProjectUpdate): Promise<LoadedProject> {
+export async function createProject(owner: string, sourceUri: string, update: NewProject): Promise<LoadedProject> {
   const blob = await (await fetch(sourceUri)).blob();
   const now = Date.now();
   const meta: ProjectMeta = {
@@ -73,6 +73,7 @@ export async function createProject(owner: string, sourceUri: string, update: Pr
     updatedAt: now,
     thumb: update.thumb ?? null,
     label: update.label ?? '',
+    ...(update.name ? { name: update.name } : {}),
   };
   const db = await openDb();
   const tx = db.transaction([PROJECTS, IMAGES], 'readwrite');

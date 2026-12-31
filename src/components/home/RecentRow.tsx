@@ -3,6 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import '@/components/focusRing';
 import { HoverPressable } from '@/components/HoverPressable';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { projectTitle } from '@/features/projects/name';
 import type { ExportedProject } from '@/features/projects/recents';
 
 function when(ms: number): string {
@@ -17,7 +18,7 @@ export function RecentRow({ items, onOpen }: { items: ExportedProject[]; onOpen:
         <HoverPressable
           key={p.id}
           accessibilityRole="button"
-          accessibilityLabel={`Edit again, ${p.label || 'Photo'}, exported ${when(p.exportedAt)}`}
+          accessibilityLabel={`Edit again, ${projectTitle(p)}, exported ${when(p.exportedAt)}`}
           hoverGlowRadius={Radius.tile}
           onPress={() => onOpen(p.id)}
           style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
@@ -29,7 +30,7 @@ export function RecentRow({ items, onOpen }: { items: ExportedProject[]; onOpen:
             )}
           </View>
           <Text style={styles.name} numberOfLines={1}>
-            {p.label || 'Photo'}
+            {projectTitle(p)}
           </Text>
           <Text style={styles.date}>{when(p.exportedAt)}</Text>
           <Text style={styles.again}>Edit again</Text>
