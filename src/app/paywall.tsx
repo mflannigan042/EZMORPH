@@ -349,11 +349,6 @@ export default function Paywall() {
         <PreviewNote>
           Preview build: payments aren&apos;t connected to RevenueCat yet, so every plan unlocks without charging.
         </PreviewNote>
-      ) : IS_WEB ? (
-        <PreviewNote>
-          Test mode: checkout runs in Stripe&apos;s sandbox. Pay with card 4242 4242 4242 4242, any future date and any
-          CVC. No real money moves.
-        </PreviewNote>
       ) : null}
     </Screen>
   );
