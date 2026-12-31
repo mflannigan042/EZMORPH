@@ -7,14 +7,15 @@ import { Chip, Label } from '@/components/ui';
 import { ColorPicker } from '@/features/color/ColorPicker';
 import { useEditor } from '@/features/editor/EditorContext';
 import { TEXT_COLORS } from '@/features/editor/fonts';
-import { EMOJI, SHAPES, type Layer, newEmoji, newShape } from '@/features/editor/layers';
+import { EMOJI, SHAPES, newEmoji, newShape } from '@/features/editor/layers';
 
-import { Card, styles } from './shared';
+import { Card, LayerMoveSliders, styles } from './shared';
 
 export function StickersPanel() {
-  const { doc, selected, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
+  const { doc, selected, setSelectedId, addLayer, updateLayer, centerLayer, deleteLayer } = useEditor();
   const { layers, slides } = doc;
   const selectedLayer = selected?.kind !== 'text' ? selected : null;
+  const placed = layers.filter((l) => l.kind !== 'text');
   return (
     <>
       <Card title="Shapes">
@@ -47,6 +48,15 @@ export function StickersPanel() {
           ))}
         </View>
       </Card>
+      {placed.length ? (
+        <Card title="On your photo">
+          <View style={styles.row}>
+            {placed.map((l) => (
+              <Chip key={l.id} label={l.kind === 'emoji' ? l.emoji : (SHAPES.find((s) => s.id === l.shape)?.name ?? 'Sticker')} selected={l.id === selected?.id} onPress={() => setSelectedId(l.id)} />
+            ))}
+          </View>
+        </Card>
+      ) : null}
       {selectedLayer ? (
         <Card>
           <Label>Selected sticker</Label>
@@ -66,6 +76,7 @@ export function StickersPanel() {
             unit="°"
             onChange={(rotation) => updateLayer(selectedLayer.id, { rotation }, 'rotation')}
           />
+          <LayerMoveSliders layer={selectedLayer} />
           {selectedLayer.kind === 'shape' ? (
             <ColorPicker
               label="Sticker color"
@@ -82,7 +93,7 @@ export function StickersPanel() {
           </View>
         </Card>
       ) : (
-        <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo.</Text>
+        <Text style={[styles.hint, styles.gapTop]}>Tap a sticker to add it, then drag it on the photo or move it with the sliders.</Text>
       )}
     </>
   );

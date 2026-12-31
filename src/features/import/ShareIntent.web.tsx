@@ -6,6 +6,6 @@ export function ShareIntentRoot({ children }: { children: ReactNode }) {
 }
 
 export function useSharedPhoto(
-  _onPhoto: (uri: string, warning: string | null) => Promise<void>,
+  _onPhoto: (uri: string, warning: string | null, name?: string) => Promise<void>,
   _onFail: (message: string) => void,
 ) {}

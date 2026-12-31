@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { newProjectId, type LoadedProject, type ProjectMeta, type ProjectUpdate } from './types';
+import { newProjectId, type LoadedProject, type NewProject, type ProjectMeta, type ProjectUpdate } from './types';
 
 /**
  * iOS and Android: each project is a folder in the app's documents
@@ -58,7 +58,7 @@ export async function listProjects(owner: string): Promise<ProjectMeta[]> {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export async function createProject(owner: string, sourceUri: string, update: ProjectUpdate): Promise<LoadedProject> {
+export async function createProject(owner: string, sourceUri: string, update: NewProject): Promise<LoadedProject> {
   const now = Date.now();
   const meta: ProjectMeta = {
     id: newProjectId(),
@@ -66,6 +66,7 @@ export async function createProject(owner: string, sourceUri: string, update: Pr
     updatedAt: now,
     thumb: update.thumb ?? null,
     label: update.label ?? '',
+    ...(update.name ? { name: update.name } : {}),
   };
   const dir = projectDir(owner, meta.id);
   dir.create({ intermediates: true, idempotent: true });

@@ -5,8 +5,7 @@ import { IconButton } from '@/components/IconButton';
 import { useLayoutMode } from '@/components/layout/useLayoutMode';
 import { ownsTouch } from '@/components/touch';
 import { Colors, Radius, Spacing, Type } from '@/constants/theme';
-import { borderPad, photoRoom, photoSlack, shapeCloseUp, shapeOf } from '@/features/background/shape';
-import { GARLAND } from '@/features/art/artIds';
+import { shapeCloseUp, shapeOf } from '@/features/background/shape';
 import { copyIsSharp } from '@/features/editor/previewPhoto';
 import { slideAt, slideFit, slideOf } from '@/features/editor/slideView';
 import { EditorCanvas, placeLayers } from '@/features/editor/EditorCanvas';
@@ -14,7 +13,8 @@ import { useEditor } from '@/features/editor/EditorContext';
 import { clamp01, hitTest, moveLayer, type Layer } from '@/features/editor/layers';
 import { buildMatrix } from '@/features/editor/looks';
 import { effectFor } from '@/features/editor/effects';
-import { fitLayout, croppedSize, panFromDrag, pinchZoom } from '@/features/editor/fit';
+import { panFromDrag, pinchZoom } from '@/features/editor/fit';
+import { photoPlace } from '@/features/editor/photoPlace';
 
 /** Space kept clear around the preview inside the canvas area. A phone has none to spare: the photo is what matters. */
 const STAGE_MARGIN = { phone: 4, desktop: 10 };
@@ -57,24 +57,8 @@ export function Stage({ box, onTouching, slideNowRef }: { box: { w: number; h: n
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
 
   // Moving the photo: one finger pans. In Resize & crop, two fingers pinch-zoom and the wheel zooms on the web.
-  const cropped = image ? croppedSize(image.width(), image.height(), doc.rotation, state.crop) : null;
-  const room = photoRoom(bgShape, pw, ph);
-  const fitted = cropped
-    ? fitLayout({
-        ow: cropped.w,
-        oh: cropped.h,
-        width: room.w,
-        height: room.h,
-        pad: doc.frame === GARLAND.id ? 0 : borderPad(bgShape, Math.min(pw / slides, ph), doc.padding),
-        fit: doc.fit,
-        zoom: doc.zoom,
-        panX: doc.panX,
-        panY: doc.panY,
-        slack: photoSlack(bgShape),
-      })
-    : null;
-  const photoFit = fitted ? { ...fitted, dx: room.x + fitted.dx, dy: room.y + fitted.dy } : null;
-  const drawn = image && fitted && copyIsSharp(image.width(), image.height(), fitted.s * PixelRatio.get()) ? preview : image;
+  const photoFit = image ? photoPlace(doc, { w: image.width(), h: image.height() }, state.crop, pw, ph) : null;
+  const drawn = image && photoFit && copyIsSharp(image.width(), image.height(), photoFit.s * PixelRatio.get()) ? preview : image;
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const [scrolled, setScrolled] = useState(0);
   const scrollX = Math.min(pw - one.w, Math.max(0, scrolled));

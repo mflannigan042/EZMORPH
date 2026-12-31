@@ -5,6 +5,7 @@ import { SliderRow } from '@/components/SliderRow';
 import { Chip, ChipRow, Label } from '@/components/ui';
 import { KB_LIMITS } from '@/constants/presets';
 import { Colors, Spacing } from '@/constants/theme';
+import { originalSizePatch } from '@/features/editor/doc';
 import { headlineSaving } from '@/features/editor/compressSummary';
 import { useEditor } from '@/features/editor/EditorContext';
 import { EXPORT_FORMATS, FORMAT_ORDER, MIN_QUALITY } from '@/features/editor/exportFormat';
@@ -25,7 +26,9 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: 'res
 export function CompressPanel() {
   const {
     doc,
+    edit,
     preset,
+    original,
     format,
     setFormat,
     quality,
@@ -128,9 +131,21 @@ export function CompressPanel() {
       <Card title="Result">
         <Row label="Your original file" value={originalBytes !== null ? formatBytes(originalBytes) : '—'} />
         <Row label="New file" value={newFile} tone="result" />
+        <Row label="New size" value={`${preset.width} × ${preset.height} px`} />
         {saving ? <Row label={`Compared with ${saving.against}`} value={saving.label} tone="result" /> : null}
         {!estimating && estimate.quality !== null ? <Row label="Quality used" value={`${estimate.quality}%`} /> : null}
         {!estimating && estimate.missed ? <Text style={[styles.hint, local.hintTop]}>{estimate.missed}</Text> : null}
+        {/* Opened from Resize, the file is saved at the size chosen there. This makes the file smaller but not the picture. */}
+        {preset.id !== 'original' && original ? (
+          <Chip
+            label="Keep the photo’s own size"
+            sublabel={`${original.width} × ${original.height} px`}
+            selected={false}
+            action
+            onPress={() => edit({ ...originalSizePatch(doc), slides: 1 }, 'preset')}
+            style={local.ownSize}
+          />
+        ) : null}
       </Card>
       <CompareSwitch
         label="Compare"
@@ -146,5 +161,6 @@ const local = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.md, paddingVertical: 2 },
   rowLabel: { color: Colors.muted, fontSize: 15, flexShrink: 1 },
   rowValue: { color: Colors.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  ownSize: { alignSelf: 'flex-start', marginTop: Spacing.md },
   hintTop: { paddingBottom: 0, marginTop: Spacing.sm },
 });

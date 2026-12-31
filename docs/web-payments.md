@@ -36,9 +36,9 @@ Free ($0) has no Stripe price: signed-in people with no subscription have no `en
 
 Prices are tax-exclusive; Managed Payments adds sales tax at checkout. Someone who already has a paid plan can't start a second subscription in Checkout (the function refuses); they change plan in the Customer Portal.
 
-### Moving to the prices of 30 December 2026 (test mode; not done yet)
+### Moving to the prices of 30 December 2026 (test mode: steps 1 to 5 done 31 December 2026)
 
-Stripe still has the earlier prices (Pro $39.99, Ultimate $59, Max $259). A price's amount can't be edited, so new ones are needed. All of this happens in the Stripe sandbox "EZMORPH app sandbox"; live mode comes later ("Going live").
+Done in the sandbox: the four prices are active under the lookup keys above, the monthly ones are the defaults, the plan-switching list holds only those four, and the $39.99 and $259 prices and EZMorph Ultimate are archived. The product descriptions now say 75 and 200 AI edits a month. One test subscription on the $39.99 price is still active. Repeat these steps in live mode. The earlier prices were Pro $39.99, Ultimate $59 and Max $259; a price's amount can't be edited, so new ones were needed. All of this happens in the Stripe sandbox "EZMORPH app sandbox"; live mode comes later ("Going live").
 
 1. Product catalog. There are two products called EZMorph Pro. Use the one whose price is $39.99 with the lookup key `ezmorph_pro_monthly`; the older one (Monthly, Yearly, Lifetime) isn't used by the code.
 2. Free the two keys that are still taken: edit the $39.99 price and change its lookup key to `ezmorph_pro_monthly_old`, and the $259 price on EZMorph Max to `ezmorph_max_monthly_old`.

@@ -26,10 +26,10 @@ import { matteFor } from '@/features/background/spec';
 import type { BackdropSettings, BackgroundKind } from '@/features/background/spec';
 import { needsWhiteFill } from '@/features/editor/exportFormat';
 import { selectionGlow } from '@/components/gradient';
-import { renderCollage, type CellView, type CollageState } from '@/features/collage/CollageScene';
+import { collageGeometry, renderCollage, type CellView, type CollageState } from '@/features/collage/CollageScene';
 import { CollagePreview, clampZoom, ZOOM_MAX, ZOOM_MIN, type Slot } from '@/features/collage/CollagePreview';
 import { CollageGuide, guideSeen, markGuideSeen } from '@/features/collage/CollageGuide';
-import { moveCell, moveLayer } from '@/features/collage/cellMovement';
+import { moveCell, moveLayer, offsetAt, placeOf } from '@/features/collage/cellMovement';
 import { MAX_PHOTOS, MIN_PHOTOS, layoutName, layoutsFor, pickLayout, type Layout } from '@/features/collage/layouts';
 import { PHOTO_SHAPES, type PhotoShapeId } from '@/features/collage/photoShapes';
 import { aiResultUri } from '@/features/ai/resultUri';
@@ -224,6 +224,10 @@ export default function Collage() {
     cells: slots.map(({ zoom, panX, panY, x, y, layer }) => ({ zoom, panX, panY, x, y, layer })),
   };
 
+  // The chosen photo's own cell, and where its picture is on the canvas now.
+  const home = selected ? collageGeometry(count, shape.width, shape.height, { ...state, cells: [] }).rects[slots.indexOf(selected)] : null;
+  const placed = selected && home ? placeOf(home, selected, shape.width, shape.height) : null;
+
   const onView = (id: string, patch: Partial<CellView>, step = `view-${id}`) =>
     history.change((d) => {
       const at = d.slots.find((s) => s.id === id);
@@ -373,7 +377,7 @@ export default function Collage() {
     try {
       full = await renderCollage({ images: slots.map((s) => s.image), width: shape.width, height: shape.height, state: opaqueFor(state, 'jpg') });
       const { base64 } = encodeImage(skiaEncoder(full), { format: 'jpg', quality: 95, maxKB: null });
-      setPendingPhoto(await aiResultUri(base64, 'image/jpeg'));
+      setPendingPhoto({ uri: await aiResultUri(base64, 'image/jpeg'), name: 'Collage' });
       router.dismissTo('/editor');
     } catch (err) {
       reportError(err, 'export', { stage: 'collage' });
@@ -445,8 +449,16 @@ export default function Collage() {
                 )}
               </ChipRow>
               <Text style={styles.hint}>Photos swap with a filled cell; moving to an empty cell leaves the source empty.</Text>
+              <Label style={styles.section}>Slide inside its frame</Label>
               <SliderRow label="Move left / right" value={Math.round(selected.panX * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panX: v / 100 })} />
               <SliderRow label="Move up / down" value={Math.round(selected.panY * 100)} min={-100} max={100} onChange={(v) => onView(selected.id, { panY: v / 100 })} />
+              {home && placed ? (
+                <>
+                  <Label style={styles.section}>Place on the canvas</Label>
+                  <SliderRow label="Place left / right" value={placed.x} min={0} max={100} unit="%" onChange={(v) => onView(selected.id, { x: offsetAt(v, home.x, home.w, shape.width) }, `place-${selected.id}`)} />
+                  <SliderRow label="Place up / down" value={placed.y} min={0} max={100} unit="%" onChange={(v) => onView(selected.id, { y: offsetAt(v, home.y, home.h, shape.height) }, `place-${selected.id}`)} />
+                </>
+              ) : null}
               <ChipRow>
                 <Chip label="Reset position" selected={false} action onPress={() => onView(selected.id, { zoom: 1, panX: 0, panY: 0, x: 0, y: 0 })} />
               </ChipRow>

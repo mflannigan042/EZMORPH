@@ -23,6 +23,15 @@ export function clampOffset(rect: Box, x: number, y: number, width: number, heig
   return { x: clamp(x, -cx / width, (width - cx) / width), y: clamp(y, -cy / height, (height - cy) / height) };
 }
 
+/** Where the middle of a cell's picture is on the canvas, 0..100 % across and down (what the sliders show). */
+export const placeOf = (rect: Box, at: Placement, width: number, height: number) => ({
+  x: ((rect.x + rect.w / 2) / width + (at.x ?? 0)) * 100,
+  y: ((rect.y + rect.h / 2) / height + (at.y ?? 0)) * 100,
+});
+
+/** The offset that puts the middle of the picture at `percent` of the canvas. `rect` is the layout's own cell. */
+export const offsetAt = (percent: number, start: number, side: number, whole: number) => percent / 100 - (start + side / 2) / whole;
+
 /** The cell where its picture is now. */
 export const placeRect = <R extends Box>(rect: R, at: Placement | undefined, width: number, height: number): R => ({
   ...rect,

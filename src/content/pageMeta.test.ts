@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { PAGE_META, PUBLIC_PATHS, SITE_META, pageMeta } from './pageMeta.ts';
-import { pageHtml } from './seoHtml.ts';
+import { Colors } from '../constants/theme.ts';
+import { pageHtml, robotsTxt, sitemapXml } from './seoHtml.ts';
 
 // What Expo exports today (the parts pageHtml reads).
 const TEMPLATE = `<!doctype html>
@@ -64,6 +65,17 @@ test('the home page gets the site text, the manifest, the reduced-motion rule an
   assert.equal(data.name, 'EZMorph');
   // Nothing invented: no ratings or review counts.
   assert.ok(!('aggregateRating' in data));
+});
+
+test('every page is dark before the app loads', () => {
+  for (const path of [null, ...PUBLIC_PATHS]) assert.ok(pageHtml(TEMPLATE, path).includes(`html, body { background-color: ${Colors.ink}; }`));
+});
+
+test('robots.txt lets crawlers in and points to a sitemap of the pages anyone can open', () => {
+  assert.match(robotsTxt(), /^User-agent: \*\nAllow: \/\n/);
+  assert.ok(robotsTxt().includes('Sitemap: https://ezmorph.app/sitemap.xml'));
+  const found = [...sitemapXml().matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(found, ['https://ezmorph.app/', ...PUBLIC_PATHS.map((p) => `https://ezmorph.app${p}`)]);
 });
 
 test('a viewport that blocks pinch zoom stops the export', () => {

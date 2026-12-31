@@ -39,7 +39,7 @@ Result: zero axe violations and zero targets under 44 px on those screens, excep
 
 ## Still open
 
-- **Crop and move by keyboard.** The photo can only be moved by dragging or the mouse wheel; there are no crop handles or arrow-key nudges. (PRD wants keyboard crop handles.)
+- **Arrow keys on the picture itself.** Crop, the photo, text, stickers and collage photos can all be moved with sliders (which arrow keys work), but the crop handles and the picture don't take arrow keys directly. (PRD wants keyboard crop handles.)
 - **Screen-reader text for the canvas.** The preview is one drawing with a hint; crop size and what the picture shows are not announced.
 - **Not tried with a screen reader.** No VoiceOver, TalkBack or NVDA run. Native slider and tab roles are untested on phones.
 - **Phones.** Everything above was measured in Chrome. Target sizes, font scaling (large text) and the reduce-motion setting were not tried on iPhone or Android.

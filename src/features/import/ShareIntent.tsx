@@ -1,6 +1,8 @@
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { nameFromFile } from '@/features/projects/name';
+
 import { checkSize, isSupportedPhoto, UNSUPPORTED_MESSAGE } from './limits';
 
 /** Android: lets other apps send a photo to EZMorph from their Share sheet. Goes above the screens. */
@@ -13,7 +15,7 @@ export function ShareIntentRoot({ children }: { children: ReactNode }) {
  * editor is on screen, so a photo shared while signed out opens after sign-in.
  */
 export function useSharedPhoto(
-  onPhoto: (uri: string, warning: string | null) => Promise<void>,
+  onPhoto: (uri: string, warning: string | null, name?: string) => Promise<void>,
   onFail: (message: string) => void,
 ) {
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
@@ -33,6 +35,6 @@ export function useSharedPhoto(
     }
     const check = checkSize(file.width ?? 0, file.height ?? 0);
     if (check.level === 'reject') latest.current.onFail(check.message);
-    else void latest.current.onPhoto(file.path, check.level === 'warn' ? check.message : null);
+    else void latest.current.onPhoto(file.path, check.level === 'warn' ? check.message : null, nameFromFile(file.fileName));
   }, [hasShareIntent, shareIntent, resetShareIntent]);
 }
