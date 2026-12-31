@@ -100,7 +100,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    - On a first deploy one function can fail with HTTP 409 "Could not create bucket gcf-v2-sources-…" (several functions create the same build bucket at once). On 19 December `upscaleImage` was the one; deploying it alone (`--only functions:upscaleImage`) worked.
 
    - `STRIPE_SECRET_KEY`: paste the **test** secret key (Stripe Dashboard → Developers → API keys, starts with `sk_test_`).
-   - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`).
+   - `STRIPE_WEBHOOK_SECRET`: Stripe Dashboard → Developers → Webhooks → the EZMorph endpoint → **Reveal** signing secret (starts with `whsec_`). After changing it, deploy `functions:stripeWebhook`.
    - AI edits need no key. `aiEdit` calls Gemini on Google Cloud (`aiplatform.googleapis.com`, location `global`) as the function's own service account, billed to the Firebase project. Do steps 1 and 2 of "Enlarge photos (Vertex AI)" below once; they cover both. The image model is `AI_MODEL` (default `gemini-nano-banana-3`).
    - Each prompt hides what you paste. Keys never go in the repo or in chat.
 4. **Authorized domains.** Firebase console → Authentication → Settings → Authorized domains: the web app's domains must be listed. Add `ezmorph.app` and `www.ezmorph.app` (the defaults already cover `localhost`, `ezmorph-a56a4.web.app` and `ezmorph-a56a4.firebaseapp.com`).
@@ -144,9 +144,23 @@ The site lives at **https://ezmorph.app** (registered at Namecheap; email for th
 
   Stripe can't reach your computer, so forward webhooks with the Stripe CLI (`stripe listen --forward-to http://127.0.0.1:5001/ezmorph-a56a4/us-central1/stripeWebhook`) and put the `whsec_` it prints into `.secret.local`.
 
+## Paid, but stuck on "Confirming your purchase…"
+
+Stripe took the payment but its message didn't turn the plan on. Don't pay again: the app can't refuse a second purchase until the plan is on.
+
+1. Read the function's log in Cloud Shell:
+
+   ```bash
+   gcloud logging read 'resource.labels.service_name="stripewebhook"' --project ezmorph-a56a4 --freshness=1h --limit 20 --format='value(timestamp,severity,httpRequest.status,jsonPayload.message,jsonPayload.err)'
+   ```
+
+2. "Rejected webhook with a bad signature" means `STRIPE_WEBHOOK_SECRET` isn't this endpoint's signing secret. Set it again (above) and run `npx firebase-tools deploy --only functions:stripeWebhook --project ezmorph-a56a4`.
+3. "Webhook handling failed" is an error in our code; the text next to it says which.
+4. In Stripe, open the endpoint, **Event deliveries**, pick the failed event and press **Resend**. Then reload the app.
+
 ## Going live
 
 1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
 2. In live mode, turn on Managed Payments (Stripe reviews eligibility), then make the two products EZMorph Pro and EZMorph Max (tax code `txcd_10103100`), their four prices with the **same lookup keys**, the Customer Portal settings and a webhook endpoint with the same address and these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
-3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again.
+3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again. The live endpoint has its own signing secret, different from the test one. Make one real purchase and check that the plan turns on before telling anyone.
 4. Remove the "Test mode" note on the plans screen.
