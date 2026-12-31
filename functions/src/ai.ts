@@ -21,7 +21,7 @@ import {
   type AiOp,
   type UsageDoc,
 } from './aiRules.js';
-import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
+import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, reachesWarning, takeDaily } from './aiGuard.js';
 import { ENTITLEMENTS, db } from './config.js';
 import { limitsFor, type PlanLimits } from './plans.js';
 
@@ -30,7 +30,7 @@ const AI_MODEL = defineString('AI_MODEL', { default: 'gemini-nano-banana-3' });
 /** Firebase user IDs that may use AI on a plan bought in test mode, comma-separated. Set outside git: see docs/web-payments.md. */
 const AI_TEST_USERS = defineString('AI_TEST_USERS', { default: '' });
 /** AI edits a day for everybody together, so a bug or abuse can't run up the Google bill. 0 turns AI off. */
-const AI_DAILY_LIMIT = defineInt('AI_DAILY_LIMIT', { default: 150 });
+const AI_DAILY_LIMIT = defineInt('AI_DAILY_LIMIT', { default: 500 });
 
 /** App Check for the functions that cost money: "enforce" refuses requests without proof, anything else only logs them. */
 const APP_CHECK = defineString('APP_CHECK', { default: 'log' });
@@ -92,7 +92,7 @@ export async function allowanceFor(uid: string): Promise<{ limits: PlanLimits; u
 export async function takeOne(uid: string, limits: PlanLimits, month: string): Promise<{ used: number; slot: number; day: string }> {
   const day = dayKey(new Date());
   const max = AI_DAILY_LIMIT.value();
-  return db.runTransaction(async (tx) => {
+  const { total, ...taken } = await db.runTransaction(async (tx) => {
     const [snap, daily] = await tx.getAll(usageRef(uid), dailyRef(day));
     const r = takeEdit(snap.data() as UsageDoc | undefined, month, Date.now(), limits);
     if (!r.ok) throw new HttpsError('resource-exhausted', refusalMessage(r.reason, limits));
@@ -103,8 +103,11 @@ export async function takeOne(uid: string, limits: PlanLimits, month: string): P
     }
     tx.set(dailyRef(day), { used: total, updatedAt: FieldValue.serverTimestamp() });
     tx.set(usageRef(uid), { ...r.usage, running: r.running, updatedAt: FieldValue.serverTimestamp() });
-    return { used: r.usage.used, slot: r.slot, day };
+    return { used: r.usage.used, slot: r.slot, day, total };
   });
+  // After the transaction, which may run more than once. The alert in docs/web-payments.md looks for these words.
+  if (reachesWarning(total, max)) logger.warn('AI daily limit is 70% used', { day, total, max });
+  return taken;
 }
 
 /**

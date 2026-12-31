@@ -110,7 +110,8 @@ Checkout only sends people back to these web addresses: `https://ezmorph.app`, `
 ## Keeping AI costs under control
 
 - **Test purchases get no AI.** While Stripe is in test mode anyone can "buy" a plan with the public test card. Only the accounts in `AI_TEST_USERS` can then use AI. It is a comma-separated list of Firebase user IDs (Firebase console, Authentication, Users, "User UID"), not emails: an email on a password account may not belong to the person. Keep it out of git (this repository is public) in `functions/.env.ezmorph-a56a4`, which is git-ignored and overrides `functions/.env`.
-- **A daily total for everybody.** `AI_DAILY_LIMIT` in `functions/.env` (150, about $5 of pictures a day). Raise it as real customers arrive, or everybody's AI stops when it is reached. `0` turns AI off. It starts again at midnight UTC.
+- **A daily total for everybody.** `AI_DAILY_LIMIT` in `functions/.env` (500). AI edits and Enlarge share it, and test accounts count too. When it is reached, everybody's AI stops until midnight UTC and customers read "AI tools are resting for today. Please try again tomorrow. You weren't charged an edit." Raise it as customers arrive. `0` turns AI off. A value in `functions/.env.ezmorph-a56a4` wins over this one.
+- **A warning at 70%.** The edit that brings the day to 70% of the limit writes `AI daily limit is 70% used` to the log. To get it by email, in Google Cloud open Logs Explorer, run the query `jsonPayload.message="AI daily limit is 70% used" OR jsonPayload.message="AI stopped: the daily limit for all accounts is used up"`, then Actions, Create log alert, and choose your email as the notification channel.
 - After changing either one, deploy `functions:aiEdit,functions:upscaleImage`.
 
 ## Enlarge photos (Vertex AI)
@@ -160,7 +161,32 @@ Stripe took the payment but its message didn't turn the plan on. Don't pay again
 
 ## Going live
 
-1. Finish Stripe account activation (business details, bank account) so live charges are enabled.
-2. In live mode, turn on Managed Payments (Stripe reviews eligibility), then make the two products EZMorph Pro and EZMorph Max (tax code `txcd_10103100`), their four prices with the **same lookup keys**, the Customer Portal settings and a webhook endpoint with the same address and these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
-3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the live values and deploy again. The live endpoint has its own signing secret, different from the test one. Make one real purchase and check that the plan turns on before telling anyone.
-4. Remove the "Test mode" note on the plans screen.
+The owner does all of this. Do it in order: while real payments are on, the site must not say "Test mode".
+
+**Get ready (nothing changes for customers)**
+
+1. In Stripe, leave the sandbox and finish activating the account (business details, bank account).
+2. In live mode, turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe reviews whether the account may use it. Checkout won't open without it, so wait for the yes.
+3. Create two products in live mode, tax code `txcd_10103100`: EZMorph Pro ("AI editing tools: 75 AI edits a month.") and EZMorph Max ("AI editing tools: 200 AI edits a month."). Give them the four prices and lookup keys from the table at the top: recurring, USD, tax not included, monthly as the default. The server finds prices by lookup key and refuses one with a different amount.
+4. Set up the [Customer Portal](https://dashboard.stripe.com/settings/billing/portal) in live mode: payment method, invoices, and email and address on; cancel at the end of the period; Switch plan on with exactly the four prices, quantities off, proration invoiced immediately, downgrades (lower amount or shorter period) at the end of the period.
+5. Create a [webhook endpoint](https://dashboard.stripe.com/webhooks) in live mode with the address `https://us-central1-ezmorph-a56a4.cloudfunctions.net/stripeWebhook` and the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`.
+6. The server must already run the version that keeps test and live customers apart (`functions/src/stripeMode.ts`). Without it, accounts that tested can't buy, manage or delete.
+
+**Switch**
+
+7. In the **sandbox**, cancel every active subscription immediately, while the server still listens to it. That takes the test plans off those accounts. A test plan left on would stay on, and its account couldn't buy.
+8. Publish a website build without the "Test mode" note (`src/app/paywall.tsx`). Until step 9 checkout still opens the sandbox, which takes no real cards.
+9. Straight after, in Cloud Shell, put in the live secret key (`sk_live_`) and the live endpoint's own signing secret (`whsec_`). Paste them only at the hidden prompts. If it offers to redeploy, answer no; the last line does it.
+
+   ```bash
+   npx firebase-tools functions:secrets:set STRIPE_SECRET_KEY --project ezmorph-a56a4
+   npx firebase-tools functions:secrets:set STRIPE_WEBHOOK_SECRET --project ezmorph-a56a4
+   npx firebase-tools deploy --only functions --project ezmorph-a56a4
+   ```
+
+**Check**
+
+10. Make one real purchase with an account that isn't in `AI_TEST_USERS`. Check that the plan turns on, one AI edit and one Enlarge work, Manage subscription opens, and Stripe's live endpoint shows every delivery as 200. It costs real money; refund it in Stripe and cancel the subscription.
+11. Disable the sandbox's webhook endpoint. Its messages are now refused, because the signing secret changed.
+
+To go back, set both secrets to the test values and deploy the functions again. Live customers keep their own IDs, but their changes in Stripe don't reach the app until the live values are back.

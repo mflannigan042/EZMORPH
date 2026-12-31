@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, takeDaily } from './aiGuard.js';
+import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, reachesWarning, takeDaily } from './aiGuard.js';
 
 test('a plan paid with real money may use AI', () => {
   assert.equal(mayUseAi(true, 'anyone', []), true);
@@ -27,6 +27,13 @@ test('the daily total stops at the limit', () => {
   assert.equal(takeDaily(1, 2), 2);
   assert.equal(takeDaily(2, 2), null);
   assert.equal(takeDaily(undefined, 0), null);
+});
+
+test('the warning comes once, at 70% of the daily total', () => {
+  const warned = (limit: number) => Array.from({ length: limit }, (_, i) => i + 1).filter((n) => reachesWarning(n, limit));
+  assert.deepEqual(warned(500), [350]);
+  assert.deepEqual(warned(3), [3]);
+  assert.deepEqual(warned(1), [1]);
 });
 
 test('giving an edit back never goes below zero', () => {
