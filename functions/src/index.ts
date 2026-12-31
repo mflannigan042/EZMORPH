@@ -147,6 +147,7 @@ export const deleteAccount = onCall({ secrets: [STRIPE_SECRET_KEY, REVENUECAT_AP
     db.collection(ENTITLEMENTS).doc(uid).delete(),
     db.collection(BILLING).doc(uid).delete(),
     db.collection('aiUsage').doc(uid).delete(),
+    db.collection('aiBlocked').doc(uid).delete(),
     deleteReportsFor(uid),
   ]);
 

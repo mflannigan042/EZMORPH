@@ -86,10 +86,11 @@ export function refusalMessage(reason: 'monthly' | 'concurrent', limits: { aiEdi
 
 export function buildPrompt(op: AiOp, text: string): string {
   const clean = text.replace(/\s+/g, ' ').trim();
-  const tail = 'Do not add text, borders, logos or watermarks.';
+  const tail =
+    'Every person keeps exactly the clothing and coverage they have in the original photo. Do not add text, borders, logos or watermarks.';
   switch (op) {
     case 'expand':
-      return `Extend this photo outward so it fills the whole frame. Keep the original photo exactly as it is and continue the scene naturally past its edges, matching the lighting, perspective and detail. ${tail}`;
+      return `Extend this photo outward so it fills the whole frame. Keep the original photo exactly as it is and continue the scene naturally past its edges, matching the lighting, perspective and detail. Where a person continues past the edge, continue their clothing too, fully covered in everyday clothes unless the photo shows otherwise. ${tail}`;
     case 'background':
       return `Change only the background of this photo to: ${clean}. Keep the people and objects in the foreground exactly as they are, with clean edges, the same pose, lighting and colors. ${tail}`;
     case 'cutout':

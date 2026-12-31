@@ -83,6 +83,7 @@ Still to do in Firebase (project `ezmorph-a56a4`):
    cat > functions/.env <<'E'
    WEB_ORIGINS=http://localhost:8081,https://ezmorph.app,https://www.ezmorph.app,https://ezmorph-a56a4.web.app,https://ezmorph-a56a4.firebaseapp.com
    AI_MODEL=gemini-nano-banana-3
+   SAFETY_MODEL=gemini-3.8-flash
    UPSCALE_MODEL=imagen-4.0-upscale-preview
    VERTEX_LOCATION=us-central1
    UPSCALE_ENABLED=true

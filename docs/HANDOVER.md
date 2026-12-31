@@ -1,5 +1,13 @@
 # Handover
 
+## Block on undressing and sexual AI edits (31 December 2026)
+
+- Owner's decision: build and test this before Swap background and Remove object launch. `functions/src/aiSafety.ts` checks every `aiEdit` in three steps: word rules, a second Gemini model that reads the request next to the photo, and the same model comparing the original with the result. Anything but a clear yes means no picture. AI Expand and Remove background had the same gap (Expand can invent a body past the edge), so their results are compared too. Enlarge is not checked. Details, limits and the checks to do after deploying: [ai-safety.md](ai-safety.md).
+- Ten blocked edits in a UTC day pause that account's AI until the next one (`aiBlocked/{uid}`: a day and a number, deleted with the account).
+- Fixed on the way: `aiEdit` refused every Remove background request with "Describe what you want first", because it asked for text that tool doesn't have.
+- The Privacy Policy now says the second check happens. An edit takes longer and costs one or two small extra Gemini calls.
+- Tested with words and made-up strings against a pretend Google. **Not checked:** the real checking model, which has never been called, so its judgment, speed and price are unknown. NOT deployed.
+
 ## Switch day: the "Test mode" note is gone (prepared 31 December 2026)
 
 - The plans screen on the web no longer says checkout is a test. Publish this website build only on the day real payments are switched on, straight before the live Stripe keys ([web-payments.md](web-payments.md), "Going live", steps 7 to 9).

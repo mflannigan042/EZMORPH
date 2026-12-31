@@ -22,11 +22,28 @@ import {
   type UsageDoc,
 } from './aiRules.js';
 import { appCheckVerdict, dayKey, giveBackDaily, mayUseAi, parseUsers, reachesWarning, takeDaily } from './aiGuard.js';
+import {
+  BLOCKED_REQUEST,
+  BLOCKED_RESULT,
+  CHECK_FAILED,
+  MAX_BLOCKED_PER_DAY,
+  PAUSED,
+  blockedToday,
+  buildCheckBody,
+  guardedEdit,
+  readVerdict,
+  screenRequest,
+  type BlockedDoc,
+  type Picture,
+  type Verdict,
+} from './aiSafety.js';
 import { ENTITLEMENTS, db } from './config.js';
 import { limitsFor, type PlanLimits } from './plans.js';
 
 /** Image model used for every AI edit. Change it at deploy time without touching code. */
 const AI_MODEL = defineString('AI_MODEL', { default: 'gemini-nano-banana-3' });
+/** Model that checks every AI edit for undressing and sexual content (aiSafety.ts). If it can't answer, no edit goes out. */
+const SAFETY_MODEL = defineString('SAFETY_MODEL', { default: 'gemini-3.8-flash' });
 /** Firebase user IDs that may use AI on a plan bought in test mode, comma-separated. Set outside git: see docs/web-payments.md. */
 const AI_TEST_USERS = defineString('AI_TEST_USERS', { default: '' });
 /** AI edits a day for everybody together, so a bug or abuse can't run up the Google bill. 0 turns AI off. */
@@ -37,6 +54,8 @@ const APP_CHECK = defineString('APP_CHECK', { default: 'log' });
 
 const USAGE = 'aiUsage';
 const DAILY = 'aiDaily';
+/** How many of a person's AI edits were blocked today: a day and a number, never the request or the photo. */
+const BLOCKED = 'aiBlocked';
 /**
  * Gemini on Google Cloud (formerly Vertex AI), billed to the Firebase project like everything else. An AI Studio
  * API key would need its own prepaid balance. The image model only runs in the `global` location.
@@ -52,6 +71,7 @@ export async function accessToken(): Promise<string> {
 
 const usageRef = (uid: string) => db.collection(USAGE).doc(uid);
 const dailyRef = (day: string) => db.collection(DAILY).doc(day);
+const blockedRef = (uid: string) => db.collection(BLOCKED).doc(uid);
 
 /** Stops a request that App Check couldn't confirm comes from the real app. Call it before anything that costs money. */
 export function requireRealApp(uid: string, verified: boolean): void {
@@ -142,13 +162,45 @@ export const getAiUsage = onCall(async (request) => {
   return { used, limit: limits.aiEditsPerMonth, concurrent: limits.concurrentEdits };
 });
 
+/** Notes a blocked edit and returns the answer for the person. The log says where it stopped, never what was typed. */
+async function blockEdit(uid: string, op: AiOp, stage: 'words' | 'request' | 'result'): Promise<HttpsError> {
+  logger.warn('AI edit blocked by the safety check', { uid, op, stage });
+  const day = dayKey(new Date());
+  await db
+    .runTransaction(async (tx) => {
+      const count = blockedToday((await tx.get(blockedRef(uid))).data() as BlockedDoc | undefined, day) + 1;
+      tx.set(blockedRef(uid), { day, count });
+    })
+    .catch((err) => logger.error('Could not count a blocked AI edit', { uid, err: String(err) }));
+  return new HttpsError('failed-precondition', stage === 'result' ? BLOCKED_RESULT : BLOCKED_REQUEST);
+}
+
+/** Puts one safety question about pictures to the checking model. Any trouble is "unclear", which stops the edit. */
+async function askSafety(token: string, uid: string, op: AiOp, question: string, pictures: readonly Picture[]): Promise<Verdict> {
+  try {
+    const res = await fetch(GEMINI_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(buildCheckBody(SAFETY_MODEL.value(), question, pictures)),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (res.ok) return readVerdict(await res.json());
+    // 404 here usually means Google retired or renamed the model: change SAFETY_MODEL.
+    logger.error('AI safety check failed', { uid, op, status: res.status, model: SAFETY_MODEL.value(), body: (await res.text()).slice(0, 500) });
+  } catch (err) {
+    logger.error('AI safety check did not finish', { uid, op, model: SAFETY_MODEL.value(), err: String(err) });
+  }
+  return 'unclear';
+}
+
 type Request = { op?: unknown; image?: unknown; mimeType?: unknown; aspect?: unknown; prompt?: unknown };
 
 /**
  * Runs one AI edit (AI Expand, background removal, background swap or object removal) on a photo
  * and returns the new picture. The photo is sent to Gemini on Google Cloud for
  * this edit only; nothing is kept here after the answer goes back. A failed
- * edit doesn't count against the monthly allowance.
+ * edit doesn't count against the monthly allowance. Every edit passes the checks
+ * in aiSafety.ts, which stop anything that undresses or sexualizes a person.
  */
 export const aiEdit = onCall(
   { timeoutSeconds: 120, memory: '512MiB' },
@@ -166,9 +218,12 @@ export const aiEdit = onCall(
     if (!(AI_ASPECTS as readonly unknown[]).includes(aspect))
       throw new HttpsError('invalid-argument', 'Unsupported picture shape.');
     const text = typeof prompt === 'string' ? prompt.trim().slice(0, MAX_PROMPT_CHARS) : '';
-    if (op !== 'expand' && !text) throw new HttpsError('invalid-argument', 'Describe what you want first.');
+    if ((op === 'background' || op === 'remove') && !text) throw new HttpsError('invalid-argument', 'Describe what you want first.');
 
     const { limits } = await allowanceFor(uid);
+    const blocked = (await blockedRef(uid).get()).data() as BlockedDoc | undefined;
+    if (blockedToday(blocked, dayKey(new Date())) >= MAX_BLOCKED_PER_DAY) throw new HttpsError('failed-precondition', PAUSED);
+    if (!screenRequest(op as AiOp, text)) throw await blockEdit(uid, op as AiOp, 'words');
     const month = monthKey(new Date());
     const taken = await takeOne(uid, limits, month);
     const { used } = taken;
@@ -178,29 +233,40 @@ export const aiEdit = onCall(
 
     try {
       const token = await accessToken();
-      // From here Google may charge, even if the answer never arrives; a refusal is free.
-      billed = true;
-      const res = await fetch(GEMINI_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify(buildEditBody(AI_MODEL.value(), op as AiOp, text, image, mimeType as string, aspect as string)),
-        signal: AbortSignal.timeout(100_000),
-      });
-      if (!res.ok) {
-        billed = false;
-        const body = await res.text();
-        const { cause, retry, message } = geminiFailure(res.status, body);
-        logger.error(`Gemini request failed (${cause})`, { uid, op, cause, status: res.status, model: AI_MODEL.value(), body: body.slice(0, 500) });
-        throw new HttpsError(retry ? 'unavailable' : 'failed-precondition', message);
-      }
-      const out = imageFromResponse(await res.json());
-      if (!out) {
-        logger.warn('Gemini returned no image', { uid, op });
-        throw new HttpsError('failed-precondition', 'The AI couldn’t make that edit. Try a different request. You weren’t charged an edit.');
+      const photo: Picture = { data: image, mime: mimeType as string };
+      // The function is cut off at 120 seconds: 20 for each check and 70 for the edit.
+      const make = async (): Promise<Picture> => {
+        // From here Google may charge, even if the answer never arrives; a refusal is free.
+        billed = true;
+        const res = await fetch(GEMINI_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: JSON.stringify(buildEditBody(AI_MODEL.value(), op as AiOp, text, image, mimeType as string, aspect as string)),
+          signal: AbortSignal.timeout(70_000),
+        });
+        if (!res.ok) {
+          billed = false;
+          const body = await res.text();
+          const { cause, retry, message } = geminiFailure(res.status, body);
+          logger.error(`Gemini request failed (${cause})`, { uid, op, cause, status: res.status, model: AI_MODEL.value(), body: body.slice(0, 500) });
+          throw new HttpsError(retry ? 'unavailable' : 'failed-precondition', message);
+        }
+        const out = imageFromResponse(await res.json());
+        if (!out) {
+          logger.warn('Gemini returned no image', { uid, op });
+          throw new HttpsError('failed-precondition', 'The AI couldn’t make that edit. Try a different request. You weren’t charged an edit.');
+        }
+        return out;
+      };
+      const result = await guardedEdit({ op: op as AiOp, text, photo }, (question, pictures) => askSafety(token, uid, op as AiOp, question, pictures), make);
+      if (!result.ok) {
+        if (result.verdict === 'block') throw await blockEdit(uid, op as AiOp, result.stage);
+        logger.error('AI edit stopped: the safety check gave no clear answer', { uid, op, stage: result.stage });
+        throw new HttpsError('unavailable', CHECK_FAILED);
       }
       logger.info('AI edit done', { uid, op, used, limit });
       failed = false;
-      return { image: out.data, mimeType: out.mime, used, limit };
+      return { image: result.picture.data, mimeType: result.picture.mime, used, limit };
     } catch (err) {
       if (err instanceof HttpsError) throw err;
       // A timeout, a dropped connection or an answer that isn't JSON.
